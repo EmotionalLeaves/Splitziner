@@ -109,5 +109,9 @@ class GamesTest {
             ArtStore.libretroUrl("Nintendo - Super Nintendo Entertainment System", ArtKind.Box, "Super Mario World (USA)"),
         )
         assertEquals("Q_A", ArtStore.libretroSafe("Q&A"))
+        assertEquals(
+            "https://raw.githubusercontent.com/libretro-thumbnails/Sega_-_Mega_Drive_-_Genesis/master/Named_Boxarts/Sonic%20The%20Hedgehog%20%28USA%2C%20Europe%29.png",
+            ArtStore.githubUrl("Sega - Mega Drive - Genesis", ArtKind.Box, "Sonic The Hedgehog (USA, Europe)"),
+        )
     }
 }

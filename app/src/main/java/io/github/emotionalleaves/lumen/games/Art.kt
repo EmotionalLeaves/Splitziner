@@ -54,7 +54,7 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         val system = platform?.libretro ?: return null
         if (!downloads) return null
         for (name in libretroNames(game)) {
-            if (download(libretroUrl(system, kind, name), hit)) return hit
+            for (url in libretroUrls(system, kind, name)) if (download(url, hit)) return hit
         }
         runCatching { miss.writeText("") ; miss.setLastModified(System.currentTimeMillis()) }
         return null
@@ -91,10 +91,16 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         /** libretro-thumbnails replaces these characters with underscores in file names. */
         fun libretroSafe(name: String) = name.replace(Regex("""[&*/:`<>?\\|"]"""), "_")
 
-        fun libretroUrl(system: String, kind: ArtKind, name: String): String {
-            fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-            return "https://thumbnails.libretro.com/${enc(system)}/${kind.libretro}/${enc(libretroSafe(name))}.png"
-        }
+        private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+        fun libretroUrl(system: String, kind: ArtKind, name: String): String =
+            "https://thumbnails.libretro.com/${enc(system)}/${kind.libretro}/${enc(libretroSafe(name))}.png"
+
+        /** libretro's GitHub mirror of the same library (its own server has been returning 404s). */
+        fun githubUrl(system: String, kind: ArtKind, name: String): String =
+            "https://raw.githubusercontent.com/libretro-thumbnails/${system.replace(' ', '_')}/master/${kind.libretro}/${enc(libretroSafe(name))}.png"
+
+        fun libretroUrls(system: String, kind: ArtKind, name: String) = listOf(githubUrl(system, kind, name), libretroUrl(system, kind, name))
 
         /** The exact set name first, then without trailing extra tags like (Rev 1) or [!]. */
         fun libretroNames(game: Game): List<String> {

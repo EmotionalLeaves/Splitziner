@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.5.1
+- Box art now downloads from libretro's GitHub mirror (their thumbnail server was returning "not found").
+
 ## v3.5.0
 - Console-style menus throughout:
   - Press up on Home to reach Search, Settings and your profile in the top bar.
