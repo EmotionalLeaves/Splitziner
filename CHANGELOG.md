@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.5.2
+- Games that showed no art on earlier versions get their box art now too.
+
 ## v3.5.1
 - Box art now downloads from libretro's GitHub mirror (their thumbnail server was returning "not found").
 

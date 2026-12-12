@@ -49,7 +49,7 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         val dir = File(cacheRoot, "${game.platform}/${kind.name}").apply { mkdirs() }
         val hit = File(dir, safe(game.setName) + ".png")
         if (hit.isFile && hit.length() > 0) return hit
-        val miss = File(dir, safe(game.setName) + ".miss")
+        val miss = File(dir, safe(game.setName) + ".miss2") // ".miss" files from before the GitHub mirror are ignored
         if (miss.isFile && System.currentTimeMillis() - miss.lastModified() < WEEK) return null
         val system = platform?.libretro ?: return null
         if (!downloads) return null
