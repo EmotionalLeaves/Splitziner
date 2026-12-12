@@ -24,6 +24,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.emotionalleaves.lumen.data.AppEntry
 import io.github.emotionalleaves.lumen.data.AppRepository
+import io.github.emotionalleaves.lumen.data.EsDe
 import io.github.emotionalleaves.lumen.data.PerfMode
 import io.github.emotionalleaves.lumen.data.Prefs
 import io.github.emotionalleaves.lumen.data.Settings
@@ -59,6 +60,8 @@ class MainActivity : ComponentActivity(), Effects {
     private var lastDpadKeyAt = 0L
     private var lastRepeatAt = 0L
     private var loadJob: Job? = null
+    private var esJob: Job? = null
+    private lateinit var esde: EsDe
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -71,6 +74,7 @@ class MainActivity : ComponentActivity(), Effects {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         repo = AppRepository(this)
+        esde = EsDe(this)
         nav = Nav(this)
         updater = Updater(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME)
 
@@ -123,6 +127,7 @@ class MainActivity : ComponentActivity(), Effects {
         super.onResume()
         goImmersive()
         nav.settleAfterLaunch()
+        refreshEsDe()
         val perf = nav.settings.homePerf
         lifecycleScope.launch(Dispatchers.IO) {
             if (Root.available()) {
@@ -293,6 +298,24 @@ class MainActivity : ComponentActivity(), Effects {
     override fun openAndroidSettings() = open(Intent(AndroidSettings.ACTION_SETTINGS))
     override fun openWifi() = open(Intent(AndroidSettings.ACTION_WIFI_SETTINGS))
     override fun openHomeSettings() = open(Intent(AndroidSettings.ACTION_HOME_SETTINGS))
+    override fun openAllFilesAccess() {
+        if (android.os.Build.VERSION.SDK_INT < 30) { nav.toast = "Not needed on this Android version"; return }
+        try {
+            startActivity(Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) { open(Intent(AndroidSettings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+    }
+
+    private fun refreshEsDe() {
+        esJob?.cancel()
+        esJob = lifecycleScope.launch {
+            val (access, games) = withContext(Dispatchers.IO) {
+                val direct = esde.canReadDirectly()
+                direct to runCatching { esde.recent(8, useRoot = !direct && Root.available()) }.getOrDefault(emptyList())
+            }
+            nav.esAccess = access
+            nav.esRecent = games
+        }
+    }
 
     override fun installUpdate() {
         val info = nav.update ?: return

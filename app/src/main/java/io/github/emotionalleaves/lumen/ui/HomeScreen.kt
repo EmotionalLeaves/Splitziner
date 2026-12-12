@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,11 +42,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.emotionalleaves.lumen.data.AppRepository
+import io.github.emotionalleaves.lumen.data.EsDe
+import io.github.emotionalleaves.lumen.data.EsGame
 import io.github.emotionalleaves.lumen.data.PerfMode
 import io.github.emotionalleaves.lumen.input.Pad
 
@@ -55,8 +62,10 @@ fun HomeScreen(nav: Nav, dims: Dims) {
     val focusedApp = (focused as? HomeItem.AppTile)?.app
     val tint = focusedApp?.tint ?: AppRepository.DEFAULT_TINT
 
+    val esFocused = focusedApp != null && focusedApp.pkg.startsWith("org.es_de") && nav.esRecent.isNotEmpty()
     Box(Modifier.fillMaxSize()) {
-        HeroBackground(tint, focusedApp?.icon, dims)
+        HeroBackground(tint, focusedApp?.icon, dims, art = !esFocused)
+        if (esFocused) CoverFan(nav.esRecent, dims, Modifier.align(Alignment.CenterEnd))
 
         Column(Modifier.fillMaxSize()) {
             TopBar(nav, dims)
@@ -219,6 +228,11 @@ private fun Details(nav: Nav, item: HomeItem?, dims: Dims) {
 private fun subtitle(nav: Nav, item: HomeItem): String {
     if (item !is HomeItem.AppTile) return "All your games, emulators and apps in one place"
     val app = item.app
+    if (app.pkg.startsWith("org.es_de")) {
+        val g = nav.esRecent.firstOrNull()
+        if (g != null) return "Last played  ${g.name}  ·  ${EsDe.systemName(g.system)}  ·  ${ago(g.lastPlayed)}"
+        if (!nav.rootAvailable && !nav.esAccess) return "Your game library  ·  Settings can show your recent games here"
+    }
     val parts = mutableListOf(app.kind.label)
     val used = nav.lastUsed[app.key]
     parts += if (used == null) "Not played yet" else "Played ${ago(used)}"
@@ -235,5 +249,31 @@ fun ago(t: Long, now: Long = System.currentTimeMillis()): String {
         m < 60 * 24 -> "${m / 60} h ago"
         m < 60 * 24 * 2 -> "yesterday"
         else -> "${m / (60 * 24)} days ago"
+    }
+}
+
+/** The last few ES-DE games as box art, fanned out on the right like a stack on a shelf. */
+@Composable
+private fun CoverFan(games: List<EsGame>, dims: Dims, modifier: Modifier) {
+    val covers = games.filter { it.cover != null }.take(4)
+    if (covers.isEmpty()) return
+    Box(modifier.padding(end = dims.pad).fillMaxHeight().width(dims.w * 0.5f)) {
+        covers.asReversed().forEachIndexed { revIndex, g ->
+            val i = covers.size - 1 - revIndex // 0 is the newest, drawn last so it sits in front
+            val img = g.cover!!
+            val h = dims.h * (0.56f - 0.07f * i)
+            val w = h * (img.width.toFloat() / img.height.toFloat()).coerceIn(0.6f, 1.5f)
+            Image(
+                img, g.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = -(dims.h * 0.2f) * i, y = -(dims.h * 0.06f) + (dims.h * 0.02f) * i)
+                    .graphicsLayer { rotationZ = if (i == 0) 0f else -4f * i; alpha = 1f - 0.18f * i }
+                    .size(w, h)
+                    .shadow(18.dp, RoundedCornerShape(dims.corner * 0.5f))
+                    .clip(RoundedCornerShape(dims.corner * 0.5f)),
+            )
+        }
     }
 }

@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.1.0
+- When ES-DE is focused on Home, your most recently played ES-DE games appear as box art, with the last game and when you played it.
+- Reads ES-DE's gamelists through root, or with file access on devices without root (Settings → Show ES-DE's recent games).
+
 ## v3.0.0
 - Lumen, a console-style home screen for Android handhelds, replaces Splitziner in this repo.
 - Games and Media rows with the focused app's color filling the screen, a Play button and an options menu.

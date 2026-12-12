@@ -188,6 +188,11 @@ private fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> 
         )
         SettingRow.Combo -> Triple("Button combo to come back here", s.combo.label, needsRoot.ifEmpty { "Works inside games and emulators" })
         SettingRow.HomePerf -> Triple("Performance mode at Home", s.homePerf.label, needsRoot.ifEmpty { "Used whenever you're back here; each game can have its own" })
+        SettingRow.EsDe -> Triple(
+            "Show ES-DE's recent games",
+            when { nav.rootAvailable -> "On (root)"; nav.esAccess -> "On"; else -> "Allow" },
+            if (nav.rootAvailable || nav.esAccess) "Box art and last played, read from your ES-DE folder" else "Lumen needs file access to read ES-DE's game lists",
+        )
         SettingRow.SetHome -> Triple("Make Lumen your home screen", "Open", "Pick Lumen and choose Always")
         SettingRow.Unhide -> Triple("Bring back hidden apps", if (nav.hidden.isEmpty()) "None hidden" else "${nav.hidden.size} hidden", "")
         SettingRow.Updates -> Triple("Check for updates", nav.update?.let { "v${it.version} ready" } ?: "", "")

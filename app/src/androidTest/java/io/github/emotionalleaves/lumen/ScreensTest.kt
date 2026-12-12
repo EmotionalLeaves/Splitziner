@@ -4,8 +4,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.util.Log
 import android.view.KeyEvent
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.emotionalleaves.lumen.data.EsGame
 import io.github.emotionalleaves.lumen.data.Kind
 import io.github.emotionalleaves.lumen.ui.Overlay
 import io.github.emotionalleaves.lumen.ui.Screen
@@ -37,6 +39,17 @@ class ScreensTest {
         log("shot $name ${bmp.width}x${bmp.height}")
     }
 
+    private fun cover(title: String, color: Int): androidx.compose.ui.graphics.ImageBitmap {
+        val b = Bitmap.createBitmap(300, 420, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 300f, 420f, color, 0xFF0A0A14.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 300f, 420f, p)
+        p.shader = null; p.color = 0xFFFFFFFF.toInt(); p.textSize = 34f; p.isFakeBoldText = true
+        c.drawText(title, 24f, 380f, p)
+        return b.asImageBitmap()
+    }
+
     @Test
     fun walkThroughEveryScreen() {
         ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).commit()
@@ -54,6 +67,15 @@ class ScreensTest {
             act.nav.apps = demo
         }
         shot("01-home")
+
+        // ES-DE focused with recently played games: stand-in covers drawn here, since the emulator has no ES-DE.
+        inst.runOnMainSync {
+            act.nav.apps = act.nav.apps.mapIndexed { i, a -> if (i == 0) a.copy(pkg = "org.es_de.frontend") else a }
+            act.nav.esRecent = listOf("Sky Racer" to 0xFF2D6CDF, "Moon Keep" to 0xFF8E3BD6, "Tide Hunter" to 0xFF1FA67A, "Ember Road" to 0xFFD9632B)
+                .mapIndexed { i, (n, c) -> EsGame("gc", n, "./$n.iso", System.currentTimeMillis() - (i + 1) * 3_600_000L, 3, cover(n, c.toInt())) }
+        }
+        shot("01b-home-esde")
+        inst.runOnMainSync { act.nav.esRecent = emptyList() }
 
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
         shot("02-home-moved")

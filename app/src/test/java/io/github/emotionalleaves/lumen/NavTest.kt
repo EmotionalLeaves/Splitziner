@@ -45,6 +45,7 @@ class FakeFx : Effects {
     override fun openAndroidSettings() {}
     override fun openWifi() {}
     override fun openHomeSettings() { homeSettings++ }
+    override fun openAllFilesAccess() {}
     override fun installUpdate() {}
     override fun checkUpdates() {}
     override fun settingsChanged(s: Settings) { settings = s }
@@ -211,6 +212,27 @@ class NavTest {
 }
 
 class LogicTest {
+    @Test fun esdeGamelist() {
+        val xml = """<?xml version="1.0"?>
+<gameList>
+  <game>
+    <path>./Metroid Prime (USA).rvz</path>
+    <name>Metroid Prime</name>
+    <playcount>4</playcount>
+    <lastplayed>20261210T201502</lastplayed>
+  </game>
+  <game><path>./Never.iso</path><name>Zelda &amp; Friends</name></game>
+</gameList>"""
+        val games = io.github.emotionalleaves.lumen.data.EsDe.parseGamelist("gc", xml)
+        assertEquals(2, games.size)
+        assertEquals("Metroid Prime", games[0].name)
+        assertEquals(4, games[0].playCount)
+        assertTrue(games[0].lastPlayed > 0)
+        assertEquals("Zelda & Friends", games[1].name)
+        assertEquals(0L, games[1].lastPlayed)
+        assertEquals("GameCube", io.github.emotionalleaves.lumen.data.EsDe.systemName("gc"))
+    }
+
     @Test fun classifier() {
         assertEquals(Kind.Frontend, Classifier.classify("org.es_de.frontend", "ES-DE", false, -1))
         assertEquals(Kind.Frontend, Classifier.classify("org.es_de.frontend.galaxy", "ES-DE", false, -1))

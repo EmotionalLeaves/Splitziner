@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.emotionalleaves.lumen.data.AppEntry
 import io.github.emotionalleaves.lumen.data.Combo
+import io.github.emotionalleaves.lumen.data.EsGame
 import io.github.emotionalleaves.lumen.data.Kind
 import io.github.emotionalleaves.lumen.data.PerfMode
 import io.github.emotionalleaves.lumen.data.Settings
@@ -40,7 +41,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { Layout, Sounds, Intro, Bars, Combo, HomePerf, SetHome, Unhide, Updates, Test, About }
+enum class SettingRow { Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -62,6 +63,7 @@ interface Effects {
     fun openAndroidSettings()
     fun openWifi()
     fun openHomeSettings()
+    fun openAllFilesAccess()
     fun installUpdate()
     fun checkUpdates()
     fun settingsChanged(s: Settings)
@@ -87,6 +89,9 @@ class Nav(private val fx: Effects) {
     var update by mutableStateOf<UpdateInfo?>(null)
     var toast by mutableStateOf<String?>(null)
     var showIntro by mutableStateOf(false)
+    /** Recently played ES-DE games (newest first), when Lumen can read ES-DE's folder. */
+    var esRecent by mutableStateOf<List<EsGame>>(emptyList())
+    var esAccess by mutableStateOf(false)
 
     var screen by mutableStateOf(Screen.Home)
     var overlay by mutableStateOf<Overlay?>(null)
@@ -283,6 +288,7 @@ class Nav(private val fx: Effects) {
             SettingRow.Bars -> if (rootAvailable) s.copy(hideBarsEverywhere = !s.hideBarsEverywhere) else { toast = "Needs root"; null }
             SettingRow.Combo -> if (rootAvailable) s.copy(combo = cycle(Combo.entries, s.combo, dir)) else { toast = "Needs root"; null }
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
+            SettingRow.EsDe -> { if (pressed && !rootAvailable && !esAccess) { fx.sound(Sfx.Select); fx.openAllFilesAccess() }; null }
             SettingRow.SetHome -> { if (pressed) { fx.sound(Sfx.Select); fx.openHomeSettings() }; null }
             SettingRow.Unhide -> {
                 if (pressed && hidden.isNotEmpty()) { hidden = emptySet(); fx.hiddenChanged(hidden); fx.sound(Sfx.Select); toast = "Hidden apps are back" }
