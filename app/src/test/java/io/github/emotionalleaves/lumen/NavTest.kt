@@ -261,6 +261,13 @@ class LogicTest {
         assertEquals(listOf(Pad.Up), s.update(0f, -1f))
     }
 
+    @Test fun foregroundParsing() {
+        val dump = "    topResumedActivity=ActivityRecord{6f3e2a1 u0 org.dolphinemu.dolphinemu/.ui.main.MainActivity t42}\n"
+        assertEquals("org.dolphinemu.dolphinemu", Root.parseForeground(dump))
+        assertEquals("com.retroarch.aarch64", Root.parseForeground("mResumedActivity: ActivityRecord{a1 u10 com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture t3}"))
+        assertNull(Root.parseForeground("nothing here"))
+    }
+
     @Test fun governorChoice() {
         val avail = listOf("schedutil", "performance", "powersave")
         assertEquals("performance", Root.governorFor(PerfMode.Performance, avail))

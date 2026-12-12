@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity(), Effects {
     private var lastRepeatAt = 0L
     private var loadJob: Job? = null
     private var esJob: Job? = null
+    private var watchJob: Job? = null
     private lateinit var esde: EsDe
 
     private val packageReceiver = object : BroadcastReceiver() {
@@ -123,8 +124,36 @@ class MainActivity : ComponentActivity(), Effects {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) nav.goHome()
     }
 
+    override fun onPause() {
+        super.onPause()
+        watchForeground()
+    }
+
+    /**
+     * While a game or emulator is in front (often opened by ES-DE, not by Lumen), apply that app's own
+     * performance mode. Only runs with root, only while Lumen is in the background, every few seconds.
+     */
+    private fun watchForeground() {
+        watchJob?.cancel()
+        if (!nav.rootAvailable || nav.perfModes.isEmpty()) return
+        watchJob = lifecycleScope.launch(Dispatchers.IO) {
+            var applied: String? = null
+            while (isActive) {
+                delay(3000)
+                val pkg = Root.foregroundPackage() ?: continue
+                if (pkg == packageName) break
+                if (pkg == applied) continue
+                applied = pkg
+                val mode = nav.perfModes.entries.firstOrNull { it.key.startsWith("$pkg/") }?.value
+                    ?: nav.settings.homePerf.takeIf { it != PerfMode.Default }
+                if (mode != null && mode != PerfMode.Default) Root.applyPerf(mode)
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        watchJob?.cancel()
         goImmersive()
         nav.settleAfterLaunch()
         refreshEsDe()

@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.2.0
+- Each emulator's performance mode now applies however it was opened, including games started from ES-DE (root).
+
 ## v3.1.1
 - Tighter Home row: the other tiles sit right after the focused game's name.
 - Button hints like "L1 R1" are no longer cut off, and lists fade out under the hint bar.

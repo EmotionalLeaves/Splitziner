@@ -61,6 +61,13 @@ object Root {
         return run("for f in $CPUS; do [ -w \"\$f\" ] && echo $gov > \"\$f\"; done; true")
     }
 
+    /** The package of the app in front right now, read from the activity manager. */
+    fun foregroundPackage(): String? =
+        parseForeground(run("dumpsys activity activities | grep -m2 -E 'topResumedActivity|mResumedActivity'", 8).out)
+
+    fun parseForeground(dump: String): String? =
+        Regex("""ActivityRecord\{\S+ u\d+ ([A-Za-z0-9_.]+)/""").find(dump)?.groupValues?.get(1)
+
     // ---- Full screen everywhere ------------------------------------------------------------------
 
     /** Android 10 and older honor a global immersive policy. Newer versions removed it. */
