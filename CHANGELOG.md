@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.9.1
+- Fixed RetroArch freezing ("isn't responding") when Lumen started a game right after installing it. Lumen now lets RetroArch finish its own first-time setup in the background first (root).
+- Removed three RetroArch settings Lumen used to preset (graphics driver, audio latency, menu style) that could hang it on some devices. RetroArch's own defaults are used instead.
+
 ## v3.9.0
 - Quiet while playing (root): Do Not Disturb and no pop-up notifications during games, back to normal when you return.
 - Capture button (root): press Select + R1 inside any game to save a screenshot. See them in Quick menu → Captures, where A opens one big and X deletes.

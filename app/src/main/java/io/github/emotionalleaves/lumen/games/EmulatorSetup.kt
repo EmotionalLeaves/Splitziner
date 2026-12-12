@@ -30,15 +30,15 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             "savestate_auto_save" to "true", // leaving a game saves where you were...
             "savestate_auto_load" to "true", // ...and starting it again picks up there
             "config_save_on_exit" to "true",
-            "menu_driver" to "ozone",
             "pause_nonactive" to "true",
             "notification_show_autoconfig" to "false",
-            "video_driver" to "vulkan",
-            "audio_latency" to "64",
         )
 
+        /** Settings earlier versions preset that can hang RetroArch on some devices; removed if Lumen put them there. */
+        val RETIRED = listOf("video_driver = \"vulkan\"", "audio_latency = \"64\"", "menu_driver = \"ozone\"")
+
         fun configText(existing: String?): String {
-            val lines = existing?.lines()?.filter { it.isNotBlank() }?.toMutableList() ?: mutableListOf()
+            val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }?.toMutableList() ?: mutableListOf()
             val have = lines.mapNotNull { it.substringBefore('=').trim().takeIf { k -> k.isNotEmpty() } }.toSet()
             DEFAULTS.forEach { (k, v) -> if (k !in have) lines += "$k = \"$v\"" }
             return lines.joinToString("\n") + "\n"
@@ -53,9 +53,30 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
     fun writeConfig(): Boolean = runCatching {
         configFile.parentFile?.mkdirs()
         val existing = configFile.takeIf { it.isFile }?.readText()
-        if (existing == null || DEFAULTS.keys.any { k -> !existing.contains(k) }) configFile.writeText(configText(existing))
+        if (existing == null || DEFAULTS.keys.any { k -> !existing.contains(k) } || RETIRED.any { existing.contains(it) }) configFile.writeText(configText(existing))
         true
     }.getOrDefault(false)
+
+    /**
+     * RetroArch unpacks its own files the first time its menu opens. Started straight into a game before
+     * that, it can hang ("isn't responding"). This checks for those files and, if missing, opens RetroArch's
+     * menu briefly in the background, waits for it to finish, then closes it again.
+     */
+    fun retroArchReady(pkg: String = RA): Boolean =
+        Root.run("ls -d /data/data/$pkg/assets /storage/emulated/0/Android/data/$pkg/files/assets /storage/emulated/0/Android/data/$pkg/files/retroarch.cfg /data/data/$pkg/retroarch.cfg 2>/dev/null | head -1").out.isNotBlank()
+
+    fun warmUpRetroArch(pkg: String = RA, status: (String) -> Unit = {}): Boolean {
+        if (!Root.available()) return false
+        if (retroArchReady(pkg)) return true
+        status("Preparing RetroArch for its first run…")
+        Root.run("am start -n $pkg/com.retroarch.browser.mainmenu.MainMenuActivity >/dev/null 2>&1")
+        var ok = false
+        for (i in 0 until 45) { Thread.sleep(1000); if (retroArchReady(pkg)) { ok = true; break } }
+        Thread.sleep(2500) // let it finish writing
+        Root.forceStop(pkg)
+        Root.run("am start -n ${context.packageName}/.MainActivity >/dev/null 2>&1")
+        return ok
+    }
 
     /** Downloads and silently installs the newest stable RetroArch. Calls [progress] with 0..100. */
     fun installRetroArch(progress: (Int) -> Unit): Boolean {
@@ -109,7 +130,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             if (!installRetroArch { status("Downloading RetroArch… $it%") }) return "Couldn't install RetroArch. Try again on Wi-Fi."
             installed = library.installedPackages()
         }
-        if (RA in installed) { Root.grantAllFiles(RA); writeConfig() }
+        if (RA in installed) { Root.grantAllFiles(RA); writeConfig(); warmUpRetroArch(RA, status) }
         var cores = 0
         for (id in systems) {
             val p = library.platforms[id] ?: continue

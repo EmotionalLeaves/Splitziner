@@ -114,6 +114,9 @@ class GamesTest {
         assertTrue(cfg.contains("video_fullscreen = \"false\"")) // the person's own choice is kept
         assertTrue(cfg.contains("savestate_auto_save = \"true\""))
         assertTrue(cfg.contains("input_menu_toggle_gamepad_combo = \"4\""))
+        // Settings an earlier version preset that could hang RetroArch are taken out again.
+        val fixed = io.github.emotionalleaves.lumen.games.EmulatorSetup.configText("video_driver = \"vulkan\"\nvideo_fullscreen = \"true\"\n")
+        assertTrue(!fixed.contains("vulkan"))
     }
 
     @Test fun wifiOutputParsing() {

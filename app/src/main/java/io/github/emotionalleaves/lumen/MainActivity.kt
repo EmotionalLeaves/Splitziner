@@ -549,6 +549,11 @@ class MainActivity : ComponentActivity(), Effects {
                 else nav.toast = "No ${nav.systemName(game)} emulator installed yet. ${platform?.players?.firstOrNull()?.name ?: "One"} works well."
                 return@launch
             }
+            // RetroArch must have run its own first-time setup, or starting it into a game can hang.
+            if (player.isRetroArch && nav.rootAvailable && !withContext(Dispatchers.IO) { setup.retroArchReady(player.pkg) }) {
+                nav.toast = "Preparing RetroArch for its first run…"
+                withContext(Dispatchers.IO) { Root.grantAllFiles(player.pkg); setup.warmUpRetroArch(player.pkg) }
+            }
             // RetroArch without the needed core would just show an error: fetch the core first.
             val core = player.core
             if (player.isRetroArch && core != null) {
