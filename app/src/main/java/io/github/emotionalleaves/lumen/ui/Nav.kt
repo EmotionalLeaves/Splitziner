@@ -24,7 +24,7 @@ enum class SortMode(val label: String) { Name("Name"), Recent("Recently played")
 
 /** Settings sections, in the order shown down the left side. */
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
-    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.BoxArt, SettingRow.EsDe)),
+    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
     Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds)),
@@ -82,7 +82,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -136,6 +136,7 @@ interface Effects {
     fun setBluetooth(on: Boolean)
     fun openBluetoothPairing()
     fun resumeLast()
+    fun pickRomFolder()
 }
 
 /**
@@ -166,6 +167,7 @@ class Nav(private val fx: Effects) {
     var gamesScanning by mutableStateOf(false)
     var fileAccess by mutableStateOf(true)
     var romFolders by mutableStateOf<List<String>>(emptyList())
+    var searchedPlaces by mutableStateOf<List<String>>(emptyList())
     var handheldSettings by mutableStateOf(false)
     /** Bumped when art finishes loading, so screens redraw with it. */
     var artVersion by mutableStateOf(0)
@@ -597,6 +599,7 @@ class Nav(private val fx: Effects) {
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
             SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
+            SettingRow.AddFolder -> { if (pressed) { fx.sound(Sfx.Select); fx.pickRomFolder() }; null }
             SettingRow.Games -> { if (pressed) { fx.sound(Sfx.Select); toast = "Looking for games…"; fx.rescanGames() }; null }
             SettingRow.BoxArt -> s.copy(boxArt = !s.boxArt)
             SettingRow.Handheld -> { if (pressed) { fx.sound(Sfx.Select); fx.openHandheldSettings() }; null }

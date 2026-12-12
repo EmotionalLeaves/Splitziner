@@ -19,12 +19,21 @@ class GameLibrary(private val context: Context) {
 
     fun hasFileAccess(): Boolean = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
 
-    /** Internal storage plus any SD card. */
-    private fun storageRoots(): List<File> {
+    /** Internal storage plus any SD card or USB drive. */
+    fun storageRoots(): List<File> {
         val out = mutableListOf(Environment.getExternalStorageDirectory())
+        if (Build.VERSION.SDK_INT >= 30) runCatching {
+            context.getSystemService(android.os.storage.StorageManager::class.java).storageVolumes.mapNotNull { it.directory }.forEach { out += it }
+        }
         File("/storage").listFiles()?.filter { it.isDirectory && it.name != "emulated" && it.name != "self" && it.canRead() }?.let { out += it }
-        return out
+        return out.distinctBy { it.absolutePath }
     }
+
+    /** Folders the person added by hand in Settings (they're also searched like everything else). */
+    var extraRoots: List<String> = emptyList()
+
+    /** Where the last search looked, for Settings to show when nothing is found. */
+    @Volatile var searched: List<String> = emptyList(); private set
 
     private fun esdeBases(): List<File> = storageRoots().map { File(it, "ES-DE") }.filter { it.isDirectory }
 
@@ -44,9 +53,17 @@ class GameLibrary(private val context: Context) {
     /** Slow: call off the main thread. */
     fun scan(): List<Game> {
         if (!hasFileAccess()) return emptyList()
-        val roots = scanner.candidateRoots(storageRoots(), esdeRomDirs())
-        folders = scanner.folders(roots)
-        return scanner.scan(folders)
+        val vols = storageRoots()
+        searched = (vols + extraRoots.map { File(it) }).map { it.absolutePath }
+        // The usual places first (fast), then a search of everything for ROMs kept anywhere else.
+        val roots = scanner.candidateRoots(vols, esdeRomDirs() + extraRoots)
+        val named = scanner.folders(roots)
+        val picked = extraRoots.map { File(it) }.mapNotNull { d -> platforms.forFolder(d.name)?.let { RomFolder(d, it) } }
+        val (deep, loose) = scanner.discover(vols + extraRoots.map { File(it) })
+        folders = (named + picked + deep).distinctBy { runCatching { it.dir.canonicalPath }.getOrDefault(it.dir.absolutePath).lowercase() }
+        val inFolders = scanner.scan(folders)
+        val known = inFolders.map { it.path.lowercase() }.toHashSet()
+        return (inFolders + loose.filter { it.path.lowercase() !in known }).distinctBy { it.path.lowercase() }.sortedBy { it.title.lowercase() }
     }
 
     fun installedPackages(): Set<String> = runCatching {

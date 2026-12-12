@@ -78,6 +78,16 @@ class MainActivity : ComponentActivity(), Effects {
     internal lateinit var library: GameLibrary
     private lateinit var cleanup: Cleanup
     private lateinit var system: io.github.emotionalleaves.lumen.data.SystemControls
+
+    /** Android's folder picker, for adding a ROM folder by hand. */
+    private val folderPicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val path = uri?.let { treeToPath(it) }
+        if (path == null) { if (uri != null) nav.toast = "Couldn't use that folder"; return@registerForActivityResult }
+        prefs.addRomFolder(path)
+        library.extraRoots = prefs.romFolders()
+        nav.toast = "Looking in ${path.substringAfterLast('/')}…"
+        rescanGames(quiet = false)
+    }
     /** What was last started from Lumen, for play time and "Return to game". */
     private var session: Triple<String, Long, Intent>? = null
     private var scanJob: Job? = null
@@ -118,6 +128,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName }
         library.art.downloads = nav.settings.boxArt
+        library.extraRoots = prefs.romFolders()
         nav.playerOptions = { g ->
             library.platforms[g.platform]?.let { GameLauncher.options(it, g.fileName, installed()) }?.map { it.id to it.name } ?: emptyList()
         }
@@ -378,6 +389,7 @@ class MainActivity : ComponentActivity(), Effects {
             val found = withContext(Dispatchers.IO) { runCatching { library.scan() }.getOrDefault(emptyList()) }
             lastScanAt = System.currentTimeMillis()
             nav.games = found
+            nav.searchedPlaces = library.searched
             nav.romFolders = library.folders.map { it.dir.absolutePath.removePrefix("/storage/emulated/0/") }.distinct()
             nav.fileAccess = library.hasFileAccess()
             nav.gamesScanning = false
@@ -430,6 +442,19 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun gameTint(game: Game): Int? = tints[game.key]
+
+    override fun pickRomFolder() {
+        if (!library.hasFileAccess()) { nav.toast = "Lumen needs file access first"; openAllFilesAccess(); return }
+        runCatching { folderPicker.launch(null) }.onFailure { nav.toast = "This device has no folder picker" }
+    }
+
+    /** "primary:Download/roms" -> /storage/emulated/0/Download/roms; "1A2B-3C4D:roms" -> /storage/1A2B-3C4D/roms. */
+    private fun treeToPath(uri: Uri): String? = runCatching {
+        val id = android.provider.DocumentsContract.getTreeDocumentId(uri)
+        val vol = id.substringBefore(':'); val rel = id.substringAfter(':', "")
+        val base = if (vol.equals("primary", true)) "/storage/emulated/0" else "/storage/$vol"
+        if (rel.isEmpty()) base else "$base/$rel"
+    }.getOrNull()
 
     override fun setPreferredPlayer(game: Game, playerId: String) = prefs.setPlayer(game.platform, playerId)
 

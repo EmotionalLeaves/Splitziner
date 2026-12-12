@@ -39,6 +39,47 @@ class GameScanner(private val platforms: Platforms) {
         } ?: emptyList()
     }
 
+    /**
+     * Searches whole storage volumes for ROMs wherever they are: any folder named like a system (snes, gba,
+     * psx, "Nintendo - Game Boy Advance"…) that holds game files, at any depth, plus loose ROM files whose
+     * file type only one system uses (.gba, .sfc, .nds…). Skips Android's own and media folders.
+     * Returns system folders and loose files found.
+     */
+    fun discover(roots: List<File>, maxDepth: Int = 7, maxDirs: Int = 8000): Pair<List<RomFolder>, List<Game>> {
+        val found = ArrayList<RomFolder>()
+        val loose = ArrayList<Game>()
+        var visited = 0
+        val queue = ArrayDeque(roots.map { it to 0 })
+        val seen = HashSet<String>()
+        while (queue.isNotEmpty() && visited < maxDirs) {
+            val (dir, depth) = queue.removeFirst()
+            val key = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath).lowercase()
+            if (!seen.add(key)) continue
+            visited++
+            val entries = dir.listFiles()?.filter { !it.name.startsWith(".") } ?: continue
+            val platform = if (depth > 0) platforms.forFolder(dir.name) else null
+            if (platform != null && hasGames(dir, platform)) { found += RomFolder(dir, platform); continue }
+            entries.filter { it.isFile }.forEach { f -> byExtension(f.name)?.let { p -> loose += gameFor(f, p) } }
+            if (depth < maxDepth) entries.filter { it.isDirectory && it.name.lowercase() !in SKIP_SEARCH && it.name.lowercase() !in SKIP_DIRS }
+                .forEach { queue.addLast(it to depth + 1) }
+        }
+        return found to loose
+    }
+
+    private fun hasGames(dir: File, p: Platform): Boolean {
+        val entries = dir.listFiles() ?: return false
+        return entries.any { it.isFile && !isJunk(it.name) && p.accepts(it.name) } ||
+            entries.any { d -> d.isDirectory && d.name.lowercase() !in SKIP_DIRS && (d.listFiles()?.any { it.isFile && !isJunk(it.name) && p.accepts(it.name) } == true) }
+    }
+
+    /** Loose files are only placed by file type when exactly one system uses that type. */
+    fun byExtension(name: String): Platform? = UNIQUE_EXT[name.substringAfterLast('.', "").lowercase()]?.let { platforms[it] }
+
+    private fun gameFor(f: File, p: Platform): Game {
+        val (title, region) = cleanTitle(f.name.substringBeforeLast('.'))
+        return Game(f.absolutePath, p.id, title, region, f.name, f.lastModified())
+    }
+
     fun scan(folders: List<RomFolder>): List<Game> = folders
         .distinctBy { runCatching { it.dir.canonicalPath }.getOrDefault(it.dir.absolutePath).lowercase() }
         .flatMap { f -> scanFolder(f.dir, f.platform) }
@@ -62,6 +103,17 @@ class GameScanner(private val platforms: Platforms) {
     }
 
     companion object {
+        /** Folders never worth searching for games. */
+        private val SKIP_SEARCH = setOf("android", "dcim", "pictures", "music", "movies", "alarms", "ringtones", "notifications",
+            "podcasts", "recordings", "audiobooks", "lost.dir", ".trash", "es-de", "retroarch", "thumbnails", "cache", "logs", "system")
+        private val UNIQUE_EXT = mapOf(
+            "gba" to "gba", "gbc" to "gbc", "gb" to "gb", "nes" to "nes", "fds" to "fds", "sfc" to "snes", "smc" to "snes",
+            "n64" to "n64", "z64" to "n64", "v64" to "n64", "nds" to "nds", "3ds" to "3ds", "cci" to "3ds", "cia" to "3ds",
+            "gen" to "genesis", "smd" to "genesis", "sms" to "master", "gg" to "gamegear", "pce" to "tg16", "ngp" to "ngp",
+            "ngc" to "ngpc", "ws" to "ws", "wsc" to "wsc", "lnx" to "lynx", "a26" to "atari2600", "a78" to "atari7800",
+            "vb" to "virtualboy", "rvz" to "gc", "gcz" to "gc", "wbfs" to "wii", "wua" to "wiiu", "cso" to "psp",
+            "xci" to "switch", "nsp" to "switch", "32x" to "sega32x", "pbp" to "psx",
+        )
         private val SKIP_DIRS = setOf("media", "images", "videos", "manuals", "bios", "saves", "states", "screenshots", "covers", "downloaded_media", "updates", "dlc")
         private val JUNK_EXT = setOf("txt", "xml", "json", "png", "jpg", "jpeg", "gif", "mp4", "nfo", "dat", "db", "ini", "cfg", "srm", "sav", "state", "pdf", "html", "sfv", "md5")
 

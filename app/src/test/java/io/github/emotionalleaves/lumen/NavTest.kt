@@ -73,6 +73,7 @@ class FakeFx : Effects {
     override fun setBluetooth(on: Boolean) {}
     override fun openBluetoothPairing() {}
     override fun resumeLast() { resumed++ }
+    override fun pickRomFolder() {}
     override fun installUpdate() {}
     override fun checkUpdates() {}
     override fun settingsChanged(s: Settings) { settings = s }

@@ -58,6 +58,26 @@ class GamesTest {
         assertEquals("Crash (USA).cue", games[0].fileName)
     }
 
+    @Test fun findsRomsAnywhere() {
+        val root = Files.createTempDirectory("vol").toFile()
+        // Like a GitHub artifact unzipped into Download, plus loose files and a full-name folder elsewhere.
+        File(root, "Download/EmuDeck-ROMs/Emulation/roms/gba").mkdirs()
+        File(root, "Download/EmuDeck-ROMs/Emulation/roms/gba/Metroid Fusion (USA).gba").writeText("x")
+        File(root, "Download/EmuDeck-ROMs/Emulation/roms/n3ds").mkdirs()
+        File(root, "Download/EmuDeck-ROMs/Emulation/roms/n3ds/Pokemon X (USA).3ds").writeText("x")
+        File(root, "Games/Nintendo - Super Nintendo Entertainment System").mkdirs()
+        File(root, "Games/Nintendo - Super Nintendo Entertainment System/Super Metroid (USA).sfc").writeText("x")
+        File(root, "Download/random").mkdirs()
+        File(root, "Download/random/Super Mario 64 (USA).z64").writeText("x")
+        File(root, "Download/random/Unknown Disc.iso").writeText("x")
+        File(root, "Android/data/org.ppsspp.ppsspp/files/PSP").mkdirs()
+        File(root, "Android/data/org.ppsspp.ppsspp/files/PSP/x.cso").writeText("x")
+        val s = GameScanner(platforms)
+        val (folders, loose) = s.discover(listOf(root))
+        val games = s.scan(folders) + loose
+        assertEquals(setOf("Metroid Fusion/gba", "Pokemon X/3ds", "Super Metroid/snes", "Super Mario 64/n64"), games.map { "${it.title}/${it.platform}" }.toSet())
+    }
+
     @Test fun parsesAmStartArguments() {
         val args = "-n org.dolphinemu.dolphinemu/.ui.main.MainActivity -a android.intent.action.MAIN -e AutoStartFile {file.uri} --ez resume 1 --activity-clear-task"
         val spec = GameLauncher.parse(args, "/storage/emulated/0/ROMs/gc/a.rvz", "content://x/a.rvz")

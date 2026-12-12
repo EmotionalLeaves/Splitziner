@@ -60,9 +60,18 @@ class Platforms(json: String) {
     operator fun get(id: String) = byId[id]
 
     /** Which platform a ROM folder belongs to, from its name. */
+    private fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
+
+    /** Full names too ("Nintendo - Game Boy Advance", "Sony PlayStation 2"), as some ROM sets name folders. */
+    private val byName: Map<String, Platform> = LinkedHashMap<String, Platform>().apply {
+        // Own names first, then libretro names; the first platform to claim a name keeps it (SNES before SNES MSU-1).
+        all.forEach { putIfAbsent(norm(it.name), it) }
+        all.forEach { p -> p.libretro?.let { putIfAbsent(norm(it), p) } }
+    }
+
     fun forFolder(folder: String): Platform? {
-        val key = folder.lowercase().replace(Regex("[^a-z0-9]"), "")
-        return byId[ALIASES[key] ?: key]
+        val key = norm(folder)
+        return byId[ALIASES[key] ?: key] ?: byName[key]
     }
 
     companion object {

@@ -88,6 +88,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("androidTheme", false)
         set(v) = sp.edit().putBoolean("androidTheme", v).apply()
 
+    fun romFolders(): List<String> = sp.getStringSet("romFolders", emptySet())!!.toList().sorted()
+    fun addRomFolder(path: String) = sp.edit().putStringSet("romFolders", romFolders().toSet() + path).apply()
+
     var autoHomeDone: Boolean
         get() = sp.getBoolean("autoHomeDone", false)
         set(v) = sp.edit().putBoolean("autoHomeDone", v).apply()

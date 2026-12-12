@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.6.0
+- Finds ROMs anywhere on the device and SD card, at any depth: inside Download, unzipped archives, EmuDeck's Emulation/roms, folders named like "Nintendo - Game Boy Advance", and loose ROM files whose file type only one system uses (.gba, .sfc, .nds, .z64…).
+- New Settings → Games and emulators → Add a ROM folder, to point Lumen at a folder yourself.
+- When nothing is found, Settings shows where Lumen looked.
+
 ## v3.5.4
 - The clock and top bar stay readable over bright game screenshots.
 

@@ -151,6 +151,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.AddFolder -> Triple("Add a ROM folder", "Choose", "If your games are somewhere Lumen didn't look, pick the folder they're in")
         SettingRow.Volume -> Triple("Volume", "${(nav.volume * 100).toInt()}%", "")
         SettingRow.Brightness -> Triple("Brightness", if (nav.rootAvailable) "${(nav.brightness * 100).toInt()}%" else "Needs root", "")
         SettingRow.AndroidTheme -> Triple("Match Android to Lumen", if (!nav.rootAvailable) "Needs root" else onOff(nav.androidTheme), "Dark mode and Lumen's blue in Android's own screens")
@@ -162,7 +163,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
         SettingRow.Games -> Triple(
             "Games",
             when { nav.gamesScanning -> "Looking…"; nav.games.isEmpty() -> "None found"; else -> "${nav.games.size} games" },
-            if (nav.romFolders.isEmpty()) "Put ROMs in a folder named ROMs, with one folder per system (snes, gba, psx…). Press to look again."
+            if (nav.romFolders.isEmpty()) (if (!nav.fileAccess) "Lumen needs file access first (System → Root access, or File access below). " else "Searched everywhere on " + nav.searchedPlaces.joinToString(", ") { it.removePrefix("/storage/").replace("emulated/0", "internal storage") } + ". ") + "Press to look again, or add the folder below."
             else "Found in " + nav.romFolders.joinToString(", ") + ". Press to look again.",
         )
         SettingRow.RootAccess -> Triple("Root access", if (nav.rootAvailable) "Granted" else "Ask", if (nav.rootAvailable) "Lumen uses it for setup, power, performance, clean-up and silent updates" else "Press to ask again, then tap Grant")
