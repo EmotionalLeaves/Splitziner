@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.4.1
+- If RetroArch is missing the core a game needs, Lumen downloads it from libretro and installs it before starting the game (root).
+
 ## v3.4.0
 - Lumen is now a game frontend: it finds your ROM folders on its own (ROMs, Emulation/roms, ES-DE's folder, SD cards) and lists every game.
 - Games show up on Home with box art, and the screenshot fills the background when one is focused. Play starts the game in the right emulator.

@@ -62,6 +62,41 @@ class GameLibrary(private val context: Context) {
 
     fun forgetCores() = coresCache.clear()
 
+    /**
+     * Downloads a RetroArch core from libretro's build server and installs it into RetroArch (root), so a
+     * game for a system you haven't set up yet still just starts.
+     */
+    fun installCore(pkg: String, core: String): Boolean {
+        if (!Root.available()) return false
+        val abi = if (pkg.endsWith("ra32")) "armeabi-v7a" else "arm64-v8a"
+        val name = "${core}_libretro_android.so"
+        val url = "https://buildbot.libretro.com/nightly/android/latest/$abi/$name.zip"
+        val dir = File(context.cacheDir, "cores").apply { mkdirs() }
+        val so = File(dir, name)
+        val ok = runCatching {
+            val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 30000 }
+            if (c.responseCode != 200) return false
+            java.util.zip.ZipInputStream(c.inputStream).use { zip ->
+                var e = zip.nextEntry
+                while (e != null) {
+                    if (e.name.endsWith(".so")) { so.outputStream().use { zip.copyTo(it) }; break }
+                    e = zip.nextEntry
+                }
+            }
+            so.length() > 0
+        }.getOrDefault(false)
+        if (!ok) return false
+        val dest = "/data/data/$pkg/cores"
+        val r = Root.run(
+            "mkdir -p $dest && cp '${so.absolutePath}' $dest/$name && u=\$(stat -c %u /data/data/$pkg) && " +
+                "chown \$u:\$u $dest $dest/$name && chmod 755 $dest && chmod 644 $dest/$name && (restorecon -R $dest 2>/dev/null; true)",
+            60,
+        )
+        so.delete()
+        coresCache.remove(pkg)
+        return r.ok
+    }
+
     fun requestsAllFiles(pkg: String): Boolean = runCatching {
         val info = if (Build.VERSION.SDK_INT >= 33) context.packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
         else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)

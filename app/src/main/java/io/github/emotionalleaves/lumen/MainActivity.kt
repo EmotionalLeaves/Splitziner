@@ -347,6 +347,16 @@ class MainActivity : ComponentActivity(), Effects {
                 nav.toast = "No ${nav.systemName(game)} emulator installed yet. $suggestion works well."
                 return@launch
             }
+            // RetroArch without the needed core would just show an error: fetch the core first.
+            val core = player.core
+            if (player.isRetroArch && core != null) {
+                val cores = withContext(Dispatchers.IO) { library.cores(player.pkg) }
+                if (cores != null && "${core}_libretro_android.so" !in cores) {
+                    nav.toast = "Getting the $core core for RetroArch…"
+                    val ok = withContext(Dispatchers.IO) { library.installCore(player.pkg, core) }
+                    if (!ok) { nav.toast = "Couldn't get the $core core. In RetroArch: Load Core → Download a Core."; return@launch }
+                }
+            }
             val file = File(game.path)
             val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
             val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
