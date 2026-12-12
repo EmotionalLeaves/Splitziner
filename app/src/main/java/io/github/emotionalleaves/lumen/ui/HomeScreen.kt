@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -337,12 +338,14 @@ private fun TopButton(icon: androidx.compose.ui.graphics.vector.ImageVector, foc
 private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
     val cards = nav.hubCards(item)
     if (cards.isEmpty()) return
-    Row(Modifier.padding(horizontal = dims.pad), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+    // Only shown once you move down into it, so it never sits under the button hints.
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (nav.zone == Zone.Hub) 1f else 0f, androidx.compose.animation.core.tween(250), label = "hub")
+    Row(Modifier.padding(horizontal = dims.pad).alpha(shown), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
         cards.forEachIndexed { i, label ->
             val f = nav.zone == Zone.Hub && nav.hubIndex == i && nav.overlay == null
             val value = when (item) {
                 is HomeItem.GameTile -> when (i) {
-                    0 -> "${nav.visibleGames().count { it.platform == item.game.platform }} games"
+                    0 -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
                     1 -> nav.chosenPlayer(item.game)?.second ?: "None installed"
                     else -> nav.playTime[item.game.key]?.let { hours(it) } ?: "Not played yet"
                 }

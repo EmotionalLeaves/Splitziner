@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.5.3
+- The game hub only appears when you move down into it, instead of peeking out under the button hints.
+
 ## v3.5.2
 - Games that showed no art on earlier versions get their box art now too.
 
