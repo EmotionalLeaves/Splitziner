@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.4.2
+- Fixed every game showing up four times (Android treats ROMs, Roms and roms as the same folder).
+- Fixed Genesis / Mega Drive games (.md files) being skipped.
+
 ## v3.4.1
 - If RetroArch is missing the core a game needs, Lumen downloads it from libretro and installs it before starting the game (root).
 

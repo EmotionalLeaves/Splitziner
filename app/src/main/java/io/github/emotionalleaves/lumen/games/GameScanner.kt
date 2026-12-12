@@ -28,7 +28,8 @@ class GameScanner(private val platforms: Platforms) {
         val names = listOf("ROMs", "Roms", "roms", "Emulation/roms", "Emulation/ROMs", "ROMS", "Games/ROMs", "Retroid/ROMs")
         return (extra.map { File(it) } + storageRoots.flatMap { root -> names.map { File(root, it) } })
             .filter { it.isDirectory }
-            .distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
+            // Android's shared storage ignores letter case, so ROMs, Roms and roms can all be one folder.
+            .distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath).lowercase() }
     }
 
     /** Folders under the roots that are named like a known system and hold at least one game file. */
@@ -38,8 +39,10 @@ class GameScanner(private val platforms: Platforms) {
         } ?: emptyList()
     }
 
-    fun scan(folders: List<RomFolder>): List<Game> = folders.flatMap { f -> scanFolder(f.dir, f.platform) }
-        .distinctBy { it.path }
+    fun scan(folders: List<RomFolder>): List<Game> = folders
+        .distinctBy { runCatching { it.dir.canonicalPath }.getOrDefault(it.dir.absolutePath).lowercase() }
+        .flatMap { f -> scanFolder(f.dir, f.platform) }
+        .distinctBy { it.path.lowercase() }
         .sortedBy { it.title.lowercase() }
 
     private fun scanFolder(dir: File, platform: Platform, depth: Int = 0): List<Game> {
@@ -60,7 +63,7 @@ class GameScanner(private val platforms: Platforms) {
 
     companion object {
         private val SKIP_DIRS = setOf("media", "images", "videos", "manuals", "bios", "saves", "states", "screenshots", "covers", "downloaded_media", "updates", "dlc")
-        private val JUNK_EXT = setOf("txt", "xml", "json", "png", "jpg", "jpeg", "gif", "mp4", "nfo", "dat", "db", "ini", "cfg", "srm", "sav", "state", "pdf", "md", "html", "sfv", "md5")
+        private val JUNK_EXT = setOf("txt", "xml", "json", "png", "jpg", "jpeg", "gif", "mp4", "nfo", "dat", "db", "ini", "cfg", "srm", "sav", "state", "pdf", "html", "sfv", "md5")
 
         fun isJunk(name: String): Boolean {
             val ext = name.substringAfterLast('.', "").lowercase()
