@@ -151,6 +151,8 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.SetupEmus -> Triple("Set up emulators", nav.setupStatus ?: "Run", if (nav.rootAvailable) "Installs RetroArch if needed, its cores for your systems, and console-style settings. Runs by itself on Wi-Fi." else "Needs root")
+        SettingRow.LastLaunch -> Triple("Last launch", "", nav.lastLaunch)
         SettingRow.AddFolder -> Triple("Add a ROM folder", "Choose", "If your games are somewhere Lumen didn't look, pick the folder they're in")
         SettingRow.Volume -> Triple("Volume", "${(nav.volume * 100).toInt()}%", "")
         SettingRow.Brightness -> Triple("Brightness", if (nav.rootAvailable) "${(nav.brightness * 100).toInt()}%" else "Needs root", "")

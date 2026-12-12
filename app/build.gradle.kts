@@ -19,7 +19,10 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testProguardFiles("test-proguard-rules.pro")
         buildConfigField("String", "UPDATE_REPO", "\"EmotionalLeaves/Splitziner\"")
+        // The emulator test builds with -PnoUpdates so Lumen doesn't offer an update in the middle of it.
+        buildConfigField("boolean", "AUTO_UPDATE", if (findProperty("noUpdates") != null) "false" else "true")
     }
 
     signingConfigs {
@@ -35,13 +38,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Optimized code makes Compose noticeably smoother. Lumen's own classes are kept as they are.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("public")
         }
         debug {
             signingConfig = signingConfigs.getByName("public")
         }
     }
+
+    // The emulator test runs against the optimized release build, the one people actually install.
+    testBuildType = "release"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

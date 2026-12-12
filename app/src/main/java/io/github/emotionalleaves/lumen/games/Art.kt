@@ -35,6 +35,9 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         return bmp
     }
 
+    /** Makes sure the art file is on disk (downloading it if needed) without decoding it. */
+    fun ensure(game: Game, platform: Platform?, kind: ArtKind): Boolean = find(game, platform, kind) != null
+
     private fun memKey(g: Game, k: ArtKind) = "${k.name}:${g.path}"
 
     private fun find(game: Game, platform: Platform?, kind: ArtKind): File? {

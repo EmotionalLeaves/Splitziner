@@ -50,8 +50,7 @@ class FakeFx : Effects {
     val removed = mutableListOf<String>()
     var preferred: Pair<String, String>? = null
     override fun launchGame(game: io.github.emotionalleaves.lumen.games.Game) { gamesLaunched += game.title }
-    override fun art(game: io.github.emotionalleaves.lumen.games.Game, snap: Boolean) = null
-    override fun gameTint(game: io.github.emotionalleaves.lumen.games.Game): Int? = null
+    override fun requestArt(game: io.github.emotionalleaves.lumen.games.Game, snap: Boolean) {}
     override fun setPreferredPlayer(game: io.github.emotionalleaves.lumen.games.Game, playerId: String) { preferred = game.platform to playerId }
     override fun openHandheldSettings() {}
     override fun rescanGames() {}
@@ -74,6 +73,8 @@ class FakeFx : Effects {
     override fun openBluetoothPairing() {}
     override fun resumeLast() { resumed++ }
     override fun pickRomFolder() {}
+    var setUpFor: String? = "none"
+    override fun setUpEmulators(then: io.github.emotionalleaves.lumen.games.Game?) { setUpFor = then?.title }
     override fun installUpdate() {}
     override fun checkUpdates() {}
     override fun settingsChanged(s: Settings) { settings = s }
@@ -370,6 +371,22 @@ class NavTest {
         assertEquals(QuickCard.Resume, nav.quickCards()[0])
         keys(Pad.Menu, Pad.Confirm)
         assertEquals(1, fx.resumed)
+    }
+
+    @Test fun noEmulatorOffersSetup() {
+        val game = g("Alpha", "snes")
+        nav.offerEmulator(game)
+        assertTrue(nav.overlay is Overlay.GetEmulator)
+        keys(Pad.Confirm)
+        assertEquals("Alpha", fx.setUpFor)
+    }
+
+    @Test fun failedLaunchOffersFixes() {
+        val game = g("Alpha", "snes")
+        nav.launchFailed(game, "RetroArch", "hint")
+        assertTrue(nav.overlay is Overlay.LaunchFailed)
+        keys(Pad.Down, Pad.Down, Pad.Confirm)
+        assertEquals("Alpha", fx.setUpFor)
     }
 
     @Test fun anyPressSkipsTheIntro() {

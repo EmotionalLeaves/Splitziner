@@ -126,6 +126,25 @@ fun LumenApp(nav: Nav) {
             Overlay.Perf -> CenterPanel(dims) { PerfPanel(nav, dims) }
             is Overlay.Confirm -> CenterPanel(dims) { ConfirmPanel(nav, o, dims) }
             is Overlay.CleanConfirm -> CenterPanel(dims) { CleanConfirmPanel(nav, o, dims) }
+            is Overlay.GetEmulator -> CenterPanel(dims) {
+                Text("No emulator for ${nav.systemName(o.game)} yet", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (nav.rootAvailable) "Lumen can install RetroArch, add what ${nav.systemName(o.game)} needs and set it up, then start ${o.game.title}. It's a big download, best on Wi-Fi."
+                    else "Lumen needs root to install emulators for you. Grant it in Settings → System → Root access.",
+                    color = InkSoft, fontSize = dims.sp(0.034f),
+                )
+                Spacer(Modifier.height(dims.gap * 1.4f))
+                Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+                    Pill("Set it up", nav.confirmIndex == 0, dims, Modifier.clickable { nav.confirmIndex = 0; nav.tap(Pad.Confirm) })
+                    Pill("Not now", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
+                }
+            }
+            is Overlay.LaunchFailed -> CenterPanel(dims) {
+                Text("${o.game.title} didn't start", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Text("${o.player} closed right away. ${o.hint}", color = InkSoft, fontSize = dims.sp(0.034f))
+                Spacer(Modifier.height(dims.gap))
+                nav.launchFailedOptions().forEachIndexed { i, label -> MenuRow(null, label, nav.menuIndex == i, dims) { nav.menuIndex = i; nav.tap(Pad.Confirm) } }
+            }
             is Overlay.Keys -> Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(

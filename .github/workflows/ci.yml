@@ -54,7 +54,7 @@ jobs:
           set -o pipefail
           # Dependency hosts sometimes answer 429 (too many requests); what was fetched stays cached, so retry.
           for attempt in 1 2 3 4; do
-            if ./gradlew --no-daemon --stacktrace -PversionName="$VERSION" :app:testDebugUnitTest :app:assembleRelease 2>&1 | tee build-output.txt; then exit 0; fi
+            if ./gradlew --no-daemon --stacktrace -PversionName="$VERSION" :app:testReleaseUnitTest :app:assembleRelease 2>&1 | tee build-output.txt; then exit 0; fi
             if ! grep -qE "HTTP 429|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
             echo "Dependency download failed (attempt $attempt); retrying in 30 s"; sleep 30
           done
@@ -153,7 +153,7 @@ jobs:
         run: |
           set -o pipefail
           for attempt in 1 2 3 4; do
-            if ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee build-output.txt; then exit 0; fi
+            if ./gradlew --no-daemon -PnoUpdates=true :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee build-output.txt; then exit 0; fi
             if ! grep -qE "HTTP 429|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
             sleep 30
           done
@@ -169,7 +169,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 3072
           script: |
             adb logcat -c
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output.txt 2>&1; echo $? > device-exit.txt
+            ./gradlew --no-daemon -PnoUpdates=true :app:connectedReleaseAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output.txt 2>&1; echo $? > device-exit.txt
             tail -60 device-output.txt
             adb logcat -d > logcat.txt || true
             mkdir -p shots; adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots shots/ || true

@@ -129,6 +129,11 @@ private fun TopBar(nav: Nav, dims: Dims) {
         Spacer(Modifier.width(dims.gap * 0.6f))
         TopButton(Icons.Rounded.Settings, topOn && nav.topIndex == 1, dims) { nav.zone = Zone.Top; nav.topIndex = 1; nav.tap(Pad.Confirm) }
         Spacer(Modifier.width(dims.gap))
+        nav.setupStatus?.let { st ->
+            Text(st, color = Ink, fontSize = dims.sp(0.032f), maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp))
+            Spacer(Modifier.width(dims.gap))
+        }
         if (nav.update != null) {
             Row(
                 Modifier.clip(RoundedCornerShape(50)).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -175,18 +180,19 @@ private fun TileRow(nav: Nav, items: List<HomeItem>, dims: Dims) {
         itemsIndexed(items, key = { _, it -> when (it) { is HomeItem.AppTile -> it.app.key; is HomeItem.GameTile -> it.game.key; else -> "library" } }) { i, item ->
             val isFocused = i == nav.homeIndex
             val tileFocused = isFocused && nav.overlay == null
+            val tileSize by androidx.compose.animation.core.animateDpAsState(if (isFocused) dims.tileFocused else dims.tile, androidx.compose.animation.core.tween(170), label = "tile")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.tapHome(i) },
             ) {
                 when (item) {
-                    is HomeItem.AppTile -> AppTile(item.app.icon, item.app.tint, tileFocused, if (isFocused) dims.tileFocused else dims.tile, dims.corner)
+                    is HomeItem.AppTile -> AppTile(item.app.icon, item.app.tint, tileFocused, tileSize, dims.corner)
                     is HomeItem.GameTile -> GameTile(
                         nav.art(item.game), item.game.title, nav.systemName(item.game),
                         nav.tint(item.game) ?: systemTint(item.game.platform), tileFocused,
-                        if (isFocused) dims.tileFocused else dims.tile, dims.corner,
+                        tileSize, dims.corner,
                     )
-                    HomeItem.LibraryTile -> AppTile(null, 0xFF2A3350.toInt(), tileFocused, if (isFocused) dims.tileFocused else dims.tile, dims.corner, isLibrary = true)
+                    HomeItem.LibraryTile -> AppTile(null, 0xFF2A3350.toInt(), tileFocused, tileSize, dims.corner, isLibrary = true)
                 }
                 if (isFocused) {
                     Column(Modifier.padding(start = dims.gap, end = dims.gap * 0.5f).widthIn(max = dims.h * 0.5f)) {

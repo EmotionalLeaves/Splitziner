@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.7.0
+- Emulators come set up. With root, on Wi-Fi, Lumen installs RetroArch from libretro's official server and the cores for every system you have games for, all by itself. It also gives RetroArch console-style settings: games auto-save and resume where you left off, Start + Select opens its menu, it runs full screen, and controllers are detected automatically.
+- Pressing Play when no emulator is installed now offers to set one up and then starts the game.
+- If an emulator closes right after starting a game, Lumen says so and offers to try again, try another emulator, or set things up again. Settings → Games and emulators → Last launch shows what was started.
+- Smoother: the background no longer redraws every frame, box art updates only its own tile, lists aren't re-sorted on every frame, tiles grow smoothly, and the app is optimized (13 MB → 2 MB).
+
 ## v3.6.0
 - Finds ROMs anywhere on the device and SD card, at any depth: inside Download, unzipped archives, EmuDeck's Emulation/roms, folders named like "Nintendo - Game Boy Advance", and loose ROM files whose file type only one system uses (.gba, .sfc, .nds, .z64…).
 - New Settings → Games and emulators → Add a ROM folder, to point Lumen at a folder yourself.

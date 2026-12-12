@@ -91,6 +91,10 @@ class Prefs(context: Context) {
     fun romFolders(): List<String> = sp.getStringSet("romFolders", emptySet())!!.toList().sorted()
     fun addRomFolder(path: String) = sp.edit().putStringSet("romFolders", romFolders().toSet() + path).apply()
 
+    /** Systems Lumen has already set emulators up for, so automatic setup only runs for new ones. */
+    fun setupSystems(): Set<String> = sp.getStringSet("setupSystems", emptySet())!!.toSet()
+    fun addSetupSystems(ids: Collection<String>) = sp.edit().putStringSet("setupSystems", setupSystems() + ids).apply()
+
     var autoHomeDone: Boolean
         get() = sp.getBoolean("autoHomeDone", false)
         set(v) = sp.edit().putBoolean("autoHomeDone", v).apply()

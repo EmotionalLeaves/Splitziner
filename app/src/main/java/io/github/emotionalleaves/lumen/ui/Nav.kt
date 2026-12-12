@@ -24,7 +24,7 @@ enum class SortMode(val label: String) { Name("Name"), Recent("Recently played")
 
 /** Settings sections, in the order shown down the left side. */
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
-    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
+    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
     Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds)),
@@ -82,7 +82,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -93,6 +93,8 @@ sealed interface Overlay {
     data class AppMenu(val app: AppEntry) : Overlay
     data class GameMenu(val game: Game) : Overlay
     data class CleanConfirm(val item: CleanupItem) : Overlay
+    data class GetEmulator(val game: Game) : Overlay
+    data class LaunchFailed(val game: Game, val player: String, val hint: String) : Overlay
     data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null) : Overlay
     data class Confirm(val action: PowerAction) : Overlay
 }
@@ -116,8 +118,8 @@ interface Effects {
     fun appPerfChanged(app: AppEntry, mode: PerfMode)
     fun launchGame(game: Game)
     /** Box art (or a screenshot when [snap]) if it is ready; starts loading it if not. Never blocks. */
-    fun art(game: Game, snap: Boolean): androidx.compose.ui.graphics.ImageBitmap?
-    fun gameTint(game: Game): Int?
+    /** Starts loading art for a game if it isn't loaded; the result arrives in [Nav.artMap]. Never blocks. */
+    fun requestArt(game: Game, snap: Boolean)
     fun setPreferredPlayer(game: Game, playerId: String)
     fun openHandheldSettings()
     fun rescanGames()
@@ -137,6 +139,8 @@ interface Effects {
     fun openBluetoothPairing()
     fun resumeLast()
     fun pickRomFolder()
+    /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
+    fun setUpEmulators(then: Game?)
 }
 
 /**
@@ -202,6 +206,8 @@ class Nav(private val fx: Effects) {
     var playTime by mutableStateOf<Map<String, Long>>(emptyMap())
     var nowPlaying by mutableStateOf<String?>(null)
     var sortMode by mutableStateOf(SortMode.Name)
+    var setupStatus by mutableStateOf<String?>(null)
+    var lastLaunch by mutableStateOf("Nothing launched yet")
 
     var playerOptions: (Game) -> List<Pair<String, String>> = { emptyList() }
     var chosenPlayer: (Game) -> Pair<String, String>? = { null }
@@ -231,11 +237,24 @@ class Nav(private val fx: Effects) {
 
     private fun visible() = apps.filter { it.key !in hidden }
 
-    fun visibleGames() = games.filter { it.key !in hidden }
+    private var vgCache: Triple<Any, Any, List<Game>>? = null
+    fun visibleGames(): List<Game> {
+        val g = games; val h = hidden
+        vgCache?.let { if (it.first === g && it.second === h) return it.third }
+        return g.filter { it.key !in h }.also { vgCache = Triple(g, h, it) }
+    }
 
-    /** Art for a game; reading [artVersion] here makes screens redraw when it arrives. */
-    fun art(g: Game, snap: Boolean = false): androidx.compose.ui.graphics.ImageBitmap? { artVersion; return fx.art(g, snap) }
-    fun tint(g: Game): Int? { artVersion; return fx.gameTint(g) }
+    /** Loaded art by key ("B:" box, "S:" screenshot). A state map, so only the tile whose art arrived redraws. */
+    val artMap = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
+    val tintMap = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+
+    fun art(g: Game, snap: Boolean = false): androidx.compose.ui.graphics.ImageBitmap? {
+        val k = (if (snap) "S:" else "B:") + g.path
+        return artMap[k] ?: run { fx.requestArt(g, snap); null }
+    }
+    fun tint(g: Game): Int? = tintMap[g.path]
+
+    private val homeCache = HashMap<Tab, Pair<List<Any?>, List<HomeItem>>>()
     fun systemName(g: Game) = platformNames[g.platform] ?: g.platform.uppercase()
 
     /**
@@ -244,6 +263,13 @@ class Nav(private val fx: Effects) {
      * show up here once ROMs exist if they were opened directly or pinned; otherwise they're in the Library.
      */
     fun homeItems(t: Tab = tab): List<HomeItem> {
+        // Worked out once per change instead of on every frame (it sorts every app and game).
+        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden)
+        homeCache[t]?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] }) return v }
+        return computeHome(t).also { homeCache[t] = key to it }
+    }
+
+    private fun computeHome(t: Tab): List<HomeItem> {
         val list = visible()
         val haveGames = games.isNotEmpty()
         val chosenApps = when (t) {
@@ -282,7 +308,14 @@ class Nav(private val fx: Effects) {
             listOf(LibTab.Apps(LibFilter.All, "Apps"), LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media))
     }
 
-    fun libraryItems(t: LibTab = libTab): List<LibItem> = when (t) {
+    private var libCache: Pair<List<Any?>, List<LibItem>>? = null
+    fun libraryItems(t: LibTab = libTab): List<LibItem> {
+        val key = listOf(t, apps, games, hidden, sortMode, if (sortMode == SortMode.Name || sortMode == SortMode.Added) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null)
+        libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4) k[i] == key[i] else k[i] === key[i] }) return v }
+        return computeLib(t).also { libCache = key to it }
+    }
+
+    private fun computeLib(t: LibTab): List<LibItem> = when (t) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
         is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
     }
@@ -599,6 +632,8 @@ class Nav(private val fx: Effects) {
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
             SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
+            SettingRow.SetupEmus -> { if (pressed) { if (setupStatus != null) toast = setupStatus else { fx.sound(Sfx.Select); fx.setUpEmulators(null) } }; null }
+            SettingRow.LastLaunch -> null
             SettingRow.AddFolder -> { if (pressed) { fx.sound(Sfx.Select); fx.pickRomFolder() }; null }
             SettingRow.Games -> { if (pressed) { fx.sound(Sfx.Select); toast = "Looking for games…"; fx.rescanGames() }; null }
             SettingRow.BoxArt -> s.copy(boxArt = !s.boxArt)
@@ -629,6 +664,8 @@ class Nav(private val fx: Effects) {
             is Overlay.AppMenu -> menuIndex = 0
             is Overlay.GameMenu -> menuIndex = 0
             is Overlay.CleanConfirm -> confirmIndex = 1
+            is Overlay.GetEmulator -> confirmIndex = 0
+            is Overlay.LaunchFailed -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(if (o.purpose == KbPurpose.ProfileName) settings.profileName else "")
             is Overlay.Confirm -> confirmIndex = 1
         }
@@ -682,6 +719,28 @@ class Nav(private val fx: Effects) {
                     Pad.Confirm -> {
                         if (!rootAvailable) { toast = "Performance modes need root"; return }
                         fx.sound(Sfx.Select); fx.applyPerfNow(modes[perfIndex]); overlay = null
+                    }
+                    else -> {}
+                }
+            }
+            is Overlay.GetEmulator -> when (p) {
+                Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
+                Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
+                Pad.Confirm -> { overlay = null; if (confirmIndex == 0) { fx.sound(Sfx.Select); fx.setUpEmulators(o.game) } else fx.sound(Sfx.Back) }
+                else -> {}
+            }
+            is Overlay.LaunchFailed -> {
+                val opts = launchFailedOptions()
+                when (p) {
+                    Pad.Up, Pad.Left -> if (menuIndex > 0) { menuIndex--; fx.sound(Sfx.Move) }
+                    Pad.Down, Pad.Right -> if (menuIndex < opts.lastIndex) { menuIndex++; fx.sound(Sfx.Move) }
+                    Pad.Confirm -> {
+                        overlay = null
+                        when (menuIndex) {
+                            0 -> launchGame(o.game)
+                            1 -> { cyclePlayer(o.game, 1); launchGame(o.game) }
+                            else -> { fx.sound(Sfx.Select); fx.setUpEmulators(o.game) }
+                        }
                     }
                     else -> {}
                 }
@@ -825,6 +884,13 @@ class Nav(private val fx: Effects) {
             else -> {}
         }
     }
+
+    fun launchFailedOptions() = listOf("Try again", "Try another emulator", "Set up emulators again")
+
+    /** Called by the activity when Play finds no emulator: offer to set one up instead of a dead end. */
+    fun offerEmulator(game: Game) { openOverlay(Overlay.GetEmulator(game)) }
+
+    fun launchFailed(game: Game, player: String, hint: String) { if (overlay == null && screen != Screen.ControllerTest) openOverlay(Overlay.LaunchFailed(game, player, hint)) }
 
     fun openCleanup() {
         fx.sound(Sfx.Select)

@@ -1,0 +1,132 @@
+package io.github.emotionalleaves.lumen.games
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.Environment
+import io.github.emotionalleaves.lumen.root.Root
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Sets emulators up so games just play: installs RetroArch from libretro's official server, writes
+ * console-style RetroArch settings, and installs the cores for every system that has games. Root only.
+ */
+class EmulatorSetup(private val context: Context, private val library: GameLibrary) {
+    companion object {
+        const val RA = "com.retroarch.aarch64"
+        private const val STABLE = "https://buildbot.libretro.com/stable/"
+
+        /** Highest version in the buildbot's listing ("1.21.0" beats "1.9.9"). */
+        fun newestVersion(listing: String): String? = Regex("""href="/stable/(\d+)\.(\d+)\.(\d+)/"""").findAll(listing)
+            .map { m -> m.groupValues.drop(1).map { it.toInt() } }
+            .maxWithOrNull(compareBy<List<Int>>({ it[0] }, { it[1] }, { it[2] }))?.joinToString(".")
+
+        /** RetroArch settings Lumen starts from. Only written once; anything changed later in RetroArch is kept. */
+        val DEFAULTS = linkedMapOf(
+            "video_fullscreen" to "true",
+            "input_autodetect_enable" to "true",
+            "input_menu_toggle_gamepad_combo" to "4", // Start + Select opens RetroArch's menu
+            "savestate_auto_save" to "true", // leaving a game saves where you were...
+            "savestate_auto_load" to "true", // ...and starting it again picks up there
+            "config_save_on_exit" to "true",
+            "menu_driver" to "ozone",
+            "pause_nonactive" to "true",
+            "notification_show_autoconfig" to "false",
+            "video_driver" to "vulkan",
+            "audio_latency" to "64",
+        )
+
+        fun configText(existing: String?): String {
+            val lines = existing?.lines()?.filter { it.isNotBlank() }?.toMutableList() ?: mutableListOf()
+            val have = lines.mapNotNull { it.substringBefore('=').trim().takeIf { k -> k.isNotEmpty() } }.toSet()
+            DEFAULTS.forEach { (k, v) -> if (k !in have) lines += "$k = \"$v\"" }
+            return lines.joinToString("\n") + "\n"
+        }
+    }
+
+    /** Lumen's RetroArch settings file, readable by RetroArch because Lumen gives it file access. */
+    val configFile: File get() = File(Environment.getExternalStorageDirectory(), "Lumen/retroarch.cfg")
+
+    fun onWifi(): Boolean = runCatching { !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)
+
+    fun writeConfig(): Boolean = runCatching {
+        configFile.parentFile?.mkdirs()
+        val existing = configFile.takeIf { it.isFile }?.readText()
+        if (existing == null || DEFAULTS.keys.any { k -> !existing.contains(k) }) configFile.writeText(configText(existing))
+        true
+    }.getOrDefault(false)
+
+    /** Downloads and silently installs the newest stable RetroArch. Calls [progress] with 0..100. */
+    fun installRetroArch(progress: (Int) -> Unit): Boolean {
+        if (!Root.available()) return false
+        val version = runCatching { newestVersion(URL(STABLE).readText()) }.getOrNull() ?: "1.21.0"
+        val urls = listOf("${STABLE}$version/android/RetroArch_aarch64.apk", "https://buildbot.libretro.com/nightly/android/RetroArch_aarch64.apk")
+        val apk = File(context.cacheDir, "RetroArch.apk")
+        for (u in urls) {
+            if (download(u, apk, progress)) {
+                val ok = Root.install(apk).ok
+                apk.delete()
+                if (ok) { Root.grantAllFiles(RA); return true }
+            }
+        }
+        return false
+    }
+
+    private fun download(url: String, to: File, progress: (Int) -> Unit): Boolean = runCatching {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 30000 }
+        if (c.responseCode != 200) return false
+        val total = c.contentLengthLong
+        var done = 0L; var last = -1
+        c.inputStream.use { input ->
+            to.outputStream().use { out ->
+                val buf = ByteArray(256 * 1024)
+                while (true) {
+                    val n = input.read(buf); if (n < 0) break
+                    out.write(buf, 0, n); done += n
+                    if (total > 0) { val p = (done * 100 / total).toInt(); if (p != last) { last = p; progress(p) } }
+                }
+            }
+        }
+        total <= 0 || done == total
+    }.getOrDefault(false)
+
+    /**
+     * Everything needed for the games found: RetroArch if any system has no emulator yet, Lumen's RetroArch
+     * settings, and each system's core. Returns a short summary for the person.
+     */
+    fun setUp(games: List<Game>, preferred: Map<String, String>, status: (String) -> Unit): String {
+        if (!Root.available()) return "Setting up emulators needs root"
+        val systems = games.map { it.platform }.distinct()
+        var installed = library.installedPackages()
+        val uncovered = systems.filter { id ->
+            val p = library.platforms[id] ?: return@filter false
+            p.players.none { it.pkg in installed }
+        }
+        val raCan = uncovered.any { id -> library.platforms[id]?.players?.any { it.pkg == RA } == true }
+        if (raCan && RA !in installed) {
+            status("Downloading RetroArch… 0%")
+            if (!installRetroArch { status("Downloading RetroArch… $it%") }) return "Couldn't install RetroArch. Try again on Wi-Fi."
+            installed = library.installedPackages()
+        }
+        if (RA in installed) { Root.grantAllFiles(RA); writeConfig() }
+        var cores = 0
+        for (id in systems) {
+            val p = library.platforms[id] ?: continue
+            val sample = games.first { it.platform == id }
+            val player = GameLauncher.choose(p, sample.fileName, installed, preferred[id]) { library.cores(it) } ?: continue
+            val core = player.core ?: continue
+            if (!player.isRetroArch) continue
+            val have = library.cores(player.pkg)
+            if (have != null && "${core}_libretro_android.so" in have) continue
+            status("Getting the ${p.shortName} core…")
+            if (library.installCore(player.pkg, core)) cores++
+        }
+        val left = systems.filter { id -> library.platforms[id]?.let { p -> GameLauncher.options(p, "x", installed).isEmpty() && p.players.none { it.pkg in installed } } == true }
+        return buildString {
+            append("Emulators are ready")
+            if (cores > 0) append(" ($cores cores added)")
+            if (left.isNotEmpty()) append(". Still no emulator for ${left.joinToString { library.platforms[it]?.shortName ?: it }}")
+        }
+    }
+}

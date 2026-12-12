@@ -107,6 +107,15 @@ class GamesTest {
         assertNull(GameLauncher.choose(gc, "a.rvz", setOf("com.whatever"), null) { null })
     }
 
+    @Test fun retroArchSetup() {
+        val listing = """<a href="/stable/1.9.9/">1.9.9</a><a href="/stable/1.21.0/">1.21.0</a><a href="/stable/1.20.0/">"""
+        assertEquals("1.21.0", io.github.emotionalleaves.lumen.games.EmulatorSetup.newestVersion(listing))
+        val cfg = io.github.emotionalleaves.lumen.games.EmulatorSetup.configText("video_fullscreen = \"false\"\n")
+        assertTrue(cfg.contains("video_fullscreen = \"false\"")) // the person's own choice is kept
+        assertTrue(cfg.contains("savestate_auto_save = \"true\""))
+        assertTrue(cfg.contains("input_menu_toggle_gamepad_combo = \"4\""))
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

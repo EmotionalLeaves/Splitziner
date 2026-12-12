@@ -90,6 +90,9 @@ class MainActivity : ComponentActivity(), Effects {
     }
     /** What was last started from Lumen, for play time and "Return to game". */
     private var session: Triple<String, Long, Intent>? = null
+    private var sessionGame: Pair<Game, io.github.emotionalleaves.lumen.games.Player>? = null
+    private lateinit var setup: io.github.emotionalleaves.lumen.games.EmulatorSetup
+    private var setupJob: Job? = null
     private var scanJob: Job? = null
     private var prefetchJob: Job? = null
     private var lastScanAt = 0L
@@ -113,6 +116,7 @@ class MainActivity : ComponentActivity(), Effects {
         repo = AppRepository(this)
         esde = EsDe(this)
         library = GameLibrary(this)
+        setup = io.github.emotionalleaves.lumen.games.EmulatorSetup(this, library)
         cleanup = Cleanup(this)
         system = io.github.emotionalleaves.lumen.data.SystemControls(this)
         nav = Nav(this)
@@ -163,7 +167,7 @@ class MainActivity : ComponentActivity(), Effects {
         startRootServices()
         findHandheldSettings()
         // Debug builds (the emulator test) carry no real version, so they don't look for updates.
-        if (!BuildConfig.DEBUG) startUpdateChecks()
+        if (BuildConfig.AUTO_UPDATE && !BuildConfig.DEBUG) startUpdateChecks()
     }
 
     override fun onDestroy() {
@@ -293,6 +297,19 @@ class MainActivity : ComponentActivity(), Effects {
     private fun endSession() {
         val (key, at, _) = session ?: return
         val ms = System.currentTimeMillis() - at
+        val sg = sessionGame
+        sessionGame = null
+        if (sg != null && ms < 6000) {
+            // Back within seconds of pressing Play: the emulator didn't manage to start the game.
+            val (game, player) = sg
+            val hint = when {
+                player.isRetroArch && !nav.rootAvailable -> "RetroArch may be missing what ${nav.systemName(game)} needs, and Lumen needs root to add it."
+                player.isRetroArch -> "Some systems also need BIOS files in RetroArch's system folder (PlayStation, Sega CD, PC Engine CD)."
+                else -> "${player.name} may need its first-run setup (BIOS files or permissions). Open it once from the Library, then try again."
+            }
+            nav.lastLaunch = nav.lastLaunch + "  ·  closed after ${ms / 1000}s"
+            lifecycleScope.launch { delay(400); nav.launchFailed(game, player.name, hint) }
+        }
         if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
         session = session?.copy(second = System.currentTimeMillis())
     }
@@ -396,52 +413,74 @@ class MainActivity : ComponentActivity(), Effects {
             nav.clampFocus()
             if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games"
             prefetchArt(found)
+            maybeAutoSetup(found)
         }
     }
 
-    /** Fills in box art in the background, recently played and newest games first. */
+    /** With root and on Wi-Fi, set up emulators for any system that hasn't been set up yet, without asking. */
+    private fun maybeAutoSetup(found: List<Game>) {
+        if (found.isEmpty() || setupJob?.isActive == true) return
+        val systems = found.map { it.platform }.toSet()
+        if ((systems - prefs.setupSystems()).isEmpty()) return
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { Root.available() && setup.onWifi() }
+            if (ok) setUpEmulators(null)
+        }
+    }
+
+    override fun setUpEmulators(then: Game?) {
+        if (setupJob?.isActive == true) { nav.toast = nav.setupStatus ?: "Already setting up"; return }
+        val found = nav.games
+        setupJob = lifecycleScope.launch {
+            if (!withContext(Dispatchers.IO) { Root.available() }) { nav.toast = "Setting up emulators needs root"; return@launch }
+            nav.setupStatus = "Setting up emulators…"
+            val summary = withContext(Dispatchers.IO) {
+                setup.setUp(found, prefs.players()) { st -> lifecycleScope.launch(Dispatchers.Main) { nav.setupStatus = st } }
+            }
+            installedPkgs = emptySet()
+            library.forgetCores()
+            prefs.addSetupSystems(found.map { it.platform })
+            nav.setupStatus = null
+            nav.toast = summary
+            nav.artVersion++
+            then?.let { delay(800); launchGame(it) }
+        }
+    }
+
+    /** Downloads box art to disk in the background (recently played and newest first). Nothing is decoded until shown. */
     private fun prefetchArt(found: List<Game>) {
         prefetchJob?.cancel()
         if (found.isEmpty()) return
         val order = found.sortedWith(compareByDescending<Game> { nav.lastUsed[it.key] ?: 0L }.thenByDescending { it.added })
         prefetchJob = lifecycleScope.launch(Dispatchers.IO) {
-            var n = 0
-            for (g in order) {
-                if (!isActive) break
-                if (library.art.cached(g, ArtKind.Box) != null) continue
-                library.art.load(g, library.platforms[g.platform], ArtKind.Box, 320)?.let { remember(g, it) }
-                if (++n % 8 == 0) withContext(Dispatchers.Main) { nav.artVersion++ }
+            for (g in order) { if (!isActive) break; library.art.ensure(g, library.platforms[g.platform], ArtKind.Box) }
+        }
+    }
+
+    private val artOrder = ArrayDeque<String>()
+
+    override fun requestArt(game: Game, snap: Boolean) {
+        val key = (if (snap) "S:" else "B:") + game.path
+        if (!artLoading.add(key)) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val bmp = library.art.load(game, library.platforms[game.platform], if (snap) ArtKind.Snap else ArtKind.Box, if (snap) 720 else 320)
+            val tint = if (bmp != null && !snap) runCatching {
+                val small = android.graphics.Bitmap.createScaledBitmap(bmp.asAndroidBitmap(), 16, 16, true)
+                val px = IntArray(256); small.getPixels(px, 0, 16, 0, 0, 16, 16)
+                TintPicker.pick(px)
+            }.getOrNull() else null
+            withContext(Dispatchers.Main) {
+                if (bmp != null) {
+                    nav.artMap[key] = bmp
+                    tint?.let { nav.tintMap[game.path] = it }
+                    // Keep memory bounded: forget the oldest art once many are loaded (it reloads from disk if shown again).
+                    artOrder.addLast(key)
+                    while (artOrder.size > 160) artOrder.removeFirst().let { old -> nav.artMap.remove(old); artLoading.remove(old) }
+                }
             }
-            withContext(Dispatchers.Main) { nav.artVersion++ }
+            if (bmp == null) { delay(30_000); artLoading.remove(key) }
         }
     }
-
-    private fun remember(g: Game, bmp: ImageBitmap) {
-        if (tints.containsKey(g.key)) return
-        runCatching {
-            val small = android.graphics.Bitmap.createScaledBitmap(bmp.asAndroidBitmap(), 16, 16, true)
-            val px = IntArray(256); small.getPixels(px, 0, 16, 0, 0, 16, 16)
-            TintPicker.pick(px)?.let { tints[g.key] = it }
-        }
-    }
-
-    override fun art(game: Game, snap: Boolean): ImageBitmap? {
-        val kind = if (snap) ArtKind.Snap else ArtKind.Box
-        library.art.cached(game, kind)?.let { return it }
-        val key = "${kind.name}:${game.path}"
-        if (artLoading.add(key)) {
-            lifecycleScope.launch(Dispatchers.IO) {
-                val bmp = library.art.load(game, library.platforms[game.platform], kind, if (snap) 720 else 320)
-                if (bmp != null && !snap) remember(game, bmp)
-                withContext(Dispatchers.Main) { if (bmp != null) nav.artVersion++ }
-                if (bmp == null) { delay(30_000) }
-                artLoading.remove(key)
-            }
-        }
-        return null
-    }
-
-    override fun gameTint(game: Game): Int? = tints[game.key]
 
     override fun pickRomFolder() {
         if (!library.hasFileAccess()) { nav.toast = "Lumen needs file access first"; openAllFilesAccess(); return }
@@ -464,8 +503,8 @@ class MainActivity : ComponentActivity(), Effects {
         lifecycleScope.launch {
             val player = withContext(Dispatchers.IO) { playerFor(game) }
             if (platform == null || player == null) {
-                val suggestion = platform?.players?.firstOrNull { !it.isRetroArch }?.name ?: "RetroArch"
-                nav.toast = "No ${nav.systemName(game)} emulator installed yet. $suggestion works well."
+                if (platform?.players?.any { it.pkg == io.github.emotionalleaves.lumen.games.EmulatorSetup.RA } == true) nav.offerEmulator(game)
+                else nav.toast = "No ${nav.systemName(game)} emulator installed yet. ${platform?.players?.firstOrNull()?.name ?: "One"} works well."
                 return@launch
             }
             // RetroArch without the needed core would just show an error: fetch the core first.
@@ -480,7 +519,11 @@ class MainActivity : ComponentActivity(), Effects {
             }
             val file = File(game.path)
             val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
-            val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
+            var spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
+            // RetroArch uses Lumen's preset settings (auto-save, Start + Select menu, full screen).
+            if (player.isRetroArch && setup.configFile.isFile) spec = spec.copy(extras = spec.extras.map {
+                if (it is io.github.emotionalleaves.lumen.games.StartSpec.Str && it.key == "CONFIGFILE") io.github.emotionalleaves.lumen.games.StartSpec.Str("CONFIGFILE", setup.configFile.absolutePath) else it
+            })
             val intent = GameLauncher.toIntent(spec, if (player.args.contains("{file.uri}")) uri else null)
             withContext(Dispatchers.IO) {
                 if (nav.rootAvailable) {
@@ -496,6 +539,8 @@ class MainActivity : ComponentActivity(), Effects {
             try {
                 startActivity(intent)
                 startSession(game.key, game.title, intent)
+                sessionGame = game to player
+                nav.lastLaunch = "${game.title} → ${player.name}" + (player.core?.let { " ($it core)" } ?: "")
             } catch (e: Exception) {
                 nav.toast = "${player.name} couldn't open ${game.title}"
             }

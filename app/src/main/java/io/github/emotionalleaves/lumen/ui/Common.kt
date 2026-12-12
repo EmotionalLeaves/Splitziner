@@ -108,8 +108,8 @@ private fun readBattery(context: Context): Int? {
 @Composable
 fun HeroBackground(tint: Int, icon: ImageBitmap?, dims: Dims, art: Boolean = true, photo: ImageBitmap? = null) {
     val color by animateColorAsState(Color(tint), tween(700), label = "tint")
-    val drift = rememberInfiniteTransition(label = "drift")
-    val t by drift.animateFloat(0f, 1f, infiniteRepeatable(tween(48_000, easing = LinearEasing), RepeatMode.Reverse), label = "t")
+    // Static glow: an always-moving background redrew the whole screen every frame and cost smoothness.
+    val t = 0.5f
     val iconAlpha by animateFloatAsState(if (icon != null && art) 1f else 0f, tween(500), label = "ia")
 
     Box(Modifier.fillMaxSize().background(Night)) {
