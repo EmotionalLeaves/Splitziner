@@ -1,0 +1,91 @@
+package io.github.emotionalleaves.lumen.data
+
+import android.content.Context
+import org.json.JSONObject
+
+enum class PerfMode(val label: String, val blurb: String) {
+    Default("Don't change", "Leave the CPU as the system set it"),
+    Battery("Battery saver", "Cooler and quieter, for 2D and older systems"),
+    Balanced("Balanced", "Lets the system scale speed up and down"),
+    Performance("Performance", "Full speed, for PS2, GameCube, Switch and 3DS"),
+}
+
+enum class Combo(val label: String) {
+    Off("Off"),
+    SelectStart("Select + Start"),
+    HomeButton("Home / Guide button"),
+}
+
+/** All of the user's settings. Plain data so screens and tests can use it directly. */
+data class Settings(
+    val nintendoLayout: Boolean = false,
+    val sounds: Boolean = true,
+    val intro: Boolean = true,
+    val hideBarsEverywhere: Boolean = false,
+    val combo: Combo = Combo.Off,
+    val homePerf: PerfMode = PerfMode.Default,
+    val profileName: String = "Player 1",
+)
+
+/** Saves settings plus per-app choices: pins, hidden apps, performance modes and when each app was last opened. */
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("lumen", Context.MODE_PRIVATE)
+
+    fun settings() = Settings(
+        nintendoLayout = sp.getBoolean("nintendo", false),
+        sounds = sp.getBoolean("sounds", true),
+        intro = sp.getBoolean("intro", true),
+        hideBarsEverywhere = sp.getBoolean("hideBars", false),
+        combo = runCatching { Combo.valueOf(sp.getString("combo", "Off")!!) }.getOrDefault(Combo.Off),
+        homePerf = runCatching { PerfMode.valueOf(sp.getString("homePerf", "Default")!!) }.getOrDefault(PerfMode.Default),
+        profileName = sp.getString("profile", "Player 1")!!,
+    )
+
+    fun save(s: Settings) {
+        sp.edit()
+            .putBoolean("nintendo", s.nintendoLayout)
+            .putBoolean("sounds", s.sounds)
+            .putBoolean("intro", s.intro)
+            .putBoolean("hideBars", s.hideBarsEverywhere)
+            .putString("combo", s.combo.name)
+            .putString("homePerf", s.homePerf.name)
+            .putString("profile", s.profileName)
+            .apply()
+    }
+
+    fun lastUsed(): Map<String, Long> = readMap("lastUsed") { it.toString().toLongOrNull() ?: 0L }
+    fun markUsed(key: String, at: Long = System.currentTimeMillis()) = writeMap("lastUsed", lastUsed() + (key to at))
+
+    fun pinned(): Set<String> = sp.getStringSet("pinned", emptySet())!!.toSet()
+    fun setPinned(key: String, on: Boolean) =
+        sp.edit().putStringSet("pinned", if (on) pinned() + key else pinned() - key).apply()
+
+    fun unpinned(): Set<String> = sp.getStringSet("unpinned", emptySet())!!.toSet()
+    fun setUnpinned(key: String, on: Boolean) =
+        sp.edit().putStringSet("unpinned", if (on) unpinned() + key else unpinned() - key).apply()
+
+    fun hidden(): Set<String> = sp.getStringSet("hidden", emptySet())!!.toSet()
+    fun setHidden(key: String, on: Boolean) =
+        sp.edit().putStringSet("hidden", if (on) hidden() + key else hidden() - key).apply()
+
+    fun perfModes(): Map<String, PerfMode> =
+        readMap("perf") { runCatching { PerfMode.valueOf(it.toString()) }.getOrDefault(PerfMode.Default) }
+
+    fun setPerf(key: String, mode: PerfMode) =
+        writeMap("perf", if (mode == PerfMode.Default) perfModes() - key else perfModes() + (key to mode))
+
+    var dismissedUpdate: String
+        get() = sp.getString("dismissedUpdate", "")!!
+        set(v) = sp.edit().putString("dismissedUpdate", v).apply()
+
+    private fun <T> readMap(name: String, conv: (Any) -> T): Map<String, T> {
+        val json = runCatching { JSONObject(sp.getString(name, "{}")!!) }.getOrElse { JSONObject() }
+        return json.keys().asSequence().associateWith { conv(json.get(it)) }
+    }
+
+    private fun <T : Any> writeMap(name: String, map: Map<String, T>) {
+        val json = JSONObject()
+        map.forEach { (k, v) -> json.put(k, if (v is Enum<*>) v.name else v) }
+        sp.edit().putString(name, json.toString()).apply()
+    }
+}

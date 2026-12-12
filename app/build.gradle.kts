@@ -4,21 +4,22 @@ plugins {
 }
 
 // versionName comes from the top CHANGELOG.md heading in CI (## v1.2.3 -> 1.2.3), else this default.
-val appVersionName: String = (findProperty("versionName") as String?) ?: "0.0.1"
+val appVersionName: String = (findProperty("versionName") as String?) ?: "3.0.0"
 val appVersionCode: Int = appVersionName.split(".").map { it.toIntOrNull() ?: 0 }
     .let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }
 
 android {
-    namespace = "io.github.emotionalleaves.splitziner"
+    namespace = "io.github.emotionalleaves.lumen"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.emotionalleaves.splitziner"
+        applicationId = "io.github.emotionalleaves.lumen"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "UPDATE_REPO", "\"EmotionalLeaves/Splitziner\"")
     }
 
     signingConfigs {
@@ -52,6 +53,8 @@ android {
         buildConfig = true
     }
 
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     packaging {
         resources { excludes += setOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/AL2.0", "META-INF/LGPL2.1") }
     }
@@ -60,21 +63,18 @@ android {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation(project(":core"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons.core)
-    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material.icons)
     testImplementation(libs.junit)
-    // On-device smoke test, run on an emulator in CI.
-    androidTestImplementation(platform(libs.compose.bom))
-    androidTestImplementation(libs.compose.ui.test.junit4)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.runtime)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }

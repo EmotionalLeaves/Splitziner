@@ -1,0 +1,336 @@
+package io.github.emotionalleaves.lumen.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.emotionalleaves.lumen.data.AppEntry
+import io.github.emotionalleaves.lumen.data.PerfMode
+import io.github.emotionalleaves.lumen.input.Pad
+import kotlinx.coroutines.delay
+
+/** The whole app: the current screen, whatever overlay is open, the toast and the intro. */
+@Composable
+fun LumenApp(nav: Nav) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
+        val dims = remember(maxWidth, maxHeight) { Dims(maxHeight, maxWidth) }
+        when (nav.screen) {
+            Screen.Home -> HomeScreen(nav, dims)
+            Screen.Library -> LibraryScreen(nav, dims)
+            Screen.Settings -> SettingsScreen(nav, dims)
+            Screen.ControllerTest -> ControllerTestScreen(nav, dims)
+        }
+
+        val o = nav.overlay
+        AnimatedVisibility(o != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
+            Box(
+                Modifier.fillMaxSize().background(Night.copy(alpha = 0.6f))
+                    .clickable(remember { MutableInteractionSource() }, null) { nav.tap(Pad.Back) },
+            )
+        }
+        AnimatedVisibility(
+            o == Overlay.Quick || o == Overlay.Power || o == Overlay.Perf || o is Overlay.Confirm,
+            enter = slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(),
+            exit = slideOutVertically(tween(160)) { it / 2 } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) { QuickMenu(nav, dims) }
+        AnimatedVisibility(
+            o is Overlay.AppMenu,
+            enter = slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it } + fadeIn(),
+            exit = slideOutHorizontally(tween(160)) { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) { (o as? Overlay.AppMenu ?: lastMenu.value)?.let { AppMenu(nav, it.app, dims) } }
+        if (o is Overlay.AppMenu) lastMenu.value = o
+
+        when (o) {
+            Overlay.Power -> CenterPanel(dims) { PowerPanel(nav, dims) }
+            Overlay.Perf -> CenterPanel(dims) { PerfPanel(nav, dims) }
+            is Overlay.Confirm -> CenterPanel(dims) { ConfirmPanel(nav, o, dims) }
+            else -> {}
+        }
+
+        Toast(nav, dims, Modifier.align(Alignment.BottomCenter))
+        if (nav.showIntro) Intro(nav, dims)
+    }
+}
+
+private val lastMenu = object { var value: Overlay.AppMenu? = null }
+
+@Composable
+private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
+    val msg = nav.toast
+    LaunchedEffect(msg) { if (msg != null) { delay(2800); if (nav.toast == msg) nav.toast = null } }
+    AnimatedVisibility(msg != null, modifier = modifier.padding(bottom = dims.h * 0.14f), enter = fadeIn() + slideInVertically { it }, exit = fadeOut()) {
+        Text(
+            msg ?: "", color = Night, fontSize = dims.sp(0.036f), fontWeight = FontWeight.Medium,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(Ink).padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+    }
+}
+
+private fun quickIcon(c: QuickCard): ImageVector = when (c) {
+    QuickCard.Update -> Icons.Rounded.SystemUpdate
+    QuickCard.Power -> Icons.Rounded.PowerSettingsNew
+    QuickCard.Performance -> Icons.Rounded.Speed
+    QuickCard.Wifi -> Icons.Rounded.Wifi
+    QuickCard.LumenSettings -> Icons.Rounded.Settings
+    QuickCard.AndroidSettings -> Icons.Rounded.Android
+    QuickCard.ControllerTest -> Icons.Rounded.SportsEsports
+}
+
+@Composable
+private fun QuickMenu(nav: Nav, dims: Dims) {
+    val cards = nav.quickCards()
+    val (time, battery) = rememberClock()
+    val state = rememberLazyListState()
+    LaunchedEffect(nav.quickIndex) { state.animateScrollToItem((nav.quickIndex - 2).coerceAtLeast(0)) }
+    val active = nav.overlay == Overlay.Quick
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = dims.corner * 1.5f, topEnd = dims.corner * 1.5f))
+            .background(Brush.verticalGradient(listOf(Color(0xF2141A2B), Color(0xFA0A0E18))))
+            .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(topStart = dims.corner * 1.5f, topEnd = dims.corner * 1.5f))
+            .padding(vertical = dims.h * 0.04f),
+    ) {
+        Row(Modifier.padding(horizontal = dims.pad), verticalAlignment = Alignment.CenterVertically) {
+            Text("Quick menu", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            val status = buildList {
+                add(if (nav.rootAvailable) "Root on" else "No root")
+                nav.governor?.let { add("CPU: $it") }
+                battery?.let { add("$it%") }
+                add(time)
+            }.joinToString("   ·   ")
+            Text(status, color = InkSoft, fontSize = dims.sp(0.034f))
+        }
+        Spacer(Modifier.height(dims.h * 0.03f))
+        LazyRow(
+            state = state,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = dims.pad),
+            horizontalArrangement = Arrangement.spacedBy(dims.gap),
+        ) {
+            itemsIndexed(cards) { i, c ->
+                val f = active && i == nav.quickIndex
+                Column(
+                    Modifier.width(dims.h * 0.26f).height(dims.h * 0.22f)
+                        .clip(RoundedCornerShape(dims.corner))
+                        .background(if (f) Ink else Glass)
+                        .border(1.dp, if (f) Ink else Color(0x22FFFFFF), RoundedCornerShape(dims.corner))
+                        .clickable { nav.quickIndex = i; nav.tap(Pad.Confirm) }
+                        .padding(dims.gap),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Icon(quickIcon(c), null, tint = if (f) Night else Ink, modifier = Modifier.size(dims.h * 0.07f))
+                    Text(
+                        if (c == QuickCard.Update) "Update to v${nav.update?.version}" else c.label,
+                        color = if (f) Night else Ink, fontSize = dims.sp(0.034f), fontWeight = FontWeight.Medium, maxLines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CenterPanel(dims: Dims, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.width(dims.w * 0.46f)
+                .clip(RoundedCornerShape(dims.corner * 1.4f))
+                .background(Color(0xF7121828))
+                .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(dims.corner * 1.4f))
+                .padding(dims.gap * 1.4f),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun MenuRow(icon: ImageVector?, text: String, focused: Boolean, dims: Dims, value: String? = null, sub: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner))
+            .background(if (focused) Ink else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = dims.gap, vertical = dims.h * 0.022f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = if (focused) Night else Ink, modifier = Modifier.size(dims.h * 0.055f))
+            Spacer(Modifier.width(dims.gap))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(text, color = if (focused) Night else Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium)
+            if (sub != null) Text(sub, color = if (focused) Night.copy(alpha = 0.7f) else InkFaint, fontSize = dims.sp(0.029f), maxLines = 2)
+        }
+        if (value != null) Text(if (focused) "‹  $value  ›" else value, color = if (focused) Night else InkSoft, fontSize = dims.sp(0.036f))
+    }
+}
+
+@Composable
+private fun PowerPanel(nav: Nav, dims: Dims) {
+    Text("Power", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+    if (!nav.rootAvailable) Text("These need root access, which Lumen doesn't have yet.", color = InkFaint, fontSize = dims.sp(0.032f))
+    Spacer(Modifier.height(dims.gap))
+    PowerAction.entries.forEachIndexed { i, a ->
+        val icon = when (a) { PowerAction.Sleep -> Icons.Rounded.Bedtime; PowerAction.Restart -> Icons.Rounded.RestartAlt; PowerAction.PowerOff -> Icons.Rounded.PowerSettingsNew }
+        MenuRow(icon, a.label, i == nav.powerIndex, dims) { nav.powerIndex = i; nav.tap(Pad.Confirm) }
+    }
+}
+
+@Composable
+private fun ConfirmPanel(nav: Nav, o: Overlay.Confirm, dims: Dims) {
+    Text(o.action.question, color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+    Text("Anything unsaved in a game will be lost.", color = InkSoft, fontSize = dims.sp(0.034f))
+    Spacer(Modifier.height(dims.gap * 1.4f))
+    Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+        Pill(o.action.label, nav.confirmIndex == 0, dims, Modifier.clickable { nav.confirmIndex = 0; nav.tap(Pad.Confirm) })
+        Pill("Cancel", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
+    }
+}
+
+@Composable
+private fun PerfPanel(nav: Nav, dims: Dims) {
+    Text("Performance", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+    Text(
+        if (nav.rootAvailable) "Right now: ${nav.governor ?: "unknown"}. Applies until you open something with its own mode." else "Needs root access.",
+        color = InkFaint, fontSize = dims.sp(0.032f),
+    )
+    Spacer(Modifier.height(dims.gap))
+    PerfMode.entries.forEachIndexed { i, m ->
+        MenuRow(null, m.label, i == nav.perfIndex, dims, sub = m.blurb) { nav.perfIndex = i; nav.tap(Pad.Confirm) }
+    }
+}
+
+@Composable
+private fun AppMenu(nav: Nav, app: AppEntry, dims: Dims) {
+    Column(
+        Modifier.fillMaxHeight().width(dims.w * 0.36f)
+            .background(Brush.horizontalGradient(listOf(Color(0xF0101626), Color(0xFA0A0E18))))
+            .padding(horizontal = dims.gap * 1.4f, vertical = dims.h * 0.06f),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (app.icon != null) Image(app.icon, null, Modifier.size(dims.h * 0.11f))
+            Spacer(Modifier.width(dims.gap))
+            Column {
+                Text(app.label, color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(app.kind.label, color = InkSoft, fontSize = dims.sp(0.032f))
+            }
+        }
+        Spacer(Modifier.height(dims.gap * 1.2f))
+        nav.appActions(app).forEachIndexed { i, a ->
+            val f = i == nav.menuIndex && nav.overlay is Overlay.AppMenu
+            val click = { nav.menuIndex = i; nav.tap(Pad.Confirm) }
+            when (a) {
+                AppAction.Open -> MenuRow(Icons.Rounded.PlayArrow, "Open", f, dims, onClick = click)
+                AppAction.TogglePin -> MenuRow(Icons.Rounded.PushPin, if (nav.isOnHome(app)) "Remove from Home" else "Add to Home", f, dims, onClick = click)
+                AppAction.Perf -> MenuRow(Icons.Rounded.Speed, "Performance", f, dims, value = (nav.perfModes[app.key] ?: PerfMode.Default).label, sub = "Applied each time this opens", onClick = click)
+                AppAction.Info -> MenuRow(Icons.Rounded.Info, "App info", f, dims, onClick = click)
+                AppAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide from Lumen", f, dims, onClick = click)
+            }
+        }
+    }
+}
+
+/** A short original intro: a ring of light draws itself, the name fades in, then Home appears. */
+@Composable
+private fun Intro(nav: Nav, dims: Dims) {
+    val ring = remember { Animatable(0f) }
+    val word = remember { Animatable(0f) }
+    val out = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        ring.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+        word.animateTo(1f, tween(450))
+        delay(450)
+        out.animateTo(0f, tween(400))
+        nav.showIntro = false
+    }
+    Box(
+        Modifier.fillMaxSize().alpha(out.value).background(Night)
+            .clickable(remember { MutableInteractionSource() }, null) { nav.showIntro = false },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(dims.h * 0.24f)) {
+                val r = size.minDimension / 2 * 0.86f
+                drawCircle(Brush.radialGradient(listOf(Color(0x553A5BD9), Color.Transparent)), radius = size.minDimension / 2)
+                drawArc(
+                    Color(0x66FFFFFF), -90f, 360f * ring.value, false,
+                    topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                    style = Stroke(width = r * 0.09f, cap = StrokeCap.Round),
+                )
+                drawArc(
+                    Color.White, -90f, 80f * ring.value, false,
+                    topLeft = Offset(center.x - r, center.y - r), size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                    style = Stroke(width = r * 0.14f, cap = StrokeCap.Round),
+                )
+                drawCircle(Color.White.copy(alpha = ring.value), radius = r * 0.3f)
+            }
+            Spacer(Modifier.height(dims.gap))
+            Text(
+                "L U M E N", color = Ink.copy(alpha = word.value), fontSize = dims.sp(0.05f),
+                fontWeight = FontWeight.Light, letterSpacing = 4.sp,
+            )
+        }
+    }
+}

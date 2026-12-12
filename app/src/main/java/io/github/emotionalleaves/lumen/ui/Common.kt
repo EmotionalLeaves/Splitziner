@@ -1,0 +1,209 @@
+package io.github.emotionalleaves.lumen.ui
+
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.text.DateFormat
+import java.util.Date
+
+val Night = Color(0xFF05070D)
+val Ink = Color(0xFFF4F6FB)
+val InkSoft = Color(0xB3F4F6FB)
+val InkFaint = Color(0x66F4F6FB)
+val Glass = Color(0x1FFFFFFF)
+val GlassStrong = Color(0x33FFFFFF)
+
+/** Sizes worked out from the screen height, so the layout holds on 5" and 7" handhelds alike. */
+class Dims(val h: Dp, val w: Dp) {
+    val pad = (w.value * 0.045f).dp
+    val tile = (h.value * 0.165f).dp
+    val tileFocused = (h.value * 0.25f).dp
+    val gap = (h.value * 0.028f).dp
+    val corner = (h.value * 0.035f).dp
+    fun sp(fraction: Float): TextUnit = (h.value * fraction).sp
+}
+
+@Composable
+fun rememberClock(): Pair<String, Int?> {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(Date()) }
+    var battery by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Date()
+            battery = readBattery(context)
+            delay(15_000)
+        }
+    }
+    return DateFormat.getTimeInstance(DateFormat.SHORT).format(now) to battery
+}
+
+private fun readBattery(context: Context): Int? {
+    val i: Intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+    val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+    val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+    return if (level >= 0 && scale > 0) level * 100 / scale else null
+}
+
+/**
+ * The big background: a deep gradient in the focused app's color, a soft glow that drifts very slowly,
+ * and the app's icon blown up and faded into the right side.
+ */
+@Composable
+fun HeroBackground(tint: Int, icon: ImageBitmap?, dims: Dims, art: Boolean = true) {
+    val color by animateColorAsState(Color(tint), tween(700), label = "tint")
+    val drift = rememberInfiniteTransition(label = "drift")
+    val t by drift.animateFloat(0f, 1f, infiniteRepeatable(tween(48_000, easing = LinearEasing), RepeatMode.Reverse), label = "t")
+    val iconAlpha by animateFloatAsState(if (icon != null && art) 1f else 0f, tween(500), label = "ia")
+
+    Box(Modifier.fillMaxSize().background(Night)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val deep = lerp(Night, color, 0.42f)
+            drawRect(Brush.linearGradient(listOf(deep, lerp(Night, color, 0.16f), Night), start = Offset(size.width, 0f), end = Offset(0f, size.height)))
+            drawCircle(
+                Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), center = Offset(size.width * (0.72f + 0.08f * t), size.height * (0.18f + 0.1f * t)), radius = size.height * 0.95f),
+                radius = size.height * 0.95f, center = Offset(size.width * (0.72f + 0.08f * t), size.height * (0.18f + 0.1f * t)),
+            )
+            drawCircle(
+                Brush.radialGradient(listOf(lerp(color, Color.White, 0.25f).copy(alpha = 0.14f), Color.Transparent), center = Offset(size.width * (0.25f - 0.1f * t), size.height * 1.05f), radius = size.height * 0.8f),
+                radius = size.height * 0.8f, center = Offset(size.width * (0.25f - 0.1f * t), size.height * 1.05f),
+            )
+        }
+        if (icon != null) {
+            Image(
+                icon, null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = dims.pad)
+                    .size(dims.h * 0.78f)
+                    .alpha(0.20f * iconAlpha),
+            )
+        }
+        // Keeps the left side and the bottom dark enough for text.
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Night.copy(alpha = 0.78f), 0.55f to Night.copy(alpha = 0.25f), 1f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Night.copy(alpha = 0.85f))))
+    }
+}
+
+/** A square app tile. Focused tiles grow, get a bright edge and a soft glow. */
+@Composable
+fun AppTile(icon: ImageBitmap?, tint: Int, focused: Boolean, size: Dp, corner: Dp, isLibrary: Boolean = false, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(corner)
+    val c = Color(tint)
+    val glow by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "glow")
+    Box(
+        modifier
+            .size(size)
+            .shadow((14 * glow).dp, shape, ambientColor = c, spotColor = c)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(lerp(c, Color.Black, 0.35f), lerp(c, Night, 0.75f))))
+            .border(if (focused) 2.5.dp else 1.dp, if (focused) Ink else Color(0x26FFFFFF), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isLibrary) {
+            Icon(Icons.Rounded.GridView, null, tint = Ink, modifier = Modifier.size(size * 0.42f))
+        } else if (icon != null) {
+            Image(icon, null, modifier = Modifier.size(size * 0.74f), contentScale = ContentScale.Fit)
+        }
+        if (!focused) Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.18f)))
+    }
+}
+
+/** A small round button symbol with a word after it, for the hint bar along the bottom. */
+@Composable
+fun Hint(glyph: String, label: String, dims: Dims) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.size(dims.h * 0.058f).clip(if (glyph.length > 1) RoundedCornerShape(50) else CircleShape)
+                .background(GlassStrong).padding(horizontal = if (glyph.length > 1) 4.dp else 0.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(glyph, color = Ink, fontSize = dims.sp(0.03f), fontWeight = FontWeight.Bold, maxLines = 1) }
+        Text(label, color = InkSoft, fontSize = dims.sp(0.034f))
+    }
+}
+
+@Composable
+fun HintBar(items: List<Pair<String, String>>, dims: Dims, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(dims.gap * 1.2f), verticalAlignment = Alignment.CenterVertically) {
+        items.forEach { (g, l) -> Hint(g, l, dims) }
+    }
+}
+
+/** Button symbols that match the chosen layout. */
+fun confirmGlyph(nintendo: Boolean) = if (nintendo) "B" else "A"
+fun backGlyph(nintendo: Boolean) = if (nintendo) "A" else "B"
+
+/** A pill-shaped choice; filled white when focused. */
+@Composable
+fun Pill(text: String, focused: Boolean, dims: Dims, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null) {
+    val bg by animateColorAsState(if (focused) Ink else Glass, tween(140), label = "pill")
+    val fg = if (focused) Night else Ink
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(bg)
+            .border(1.dp, if (focused) Ink else Color(0x33FFFFFF), RoundedCornerShape(50))
+            .padding(horizontal = dims.h * 0.05f, vertical = dims.h * 0.022f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        leading?.invoke()
+        Text(text, color = fg, fontSize = dims.sp(0.04f), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Soft light sweep across focused cards, drawn on top of their content. */
+fun Modifier.focusSheen(on: Boolean): Modifier = if (!on) this else drawWithContent {
+    drawContent()
+    drawRect(Brush.verticalGradient(listOf(Color(0x22FFFFFF), Color.Transparent), endY = size.height * 0.6f))
+}

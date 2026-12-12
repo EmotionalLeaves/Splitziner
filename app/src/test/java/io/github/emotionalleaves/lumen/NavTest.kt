@@ -1,0 +1,266 @@
+package io.github.emotionalleaves.lumen
+
+import io.github.emotionalleaves.lumen.data.AppEntry
+import io.github.emotionalleaves.lumen.data.Classifier
+import io.github.emotionalleaves.lumen.data.Combo
+import io.github.emotionalleaves.lumen.data.Kind
+import io.github.emotionalleaves.lumen.data.PerfMode
+import io.github.emotionalleaves.lumen.data.Settings
+import io.github.emotionalleaves.lumen.data.TintPicker
+import io.github.emotionalleaves.lumen.input.Pad
+import io.github.emotionalleaves.lumen.input.StickState
+import io.github.emotionalleaves.lumen.root.Root
+import io.github.emotionalleaves.lumen.ui.Effects
+import io.github.emotionalleaves.lumen.ui.HomeItem
+import io.github.emotionalleaves.lumen.ui.LibFilter
+import io.github.emotionalleaves.lumen.ui.Nav
+import io.github.emotionalleaves.lumen.ui.Overlay
+import io.github.emotionalleaves.lumen.ui.PowerAction
+import io.github.emotionalleaves.lumen.ui.QuickCard
+import io.github.emotionalleaves.lumen.ui.Screen
+import io.github.emotionalleaves.lumen.ui.SettingRow
+import io.github.emotionalleaves.lumen.ui.Sfx
+import io.github.emotionalleaves.lumen.ui.Tab
+import io.github.emotionalleaves.lumen.ui.Zone
+import io.github.emotionalleaves.lumen.update.UpdateInfo
+import io.github.emotionalleaves.lumen.update.Updater
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class FakeFx : Effects {
+    val launched = mutableListOf<String>()
+    val powered = mutableListOf<PowerAction>()
+    val perfNow = mutableListOf<PerfMode>()
+    var settings: Settings? = null
+    var homeSettings = 0
+    override fun sound(s: Sfx) {}
+    override fun launch(app: AppEntry) { launched += app.pkg }
+    override fun power(a: PowerAction) { powered += a }
+    override fun applyPerfNow(mode: PerfMode) { perfNow += mode }
+    override fun openAppInfo(app: AppEntry) {}
+    override fun openAndroidSettings() {}
+    override fun openWifi() {}
+    override fun openHomeSettings() { homeSettings++ }
+    override fun installUpdate() {}
+    override fun checkUpdates() {}
+    override fun settingsChanged(s: Settings) { settings = s }
+    override fun pinChanged(app: AppEntry, pinned: Boolean, unpinned: Boolean) {}
+    override fun hiddenChanged(keys: Set<String>) {}
+    override fun appPerfChanged(app: AppEntry, mode: PerfMode) {}
+}
+
+private fun app(pkg: String, label: String, kind: Kind) = AppEntry(pkg, "$pkg.Main", label, kind, null, 0)
+
+class NavTest {
+    private lateinit var fx: FakeFx
+    private lateinit var nav: Nav
+    private val esde = app("org.es_de.frontend", "ES-DE", Kind.Frontend)
+    private val dolphin = app("org.dolphinemu.dolphinemu", "Dolphin", Kind.Emulator)
+    private val game = app("com.mojang.minecraftpe", "Minecraft", Kind.Game)
+    private val yt = app("com.google.android.youtube", "YouTube", Kind.Media)
+    private val calc = app("com.android.calculator2", "Calculator", Kind.App)
+
+    @Before fun setup() {
+        fx = FakeFx(); nav = Nav(fx)
+        nav.apps = listOf(calc, dolphin, esde, game, yt)
+    }
+
+    private fun keys(vararg p: Pad) = p.forEach { nav.handle(it) }
+
+    @Test fun gamesRowPutsTheFrontendFirstThenEndsWithLibrary() {
+        val items = nav.homeItems()
+        assertEquals(esde, (items[0] as HomeItem.AppTile).app)
+        assertTrue(items.last() is HomeItem.LibraryTile)
+        assertFalse(items.any { it is HomeItem.AppTile && (it.app == yt || it.app == calc) })
+    }
+
+    @Test fun recentlyPlayedComesFirst() {
+        nav.lastUsed = mapOf(dolphin.key to 100L)
+        assertEquals(dolphin, (nav.homeItems()[0] as HomeItem.AppTile).app)
+    }
+
+    @Test fun confirmLaunchesTheFocusedTile() {
+        keys(Pad.Right, Pad.Confirm)
+        assertEquals(1, fx.launched.size)
+        assertEquals((nav.homeItems(Tab.Games).first { it is HomeItem.AppTile && it.app.pkg == fx.launched[0] } as HomeItem.AppTile).app.pkg, fx.launched[0])
+    }
+
+    @Test fun focusStopsAtTheEnds() {
+        keys(Pad.Left, Pad.Left)
+        assertEquals(0, nav.homeIndex)
+        repeat(30) { nav.handle(Pad.Right) }
+        assertEquals(nav.homeItems().lastIndex, nav.homeIndex)
+        keys(Pad.Confirm)
+        assertEquals(Screen.Library, nav.screen)
+    }
+
+    @Test fun shouldersSwitchToMedia() {
+        keys(Pad.R1)
+        assertEquals(Tab.Media, nav.tab)
+        assertEquals(yt, (nav.homeItems()[0] as HomeItem.AppTile).app)
+        keys(Pad.R1); assertEquals(Tab.Media, nav.tab)
+        keys(Pad.L1); assertEquals(Tab.Games, nav.tab)
+    }
+
+    @Test fun downGoesToPlayAndOptions() {
+        keys(Pad.Down)
+        assertEquals(Zone.Actions, nav.zone)
+        keys(Pad.Right, Pad.Confirm)
+        assertTrue(nav.overlay is Overlay.AppMenu)
+        keys(Pad.Back)
+        assertNull(nav.overlay)
+        keys(Pad.Up)
+        assertEquals(Zone.Row, nav.zone)
+    }
+
+    @Test fun backNeverLeavesHome() {
+        keys(Pad.Back, Pad.Back)
+        assertEquals(Screen.Home, nav.screen)
+        assertNull(nav.overlay)
+    }
+
+    @Test fun startOpensQuickMenuAndStartClosesIt() {
+        keys(Pad.Menu)
+        assertEquals(Overlay.Quick, nav.overlay)
+        keys(Pad.Menu)
+        assertNull(nav.overlay)
+    }
+
+    @Test fun updateCardOnlyShowsWhenThereIsOne() {
+        assertFalse(QuickCard.Update in nav.quickCards())
+        nav.update = UpdateInfo("9.0.0", "", "", "")
+        assertEquals(QuickCard.Update, nav.quickCards()[0])
+    }
+
+    @Test fun powerNeedsRootAndAsksBeforeRestarting() {
+        keys(Pad.Menu, Pad.Confirm) // Power card is first without an update
+        assertEquals(Overlay.Power, nav.overlay)
+        keys(Pad.Down, Pad.Confirm)
+        assertTrue(fx.powered.isEmpty())
+        assertEquals("Power controls need root", nav.toast)
+
+        nav.rootAvailable = true
+        keys(Pad.Confirm)
+        assertEquals(Overlay.Confirm(PowerAction.Restart), nav.overlay)
+        keys(Pad.Confirm) // Cancel is focused by default
+        assertEquals(Overlay.Power, nav.overlay)
+        assertTrue(fx.powered.isEmpty())
+        keys(Pad.Confirm, Pad.Left, Pad.Confirm)
+        assertEquals(listOf(PowerAction.Restart), fx.powered)
+        assertNull(nav.overlay)
+    }
+
+    @Test fun hidingAnAppRemovesItEverywhere() {
+        nav.handle(Pad.Options)
+        val target = (nav.overlay as Overlay.AppMenu).app
+        repeat(4) { nav.handle(Pad.Down) }
+        nav.handle(Pad.Confirm)
+        assertTrue(target.key in nav.hidden)
+        assertFalse(nav.libraryItems().contains(target))
+        nav.changeSetting(SettingRow.Unhide, 1, pressed = true)
+        assertTrue(nav.hidden.isEmpty())
+    }
+
+    @Test fun pinningAddsAnAppToTheGamesRow() {
+        nav.openLibrary(LibFilter.Apps)
+        assertEquals(listOf(calc), nav.libraryItems())
+        keys(Pad.Options, Pad.Down, Pad.Confirm)
+        assertTrue(nav.homeItems(Tab.Games).any { it is HomeItem.AppTile && it.app == calc })
+    }
+
+    @Test fun libraryGridMovesByRows() {
+        nav.apps = (1..14).map { app("p$it", "App $it", Kind.App) }
+        nav.openLibrary(LibFilter.All)
+        nav.libColumns = 6
+        keys(Pad.Down); assertEquals(6, nav.libIndex)
+        keys(Pad.Down); assertEquals(12, nav.libIndex)
+        keys(Pad.Down); assertEquals(12, nav.libIndex)
+        keys(Pad.Right, Pad.Right); assertEquals(13, nav.libIndex)
+        keys(Pad.Up); assertEquals(7, nav.libIndex)
+        keys(Pad.Back); assertEquals(Screen.Home, nav.screen)
+    }
+
+    @Test fun rootSettingsAreRefusedWithoutRoot() {
+        nav.changeSetting(SettingRow.Combo, 1)
+        assertEquals(Combo.Off, nav.settings.combo)
+        nav.rootAvailable = true
+        nav.changeSetting(SettingRow.Combo, 1)
+        assertEquals(Combo.SelectStart, nav.settings.combo)
+        assertEquals(Combo.SelectStart, fx.settings?.combo)
+        nav.changeSetting(SettingRow.Combo, -1)
+        assertEquals(Combo.Off, nav.settings.combo)
+    }
+
+    @Test fun homeButtonResetsEverything() {
+        keys(Pad.Right, Pad.Right, Pad.Menu)
+        nav.goHome()
+        assertEquals(0, nav.homeIndex)
+        assertNull(nav.overlay)
+    }
+
+    @Test fun anyPressSkipsTheIntro() {
+        nav.showIntro = true
+        keys(Pad.Confirm)
+        assertFalse(nav.showIntro)
+        assertTrue(fx.launched.isEmpty())
+    }
+}
+
+class LogicTest {
+    @Test fun classifier() {
+        assertEquals(Kind.Frontend, Classifier.classify("org.es_de.frontend", "ES-DE", false, -1))
+        assertEquals(Kind.Frontend, Classifier.classify("org.es_de.frontend.galaxy", "ES-DE", false, -1))
+        assertEquals(Kind.Emulator, Classifier.classify("com.retroarch.aarch64", "RetroArch", false, -1))
+        assertEquals(Kind.Emulator, Classifier.classify("xyz.aethersx2.android", "NetherSX2", false, -1))
+        assertEquals(Kind.Game, Classifier.classify("com.foo", "Foo", true, 0))
+        assertEquals(Kind.Media, Classifier.classify("com.netflix.mediaclient", "Netflix", false, -1))
+        assertEquals(Kind.App, Classifier.classify("com.android.chrome", "Chrome", false, -1))
+    }
+
+    @Test fun versions() {
+        assertTrue(Updater.isNewer("3.0.1", "3.0.0"))
+        assertTrue(Updater.isNewer("3.10.0", "3.9.9"))
+        assertFalse(Updater.isNewer("3.0.0", "3.0.0"))
+        assertFalse(Updater.isNewer("2.63.0", "3.0.0"))
+        assertEquals("Faster tiles", Updater.summary("## What's new\n- Faster tiles\n**Install:** blah"))
+    }
+
+    @Test fun stickFiresOncePerPushAndRemembersHolding() {
+        val s = StickState()
+        assertEquals(listOf(Pad.Right), s.update(0.9f, 0f))
+        assertEquals(emptyList<Pad>(), s.update(0.95f, 0f))
+        assertEquals(Pad.Right, s.held())
+        assertEquals(emptyList<Pad>(), s.update(0.1f, 0f))
+        assertNull(s.held())
+        assertEquals(listOf(Pad.Up), s.update(0f, -1f))
+    }
+
+    @Test fun governorChoice() {
+        val avail = listOf("schedutil", "performance", "powersave")
+        assertEquals("performance", Root.governorFor(PerfMode.Performance, avail))
+        assertEquals("powersave", Root.governorFor(PerfMode.Battery, avail))
+        assertEquals("schedutil", Root.governorFor(PerfMode.Balanced, avail))
+        assertNull(Root.governorFor(PerfMode.Default, avail))
+        assertNull(Root.governorFor(PerfMode.Performance, listOf("schedutil")))
+    }
+
+    @Test fun comboScriptWatchesTheRightButtons() {
+        val s = Root.comboScript(Combo.SelectStart, "pkg/.MainActivity")
+        assertTrue(s.contains("BTN_SELECT")); assertTrue(s.contains("[ \$sel = 1 ] && [ \$sta = 1 ]"))
+        assertTrue(s.contains("am start -n pkg/.MainActivity"))
+        assertTrue(Root.comboScript(Combo.HomeButton, "x").contains("[ \$mode = 1 ]"))
+    }
+
+    @Test fun tintPrefersTheSaturatedColor() {
+        val red = 0xFFE02020.toInt(); val white = 0xFFFFFFFF.toInt(); val clear = 0x00000000
+        val px = IntArray(256) { when { it < 40 -> red; it < 200 -> white; else -> clear } }
+        val t = TintPicker.pick(px)!!
+        val r = (t shr 16) and 0xFF; val g = (t shr 8) and 0xFF
+        assertTrue("red should dominate", r > g * 2)
+        assertNull(TintPicker.pick(IntArray(16) { white }))
+    }
+}

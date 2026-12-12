@@ -1,0 +1,212 @@
+package io.github.emotionalleaves.lumen.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.emotionalleaves.lumen.BuildConfig
+import io.github.emotionalleaves.lumen.data.AppRepository
+import io.github.emotionalleaves.lumen.root.Root
+
+@Composable
+fun LibraryScreen(nav: Nav, dims: Dims) {
+    val items = nav.libraryItems()
+    val focused = items.getOrNull(nav.libIndex)
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(focused?.tint ?: AppRepository.DEFAULT_TINT, null, dims, art = false)
+        Column(Modifier.fillMaxSize().padding(top = dims.h * 0.05f)) {
+            Row(Modifier.padding(horizontal = dims.pad), verticalAlignment = Alignment.CenterVertically) {
+                Text("Library", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+                Spacer(Modifier.width(dims.gap * 1.5f))
+                LibFilter.entries.forEach { f ->
+                    val sel = f == nav.libFilter
+                    Text(
+                        f.label,
+                        color = if (sel) Night else InkSoft,
+                        fontSize = dims.sp(0.036f),
+                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50))
+                            .background(if (sel) Ink else Glass)
+                            .clickable { nav.libFilter = f; nav.libIndex = 0 }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${items.size}", color = InkFaint, fontSize = dims.sp(0.036f))
+            }
+            Spacer(Modifier.height(dims.h * 0.03f))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val cell = dims.h * 0.2f
+                val cols = ((maxWidth - dims.pad * 2) / (cell + dims.gap)).toInt().coerceIn(4, 10)
+                LaunchedEffect(cols) { nav.libColumns = cols }
+                val grid = rememberLazyGridState()
+                LaunchedEffect(nav.libIndex, nav.libFilter) {
+                    val visible = grid.layoutInfo.visibleItemsInfo
+                    val first = visible.firstOrNull()?.index ?: 0
+                    val last = visible.lastOrNull()?.index ?: 0
+                    if (nav.libIndex < first + cols || nav.libIndex > last - cols) {
+                        grid.animateScrollToItem(((nav.libIndex / cols) - 1).coerceAtLeast(0) * cols)
+                    }
+                }
+                if (items.isEmpty()) {
+                    Text("Nothing in ${nav.libFilter.label} yet.", color = InkSoft, fontSize = dims.sp(0.04f), modifier = Modifier.padding(horizontal = dims.pad))
+                }
+                LazyVerticalGrid(
+                    GridCells.Fixed(cols), state = grid,
+                    contentPadding = PaddingValues(start = dims.pad, end = dims.pad, bottom = dims.h * 0.16f, top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(dims.gap),
+                    verticalArrangement = Arrangement.spacedBy(dims.gap * 0.8f),
+                ) {
+                    itemsIndexed(items, key = { _, a -> a.key }) { i, app ->
+                        val f = i == nav.libIndex && nav.overlay == null
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.tapLibrary(i) },
+                        ) {
+                            AppTile(app.icon, app.tint, f, cell, dims.corner)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                app.label, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.03f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                                fontWeight = if (f) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        HintBar(
+            listOf(
+                confirmGlyph(nav.settings.nintendoLayout) to "Open",
+                "X" to "Options",
+                backGlyph(nav.settings.nintendoLayout) to "Back",
+                "L1 R1" to "Filter",
+            ),
+            dims,
+            Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
+        )
+    }
+}
+
+@Composable
+fun SettingsScreen(nav: Nav, dims: Dims) {
+    val rows = nav.settingRows()
+    val list = rememberLazyListState()
+    LaunchedEffect(nav.settingsIndex) { list.animateScrollToItem((nav.settingsIndex - 2).coerceAtLeast(0)) }
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(AppRepository.DEFAULT_TINT, null, dims, art = false)
+        Column(Modifier.fillMaxSize().padding(top = dims.h * 0.05f)) {
+            Text("Settings", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light, modifier = Modifier.padding(horizontal = dims.pad))
+            Spacer(Modifier.height(dims.h * 0.03f))
+            LazyColumn(
+                state = list,
+                contentPadding = PaddingValues(start = dims.pad, end = dims.pad, bottom = dims.h * 0.18f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                itemsIndexed(rows) { i, row ->
+                    val f = i == nav.settingsIndex && nav.overlay == null
+                    val (label, value, note) = describe(nav, row)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner))
+                            .background(if (f) GlassStrong else Color(0x0FFFFFFF))
+                            .border(if (f) 2.dp else 0.dp, if (f) Ink else Color.Transparent, RoundedCornerShape(dims.corner))
+                            .clickable { nav.settingsIndex = i; nav.changeSetting(row, 1, pressed = true) }
+                            .padding(horizontal = dims.gap * 1.2f, vertical = dims.h * 0.028f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(label, color = Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium)
+                            if (note.isNotEmpty()) Text(note, color = InkFaint, fontSize = dims.sp(0.03f))
+                        }
+                        if (value.isNotEmpty()) {
+                            Text(if (f && isCycle(row)) "‹  $value  ›" else value, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.038f))
+                        }
+                    }
+                }
+            }
+        }
+        HintBar(
+            listOf(
+                confirmGlyph(nav.settings.nintendoLayout) to "Change",
+                "◀ ▶" to "Pick",
+                backGlyph(nav.settings.nintendoLayout) to "Back",
+            ),
+            dims,
+            Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
+        )
+    }
+}
+
+private fun isCycle(row: SettingRow) = row in setOf(SettingRow.Layout, SettingRow.Sounds, SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf)
+
+private fun onOff(b: Boolean) = if (b) "On" else "Off"
+
+private fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
+    val s = nav.settings
+    val needsRoot = if (nav.rootAvailable) "" else "Needs root"
+    return when (row) {
+        SettingRow.Layout -> Triple("Button layout", if (s.nintendoLayout) "Nintendo (B confirms)" else "Standard (A confirms)", "Swap if confirm and back feel backwards")
+        SettingRow.Sounds -> Triple("Menu sounds", onOff(s.sounds), "")
+        SettingRow.Intro -> Triple("Startup intro", onOff(s.intro), "")
+        SettingRow.Bars -> Triple(
+            "Full screen everywhere", onOff(s.hideBarsEverywhere),
+            needsRoot.ifEmpty { if (Root.globalImmersiveSupported) "Hides status and navigation bars in every app" else "Android 11 and newer removed this. Lumen itself always stays full screen." },
+        )
+        SettingRow.Combo -> Triple("Button combo to come back here", s.combo.label, needsRoot.ifEmpty { "Works inside games and emulators" })
+        SettingRow.HomePerf -> Triple("Performance mode at Home", s.homePerf.label, needsRoot.ifEmpty { "Used whenever you're back here; each game can have its own" })
+        SettingRow.SetHome -> Triple("Make Lumen your home screen", "Open", "Pick Lumen and choose Always")
+        SettingRow.Unhide -> Triple("Bring back hidden apps", if (nav.hidden.isEmpty()) "None hidden" else "${nav.hidden.size} hidden", "")
+        SettingRow.Updates -> Triple("Check for updates", nav.update?.let { "v${it.version} ready" } ?: "", "")
+        SettingRow.Test -> Triple("Controller test", "Open", "Shows exactly what each button sends")
+        SettingRow.About -> Triple("Lumen", "v${BuildConfig.VERSION_NAME}", if (nav.rootAvailable) "Root access: granted" else "Root access: not granted")
+    }
+}
+
+@Composable
+fun ControllerTestScreen(nav: Nav, dims: Dims) {
+    Box(Modifier.fillMaxSize().background(Night).padding(horizontal = dims.pad, vertical = dims.h * 0.05f)) {
+        Column {
+            Text("Controller test", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+            Text("Press anything. Back or Start leaves.", color = InkSoft, fontSize = dims.sp(0.036f))
+            Spacer(Modifier.height(dims.h * 0.03f))
+            if (nav.testLog.isEmpty()) Text("Waiting for input…", color = InkFaint, fontSize = dims.sp(0.04f))
+            nav.testLog.takeLast(12).asReversed().forEachIndexed { i, line ->
+                Text(line, color = if (i == 0) Ink else InkSoft, fontFamily = FontFamily.Monospace, fontSize = dims.sp(0.034f), maxLines = 1)
+            }
+        }
+    }
+}

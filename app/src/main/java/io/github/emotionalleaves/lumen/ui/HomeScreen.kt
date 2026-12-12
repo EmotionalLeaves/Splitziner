@@ -1,0 +1,239 @@
+package io.github.emotionalleaves.lumen.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.emotionalleaves.lumen.data.AppRepository
+import io.github.emotionalleaves.lumen.data.PerfMode
+import io.github.emotionalleaves.lumen.input.Pad
+
+@Composable
+fun HomeScreen(nav: Nav, dims: Dims) {
+    val items = nav.homeItems()
+    val focused = items.getOrNull(nav.homeIndex)
+    val focusedApp = (focused as? HomeItem.AppTile)?.app
+    val tint = focusedApp?.tint ?: AppRepository.DEFAULT_TINT
+
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(tint, focusedApp?.icon, dims)
+
+        Column(Modifier.fillMaxSize()) {
+            TopBar(nav, dims)
+            Spacer(Modifier.height(dims.h * 0.03f))
+            TileRow(nav, items, dims)
+            Spacer(Modifier.height(dims.h * 0.035f))
+            Details(nav, focused, dims)
+        }
+
+        HintBar(
+            listOf(
+                confirmGlyph(nav.settings.nintendoLayout) to (if (focused is HomeItem.LibraryTile) "Open" else "Play"),
+                "X" to "Options",
+                "☰" to "Quick menu",
+                "L1 R1" to "Games / Media",
+            ),
+            dims,
+            Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
+        )
+    }
+}
+
+@Composable
+private fun TopBar(nav: Nav, dims: Dims) {
+    val (time, battery) = rememberClock()
+    Row(
+        Modifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = dims.h * 0.05f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Tab.entries.forEach { t ->
+            val selected = t == nav.tab
+            Column(
+                Modifier.padding(end = dims.gap * 1.4f).clickable(remember { MutableInteractionSource() }, null) {
+                    if (!selected) nav.tap(if (t.ordinal > nav.tab.ordinal) Pad.R1 else Pad.L1)
+                },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    t.label, color = if (selected) Ink else InkFaint,
+                    fontSize = dims.sp(0.052f), fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                Box(Modifier.padding(top = 4.dp).size(width = dims.h * 0.05f, height = 2.5.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Ink else Color.Transparent))
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (nav.update != null) {
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.SystemUpdate, null, tint = Ink, modifier = Modifier.size(dims.h * 0.045f))
+                Spacer(Modifier.width(6.dp))
+                Text("v${nav.update!!.version} ready", color = Ink, fontSize = dims.sp(0.032f))
+            }
+            Spacer(Modifier.width(dims.gap))
+        }
+        Box(
+            Modifier.size(dims.h * 0.075f).clip(CircleShape).background(Color(0xFF3A5BD9)),
+            contentAlignment = Alignment.Center,
+        ) { Text(nav.settings.profileName.take(1).uppercase(), color = Ink, fontWeight = FontWeight.Bold, fontSize = dims.sp(0.036f)) }
+        Spacer(Modifier.width(dims.gap))
+        if (battery != null) {
+            Icon(Icons.Rounded.Battery5Bar, null, tint = InkSoft, modifier = Modifier.size(dims.h * 0.05f))
+            Text("$battery%", color = InkSoft, fontSize = dims.sp(0.036f))
+            Spacer(Modifier.width(dims.gap))
+        }
+        Text(time, color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun TileRow(nav: Nav, items: List<HomeItem>, dims: Dims) {
+    val state = rememberLazyListState()
+    LaunchedEffect(nav.homeIndex, nav.tab, items.size) {
+        // The focused tile stays at the left edge and everything else slides past it, console style.
+        state.animateScrollToItem(nav.homeIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+    }
+    LazyRow(
+        state = state,
+        contentPadding = PaddingValues(start = dims.pad, end = dims.w),
+        horizontalArrangement = Arrangement.spacedBy(dims.gap),
+        verticalAlignment = Alignment.Top,
+        userScrollEnabled = true,
+        modifier = Modifier.fillMaxWidth().height(dims.tileFocused + 4.dp),
+    ) {
+        itemsIndexed(items, key = { _, it -> if (it is HomeItem.AppTile) it.app.key else "library" }) { i, item ->
+            val isFocused = i == nav.homeIndex
+            val tileFocused = isFocused && nav.overlay == null
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.tapHome(i) },
+            ) {
+                when (item) {
+                    is HomeItem.AppTile -> AppTile(item.app.icon, item.app.tint, tileFocused, if (isFocused) dims.tileFocused else dims.tile, dims.corner)
+                    HomeItem.LibraryTile -> AppTile(null, 0xFF2A3350.toInt(), tileFocused, if (isFocused) dims.tileFocused else dims.tile, dims.corner, isLibrary = true)
+                }
+                if (isFocused) {
+                    Column(Modifier.padding(start = dims.gap).width(dims.h * 0.62f)) {
+                        Text(
+                            if (item is HomeItem.AppTile) item.app.label else "Game Library",
+                            color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            if (item is HomeItem.AppTile) item.app.kind.label else "Everything installed",
+                            color = InkSoft, fontSize = dims.sp(0.032f), maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Details(nav: Nav, item: HomeItem?, dims: Dims) {
+    if (item == null) {
+        Column(Modifier.padding(horizontal = dims.pad)) {
+            Text("Nothing here yet", color = Ink, fontSize = dims.sp(0.07f), fontWeight = FontWeight.Light)
+            Text("Install ES-DE, an emulator or a game and it will show up here.", color = InkSoft, fontSize = dims.sp(0.038f))
+        }
+        return
+    }
+    AnimatedContent(
+        targetState = item,
+        transitionSpec = { (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 14 }) togetherWith fadeOut(tween(120)) },
+        contentKey = { if (it is HomeItem.AppTile) it.app.key else "library" },
+        label = "details",
+    ) { shown ->
+        Column(Modifier.padding(horizontal = dims.pad)) {
+            val title = if (shown is HomeItem.AppTile) shown.app.label else "Game Library"
+            Text(
+                title, color = Ink, fontSize = dims.sp(0.085f), fontWeight = FontWeight.Light,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset(x = (-2).dp),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle(nav, shown), color = InkSoft, fontSize = dims.sp(0.037f), maxLines = 1)
+            Spacer(Modifier.height(dims.h * 0.04f))
+            Row(horizontalArrangement = Arrangement.spacedBy(dims.gap), verticalAlignment = Alignment.CenterVertically) {
+                val actions = nav.zone == Zone.Actions && nav.overlay == null
+                Pill(
+                    if (shown is HomeItem.LibraryTile) "Open" else "Play",
+                    focused = actions && nav.actionIndex == 0, dims = dims,
+                    modifier = Modifier.clickable { nav.zone = Zone.Actions; nav.actionIndex = 0; nav.tap(Pad.Confirm) },
+                    leading = { Icon(Icons.Rounded.PlayArrow, null, tint = if (actions && nav.actionIndex == 0) Night else Ink, modifier = Modifier.size(dims.h * 0.05f)) },
+                )
+                if (shown is HomeItem.AppTile) {
+                    val f = actions && nav.actionIndex == 1
+                    Box(
+                        Modifier.size(dims.h * 0.094f).clip(CircleShape).background(if (f) Ink else Glass)
+                            .clickable { nav.zone = Zone.Actions; nav.actionIndex = 1; nav.tap(Pad.Confirm) },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.MoreHoriz, "Options", tint = if (f) Night else Ink) }
+                }
+            }
+        }
+    }
+}
+
+private fun subtitle(nav: Nav, item: HomeItem): String {
+    if (item !is HomeItem.AppTile) return "All your games, emulators and apps in one place"
+    val app = item.app
+    val parts = mutableListOf(app.kind.label)
+    val used = nav.lastUsed[app.key]
+    parts += if (used == null) "Not played yet" else "Played ${ago(used)}"
+    val perf = nav.perfModes[app.key]
+    if (perf != null && perf != PerfMode.Default) parts += perf.label
+    return parts.joinToString("  ·  ")
+}
+
+fun ago(t: Long, now: Long = System.currentTimeMillis()): String {
+    val m = (now - t) / 60_000
+    return when {
+        m < 1 -> "just now"
+        m < 60 -> "$m min ago"
+        m < 60 * 24 -> "${m / 60} h ago"
+        m < 60 * 24 * 2 -> "yesterday"
+        else -> "${m / (60 * 24)} days ago"
+    }
+}
