@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.9.0
+- Quiet while playing (root): Do Not Disturb and no pop-up notifications during games, back to normal when you return.
+- Capture button (root): press Select + R1 inside any game to save a screenshot. See them in Quick menu → Captures, where A opens one big and X deletes.
+- No pop-in: box art for the tiles around where you are loads ahead of time, and Home and the Library keep their place when you come back to them.
+- Holding a direction speeds up the longer you hold it, on the d-pad and the stick.
+
 ## v3.8.0
 - Smoother: screens zoom and fade into each other, focused library tiles spring up, and starting a game zooms its art up to fill the screen.
 - The Retroid gives a light vibration tick as you move (Settings → Controllers → Vibration).

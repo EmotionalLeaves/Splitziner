@@ -74,6 +74,10 @@ class FakeFx : Effects {
     override fun resumeLast() { resumed++ }
     override fun pickRomFolder() {}
     override fun closeLast() {}
+    override fun loadCaptures() {}
+    val deletedCaptures = mutableListOf<String>()
+    override fun deleteCapture(path: String) { deletedCaptures += path }
+    override fun capture(path: String) = null
     var setUpFor: String? = "none"
     override fun setUpEmulators(then: io.github.emotionalleaves.lumen.games.Game?) { setUpFor = then?.title }
     override fun installUpdate() {}
@@ -390,6 +394,18 @@ class NavTest {
         assertEquals("Alpha", fx.setUpFor)
     }
 
+    @Test fun capturesGalleryViewsAndDeletes() {
+        nav.openScreen(Screen.Captures)
+        nav.captures = listOf("/c/1.png", "/c/2.png", "/c/3.png")
+        keys(Pad.Right, Pad.Confirm)
+        assertTrue(nav.captureOpen)
+        keys(Pad.Options)
+        assertEquals(listOf("/c/2.png"), fx.deletedCaptures)
+        assertEquals(listOf("/c/1.png", "/c/3.png"), nav.captures)
+        keys(Pad.Back, Pad.Back)
+        assertEquals(Screen.Home, nav.screen)
+    }
+
     @Test fun anyPressSkipsTheIntro() {
         nav.showIntro = true
         keys(Pad.Confirm)
@@ -469,6 +485,10 @@ class LogicTest {
         assertTrue(s.contains("BTN_SELECT")); assertTrue(s.contains("[ \$sel = 1 ] && [ \$sta = 1 ]"))
         assertTrue(s.contains("am start -n pkg/.MainActivity"))
         assertTrue(Root.comboScript(Combo.HomeButton, "x").contains("[ \$mode = 1 ]"))
+        val cap = Root.comboScript(Combo.Off, "x", capture = true)
+        assertTrue(cap.contains("BTN_TR")); assertTrue(cap.contains("screencap -p"))
+        assertTrue(cap.contains("if true && [ \$sel = 1 ] && [ \$r1 = 1 ]"))
+        assertTrue(Root.comboScript(Combo.Off, "x", capture = false).contains("if false && [ \$sel = 1 ]"))
     }
 
     @Test fun tintPrefersTheSaturatedColor() {

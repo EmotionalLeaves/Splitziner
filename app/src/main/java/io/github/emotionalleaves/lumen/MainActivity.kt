@@ -34,6 +34,7 @@ import io.github.emotionalleaves.lumen.games.GameLauncher
 import io.github.emotionalleaves.lumen.games.GameLibrary
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -95,6 +96,8 @@ class MainActivity : ComponentActivity(), Effects {
     private var setupJob: Job? = null
     /** The CPU governor from before Game boost, put back when you return to Lumen. */
     @Volatile private var governorBeforeGame: String? = null
+    /** Do Not Disturb state from before a game, restored when you return. */
+    @Volatile private var quietBefore: String? = null
     private var scanJob: Job? = null
     private var prefetchJob: Job? = null
     private var lastScanAt = 0L
@@ -220,6 +223,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.isDefaultHome = isDefaultHome()
         endSession()
         nav.launching = null
+        quietBefore?.let { q -> quietBefore = null; lifecycleScope.launch(Dispatchers.IO) { Root.quietOff(q) } }
         governorBeforeGame?.let { g ->
             governorBeforeGame = null
             lifecycleScope.launch(Dispatchers.IO) { Root.run("for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo $g > \"\$f\"; done; true") }
@@ -281,7 +285,7 @@ class MainActivity : ComponentActivity(), Effects {
                 }
                 if (prefs.androidTheme) system.setAndroidTheme(true)
                 if (s.snappy) Root.setAnimationScale(0.5f)
-                if (s.combo != io.github.emotionalleaves.lumen.data.Combo.Off && !Root.comboRunning()) Root.startCombo(this@MainActivity, s.combo)
+                if ((s.combo != io.github.emotionalleaves.lumen.data.Combo.Off || s.captureButton) && !Root.comboRunning()) Root.startCombo(this@MainActivity, s.combo, s.captureButton)
                 if (s.hideBarsEverywhere && Root.globalImmersiveSupported) Root.setImmersiveEverywhere(true)
             }
             val g = if (ok) Root.currentGovernor() else null
@@ -320,6 +324,30 @@ class MainActivity : ComponentActivity(), Effects {
         }
         if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
         session = session?.copy(second = System.currentTimeMillis())
+    }
+
+    override fun loadCaptures() {
+        lifecycleScope.launch {
+            nav.captures = withContext(Dispatchers.IO) {
+                File(Root.CAPTURES).listFiles()?.filter { it.isFile && it.extension.equals("png", true) }?.sortedByDescending { it.lastModified() }?.map { it.absolutePath } ?: emptyList()
+            }
+        }
+    }
+
+    override fun deleteCapture(path: String) { lifecycleScope.launch(Dispatchers.IO) { runCatching { File(path).delete() } } }
+
+    private val captureLoading = ConcurrentHashMap.newKeySet<String>()
+
+    override fun capture(path: String): ImageBitmap? {
+        nav.captureThumbs[path]?.let { return it }
+        if (captureLoading.add(path)) lifecycleScope.launch(Dispatchers.IO) {
+            val bmp = runCatching {
+                val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+                android.graphics.BitmapFactory.decodeFile(path, o)?.asImageBitmap()
+            }.getOrNull()
+            withContext(Dispatchers.Main) { bmp?.let { nav.captureThumbs[path] = it } }
+        }
+        return null
     }
 
     override fun closeLast() {
@@ -555,6 +583,9 @@ class MainActivity : ComponentActivity(), Effects {
                 if (nav.rootAvailable && nav.settings.gameBoost) {
                     if (governorBeforeGame == null) governorBeforeGame = Root.currentGovernor()
                     Root.boostForGame()
+                }
+                if (nav.rootAvailable && nav.settings.quietGames && quietBefore == null) quietBefore = Root.quietOn()
+                if (nav.rootAvailable && nav.settings.gameBoost) {
                     // Full speed for the game unless this emulator has its own mode.
                     Root.applyPerf(mode?.takeIf { it != PerfMode.Default } ?: PerfMode.Performance)
                 } else if (mode != null && mode != PerfMode.Default && nav.rootAvailable) Root.applyPerf(mode)
@@ -683,7 +714,8 @@ class MainActivity : ComponentActivity(), Effects {
             if (event.repeatCount > 0) {
                 if (!PadMapper.repeats(pad)) return true
                 val now = SystemClock.uptimeMillis()
-                if (now - lastRepeatAt < 110) return true
+                // Holding a direction speeds up the longer it's held, down to about 16 moves a second.
+                if (now - lastRepeatAt < repeatInterval(event.repeatCount)) return true
                 lastRepeatAt = now
             }
             nav.handle(pad)
@@ -711,15 +743,19 @@ class MainActivity : ComponentActivity(), Effects {
         repeatJob?.cancel()
         if (stick.held() != null) {
             repeatJob = lifecycleScope.launch {
-                delay(380)
+                delay(340)
+                var n = 0
                 while (isActive) {
                     stick.held()?.let { nav.handle(it) } ?: break
-                    delay(120)
+                    delay(repeatInterval(++n * 3))
                 }
             }
         }
         return true
     }
+
+    /** Time between repeated moves while a direction is held: starts calm, speeds up to about 60 ms. */
+    private fun repeatInterval(repeatCount: Int): Long = (130 - repeatCount * 4).coerceAtLeast(60).toLong()
 
     // ---- Effects ----------------------------------------------------------------------------------
 
@@ -849,13 +885,14 @@ class MainActivity : ComponentActivity(), Effects {
                     withContext(Dispatchers.Main) { nav.toast = "Android 11+ removed this. Lumen itself stays full screen." }
                 } else Root.setImmersiveEverywhere(s.hideBarsEverywhere)
             }
-            if (s.combo != old.combo) {
-                val r = Root.startCombo(this@MainActivity, s.combo)
+            if (s.combo != old.combo || s.captureButton != old.captureButton) {
+                val r = Root.startCombo(this@MainActivity, s.combo, s.captureButton)
                 withContext(Dispatchers.Main) {
                     nav.toast = when {
+                        !r.ok -> "Couldn't start the button watcher: ${r.out.take(60)}"
+                        s.captureButton != old.captureButton -> if (s.captureButton) "Select + R1 now saves a capture in any game" else "Capture button off"
                         s.combo == io.github.emotionalleaves.lumen.data.Combo.Off -> "Combo off"
-                        r.ok -> "${s.combo.label} now brings you back here"
-                        else -> "Couldn't start the combo: ${r.out.take(60)}"
+                        else -> "${s.combo.label} now brings you back here"
                     }
                 }
             }

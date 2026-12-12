@@ -17,7 +17,7 @@ import io.github.emotionalleaves.lumen.input.Pad
 import io.github.emotionalleaves.lumen.update.UpdateInfo
 
 enum class Tab(val label: String) { Games("Games"), Media("Media") }
-enum class Screen { Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
+enum class Screen { Captures, Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
 enum class Zone { Top, Row, Actions, Hub }
 enum class TopItem(val label: String) { Search("Search"), Settings("Settings"), Profile("Profile") }
 enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played") }
@@ -26,11 +26,11 @@ enum class SortMode(val label: String) { Name("Name"), Recent("Recently played")
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
-    Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.Combo, SettingRow.Test)),
+    Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds)),
     Screen("Screen", listOf(SettingRow.Brightness, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
-    Power("Power and performance", listOf(SettingRow.Battery, SettingRow.GameBoost, SettingRow.HomePerf)),
+    Power("Power and performance", listOf(SettingRow.Battery, SettingRow.GameBoost, SettingRow.Quiet, SettingRow.HomePerf)),
     Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.Cleanup)),
     System("System", listOf(SettingRow.Updates, SettingRow.RootAccess, SettingRow.Handheld, SettingRow.AndroidSettings, SettingRow.About)),
 }
@@ -78,11 +78,11 @@ sealed interface LibItem {
 enum class GameAction { Play, Emulator, Hide }
 
 enum class QuickCard(val label: String) {
-    Resume("Return to game"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
+    Resume("Return to game"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -142,6 +142,9 @@ interface Effects {
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
     fun closeLast()
+    fun loadCaptures()
+    fun deleteCapture(path: String)
+    fun capture(path: String): androidx.compose.ui.graphics.ImageBitmap?
 }
 
 /**
@@ -211,6 +214,10 @@ class Nav(private val fx: Effects) {
     var lastLaunch by mutableStateOf("Nothing launched yet")
     /** Shown full screen for a moment while a game starts. */
     var launching by mutableStateOf<Game?>(null)
+    var captures by mutableStateOf<List<String>>(emptyList())
+    var captureIndex by mutableStateOf(0)
+    var captureOpen by mutableStateOf(false)
+    val captureThumbs = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
 
     var playerOptions: (Game) -> List<Pair<String, String>> = { emptyList() }
     var chosenPlayer: (Game) -> Pair<String, String>? = { null }
@@ -353,10 +360,11 @@ class Nav(private val fx: Effects) {
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
         if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
-        val special = setOf(QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        val special = setOf(QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
         addAll(QuickCard.entries.filter { it !in special })
         if (handheldSettings) add(indexOf(QuickCard.Performance) + 1, QuickCard.Handheld)
         add(indexOf(QuickCard.Performance) + 1, QuickCard.Cleanup)
+        if (rootAvailable && settings.captureButton) add(indexOf(QuickCard.Cleanup) + 1, QuickCard.Captures)
     }
 
     fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
@@ -387,6 +395,7 @@ class Nav(private val fx: Effects) {
             screen == Screen.ControllerTest -> if (p == Pad.Back || p == Pad.Menu) back()
             screen == Screen.Cleanup -> handleCleanup(p)
             screen == Screen.Search -> handleSearch(p)
+            screen == Screen.Captures -> handleCaptures(p)
             screen == Screen.Profile -> handleProfile(p)
             screen == Screen.Wifi -> handleWifi(p)
             screen == Screen.Bluetooth -> handleBluetooth(p)
@@ -406,6 +415,7 @@ class Nav(private val fx: Effects) {
             Screen.Wifi -> { listIndex = 0; fx.loadWifi() }
             Screen.Bluetooth -> { listIndex = 0; fx.loadBluetooth() }
             Screen.Cleanup -> { cleanupIndex = 0; fx.loadCleanup() }
+            Screen.Captures -> { captureIndex = 0; captureOpen = false; fx.loadCaptures() }
             Screen.ControllerTest -> testLog.clear()
             else -> {}
         }
@@ -602,7 +612,7 @@ class Nav(private val fx: Effects) {
     }
 
     fun isAdjustable(item: SettingItem) = item is SettingItem.Emu ||
-        (item as SettingItem.Row).row in setOf(SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds,
+        (item as SettingItem.Row).row in setOf(SettingRow.Capture, SettingRow.Quiet, SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds,
             SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf, SettingRow.AndroidTheme)
 
     fun changeItem(item: SettingItem, dir: Int, pressed: Boolean = false) = when (item) {
@@ -636,6 +646,8 @@ class Nav(private val fx: Effects) {
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
             SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
             SettingRow.Haptics -> s.copy(haptics = !s.haptics)
+            SettingRow.Capture -> if (rootAvailable) s.copy(captureButton = !s.captureButton) else { toast = "Needs root"; null }
+            SettingRow.Quiet -> if (rootAvailable) s.copy(quietGames = !s.quietGames) else { toast = "Needs root"; null }
             SettingRow.Snappy -> if (rootAvailable) s.copy(snappy = !s.snappy) else { toast = "Needs root"; null }
             SettingRow.GameBoost -> if (rootAvailable) s.copy(gameBoost = !s.gameBoost) else { toast = "Needs root"; null }
             SettingRow.SetupEmus -> { if (pressed) { if (setupStatus != null) toast = setupStatus else { fx.sound(Sfx.Select); fx.setUpEmulators(null) } }; null }
@@ -815,6 +827,7 @@ class Nav(private val fx: Effects) {
             QuickCard.CloseGame -> { overlay = null; toast = "Closed ${nowPlaying}"; fx.closeLast(); nowPlaying = null }
             QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
             QuickCard.Cleanup -> { overlay = null; openCleanup() }
+            QuickCard.Captures -> openScreen(Screen.Captures)
             QuickCard.Handheld -> { overlay = null; fx.openHandheldSettings() }
             QuickCard.Power -> openOverlay(Overlay.Power)
             QuickCard.Performance -> openOverlay(Overlay.Perf)
@@ -846,6 +859,45 @@ class Nav(private val fx: Effects) {
             }
             else -> {}
         }
+    }
+
+    private fun handleCaptures(p: Pad) {
+        val cols = 4
+        val last = captures.lastIndex
+        if (captureOpen) {
+            when (p) {
+                Pad.Back, Pad.Confirm -> { captureOpen = false; fx.sound(Sfx.Back) }
+                Pad.Left -> if (captureIndex > 0) { captureIndex--; fx.sound(Sfx.Move) }
+                Pad.Right -> if (captureIndex < last) { captureIndex++; fx.sound(Sfx.Move) }
+                Pad.Options -> deleteFocusedCapture()
+                else -> {}
+            }
+            return
+        }
+        when (p) {
+            Pad.Back -> back()
+            Pad.Left -> if (captureIndex % cols > 0) { captureIndex--; fx.sound(Sfx.Move) }
+            Pad.Right -> if (captureIndex < last && captureIndex % cols < cols - 1) { captureIndex++; fx.sound(Sfx.Move) }
+            Pad.Up -> if (captureIndex >= cols) { captureIndex -= cols; fx.sound(Sfx.Move) }
+            Pad.Down -> if (captureIndex + cols <= last) { captureIndex += cols; fx.sound(Sfx.Move) }
+            Pad.Confirm -> if (captures.isNotEmpty()) { captureOpen = true; fx.sound(Sfx.Select) }
+            Pad.Options -> deleteFocusedCapture()
+            Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
+            else -> {}
+        }
+    }
+
+    /** Asks for a capture's picture to be loaded; it lands in [captureThumbs]. */
+    fun fxCapture(path: String) { fx.capture(path) }
+
+    private fun deleteFocusedCapture() {
+        val path = captures.getOrNull(captureIndex) ?: return
+        fx.deleteCapture(path)
+        captures = captures - path
+        captureIndex = captureIndex.coerceAtMost((captures.size - 1).coerceAtLeast(0))
+        if (captures.isEmpty()) captureOpen = false
+        toast = "Capture deleted"
+        fx.sound(Sfx.Back)
     }
 
     private fun handleProfile(p: Pad) = when (p) {

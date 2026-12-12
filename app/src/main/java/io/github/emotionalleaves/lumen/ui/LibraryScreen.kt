@@ -44,6 +44,8 @@ import io.github.emotionalleaves.lumen.BuildConfig
 import io.github.emotionalleaves.lumen.data.AppRepository
 import io.github.emotionalleaves.lumen.root.Root
 
+private val libraryGridState = androidx.compose.foundation.lazy.grid.LazyGridState()
+
 @Composable
 fun LibraryScreen(nav: Nav, dims: Dims) {
     val items = nav.libraryItems()
@@ -85,7 +87,11 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 val cell = dims.h * 0.2f
                 val cols = ((maxWidth - dims.pad * 2) / (cell + dims.gap)).toInt().coerceIn(4, 10)
                 LaunchedEffect(cols) { nav.libColumns = cols }
-                val grid = rememberLazyGridState()
+                val grid = libraryGridState
+                // Art for the next rows loads before you get there.
+                LaunchedEffect(nav.libIndex, nav.libTab) {
+                    for (i in nav.libIndex - cols..nav.libIndex + cols * 3) (items.getOrNull(i) as? LibItem.G)?.game?.let { nav.art(it) }
+                }
                 LaunchedEffect(nav.libIndex, nav.libTab) {
                     val visible = grid.layoutInfo.visibleItemsInfo
                     val first = visible.firstOrNull()?.index ?: 0
@@ -154,6 +160,8 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.Capture -> Triple("Capture button", if (nav.rootAvailable) (if (s.captureButton) "Select + R1" else "Off") else "Needs root", "Saves a screenshot from inside any game. See them in Quick menu → Captures.")
+        SettingRow.Quiet -> Triple("Quiet while playing", if (nav.rootAvailable) onOff(s.quietGames) else "Needs root", "Do Not Disturb and no pop-ups during games, back to normal when you return")
         SettingRow.Haptics -> Triple("Vibration", onOff(s.haptics), "A light tick as you move through menus")
         SettingRow.Snappy -> Triple("Snappy animations", if (nav.rootAvailable) onOff(s.snappy) else "Needs root", "Speeds up Android's own app-switching animations")
         SettingRow.GameBoost -> Triple("Game boost", if (nav.rootAvailable) onOff(s.gameBoost) else "Needs root", "Before a game: close background apps, free memory, full CPU speed. Undone when you're back.")

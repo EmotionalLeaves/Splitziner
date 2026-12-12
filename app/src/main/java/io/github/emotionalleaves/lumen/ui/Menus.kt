@@ -337,3 +337,50 @@ private fun listRow(i: Int, nav: Nav, dims: Dims, icon: ImageVector, title: Stri
         Text(value, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.038f))
     }
 }
+
+/** Screenshots taken with the capture button, newest first. A opens one big, X deletes. */
+@Composable
+fun CapturesScreen(nav: Nav, dims: Dims) {
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(AppRepository.DEFAULT_TINT, null, dims, art = false)
+        Column(Modifier.fillMaxSize().padding(horizontal = dims.pad, vertical = dims.h * 0.05f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Captures", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+                Spacer(Modifier.weight(1f))
+                Text("${nav.captures.size}  ·  Select + R1 in a game takes one", color = InkFaint, fontSize = dims.sp(0.032f))
+            }
+            Spacer(Modifier.height(dims.gap))
+            if (nav.captures.isEmpty()) Text("No captures yet. Press Select + R1 while playing.", color = InkSoft, fontSize = dims.sp(0.04f))
+            val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            LaunchedEffect(nav.captureIndex) { grid.animateScrollToItem(((nav.captureIndex / 4) - 1).coerceAtLeast(0) * 4) }
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                androidx.compose.foundation.lazy.grid.GridCells.Fixed(4), state = grid,
+                horizontalArrangement = Arrangement.spacedBy(dims.gap * 0.7f), verticalArrangement = Arrangement.spacedBy(dims.gap * 0.7f),
+                contentPadding = PaddingValues(bottom = dims.h * 0.2f),
+            ) {
+                items(nav.captures.size) { i ->
+                    val path = nav.captures[i]
+                    val f = i == nav.captureIndex && !nav.captureOpen && nav.overlay == null
+                    Box(
+                        Modifier.fillMaxWidth().height(dims.h * 0.22f).clip(RoundedCornerShape(dims.corner * 0.6f)).background(Glass)
+                            .border(if (f) 2.5.dp else 0.dp, if (f) Ink else Color.Transparent, RoundedCornerShape(dims.corner * 0.6f))
+                            .clickable { nav.captureIndex = i; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) },
+                    ) {
+                        nav.captureThumbs[path]?.let { Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                            ?: run { nav.fxCapture(path) }
+                    }
+                }
+            }
+        }
+        if (nav.captureOpen) nav.captures.getOrNull(nav.captureIndex)?.let { path ->
+            Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) {
+                nav.captureThumbs[path]?.let { Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+                Text(path.substringAfterLast('/'), color = InkSoft, fontSize = dims.sp(0.032f), modifier = Modifier.align(Alignment.TopStart).padding(dims.pad))
+            }
+        }
+        HintBar(
+            listOf(confirmGlyph(nav.settings.nintendoLayout) to (if (nav.captureOpen) "Close" else "View"), "X" to "Delete", backGlyph(nav.settings.nintendoLayout) to "Back"),
+            dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
+        )
+    }
+}

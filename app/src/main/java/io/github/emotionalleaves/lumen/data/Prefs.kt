@@ -29,6 +29,8 @@ data class Settings(
     val haptics: Boolean = true,
     val snappy: Boolean = true,
     val gameBoost: Boolean = true,
+    val quietGames: Boolean = true,
+    val captureButton: Boolean = true,
 )
 
 /** Saves settings plus per-app choices: pins, hidden apps, performance modes and when each app was last opened. */
@@ -47,6 +49,8 @@ class Prefs(context: Context) {
         haptics = sp.getBoolean("haptics", true),
         snappy = sp.getBoolean("snappy", true),
         gameBoost = sp.getBoolean("gameBoost", true),
+        quietGames = sp.getBoolean("quietGames", true),
+        captureButton = sp.getBoolean("captureButton", true),
     )
 
     fun save(s: Settings) {
@@ -62,6 +66,8 @@ class Prefs(context: Context) {
             .putBoolean("haptics", s.haptics)
             .putBoolean("snappy", s.snappy)
             .putBoolean("gameBoost", s.gameBoost)
+            .putBoolean("quietGames", s.quietGames)
+            .putBoolean("captureButton", s.captureButton)
             .apply()
     }
 

@@ -91,7 +91,9 @@ object Root {
      * A small root shell script that watches every input device and brings Lumen to the front when the
      * chosen combo is pressed. It runs on its own, so it keeps working while a game is in front.
      */
-    fun comboScript(combo: Combo, component: String): String {
+    const val CAPTURES = "/sdcard/Pictures/Lumen"
+
+    fun comboScript(combo: Combo, component: String, capture: Boolean = false): String {
         val trigger = when (combo) {
             Combo.SelectStart -> "[ \$sel = 1 ] && [ \$sta = 1 ]"
             Combo.HomeButton -> "[ \$mode = 1 ]"
@@ -100,7 +102,7 @@ object Root {
         return """
             #!/system/bin/sh
             # Lumen controller combo watcher. Started by the Lumen launcher; safe to delete.
-            sel=0; sta=0; mode=0; last=0
+            sel=0; sta=0; mode=0; r1=0; last=0; shot=0
             getevent -ql 2>/dev/null | while read dev type code value; do
               [ "${'$'}type" = "EV_KEY" ] || continue
               case "${'$'}value" in DOWN|00000001) v=1 ;; UP|00000000) v=0 ;; *) continue ;; esac
@@ -108,8 +110,19 @@ object Root {
                 BTN_SELECT|KEY_SELECT) sel=${'$'}v ;;
                 BTN_START|KEY_ENTER_START) sta=${'$'}v ;;
                 BTN_MODE|KEY_HOMEPAGE) mode=${'$'}v ;;
+                BTN_TR|BTN_TR2) r1=${'$'}v ;;
                 *) continue ;;
               esac
+              if $capture && [ ${'$'}sel = 1 ] && [ ${'$'}r1 = 1 ]; then
+                now=${'$'}(date +%s)
+                if [ ${'$'}((now - shot)) -ge 2 ]; then
+                  shot=${'$'}now
+                  mkdir -p $CAPTURES
+                  f="$CAPTURES/Lumen_${'$'}(date +%Y%m%d_%H%M%S).png"
+                  screencap -p "${'$'}f" && cmd vibrator_manager synced oneshot 60 >/dev/null 2>&1
+                fi
+                continue
+              fi
               if $trigger; then
                 now=${'$'}(date +%s)
                 if [ ${'$'}((now - last)) -ge 2 ]; then
@@ -124,11 +137,11 @@ object Root {
     // The bracket in each pattern keeps pkill/pgrep from matching the shell that runs them.
     fun stopCombo() = run("pkill -f 'lumen-comb[o].sh'; pkill -f 'getevent -q[l]'; true")
 
-    fun startCombo(context: Context, combo: Combo): ShellResult {
+    fun startCombo(context: Context, combo: Combo, capture: Boolean = false): ShellResult {
         stopCombo()
-        if (combo == Combo.Off) return ShellResult(true, "off")
+        if (combo == Combo.Off && !capture) return ShellResult(true, "off")
         val component = "${context.packageName}/.MainActivity"
-        val local = File(context.filesDir, "lumen-combo.sh").apply { writeText(comboScript(combo, component)) }
+        val local = File(context.filesDir, "lumen-combo.sh").apply { writeText(comboScript(combo, component, capture)) }
         val started = run("cp '${local.absolutePath}' $SCRIPT && chmod 755 $SCRIPT && (nohup sh $SCRIPT >/dev/null 2>&1 &)")
         if (!started.ok) return started
         Thread.sleep(400)
@@ -164,6 +177,19 @@ object Root {
      * Before a game: close background apps and free cached memory so the emulator has the most room.
      * Nothing the person has open in front is touched, and Lumen itself is left alone by the system.
      */
+    /** Do Not Disturb and no pop-up notifications while a game runs. Returns what to restore afterwards. */
+    fun quietOn(): String {
+        val zen = run("settings get global zen_mode").out.trim()
+        val heads = run("settings get global heads_up_notifications_enabled").out.trim()
+        run("cmd notification set_dnd priority; settings put global heads_up_notifications_enabled 0")
+        return "$zen|$heads"
+    }
+
+    fun quietOff(previous: String) {
+        val (zen, heads) = previous.split('|').let { it.getOrElse(0) { "0" } to it.getOrElse(1) { "1" } }
+        run("cmd notification set_dnd ${if (zen == "0" || zen == "null" || zen.isBlank()) "off" else "priority"}; settings put global heads_up_notifications_enabled ${if (heads == "0") "0" else "1"}")
+    }
+
     fun boostForGame() = run("am kill-all; sync; echo 3 > /proc/sys/vm/drop_caches; true", 20)
 
     // ---- Updates ---------------------------------------------------------------------------------------

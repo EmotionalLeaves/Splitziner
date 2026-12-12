@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
@@ -98,6 +99,7 @@ fun LumenApp(nav: Nav) {
             Screen.ControllerTest -> ControllerTestScreen(nav, dims)
             Screen.Cleanup -> CleanupScreen(nav, dims)
             Screen.Search -> SearchScreen(nav, dims)
+            Screen.Captures -> CapturesScreen(nav, dims)
             Screen.Profile -> ProfileScreen(nav, dims)
             Screen.Wifi -> WifiScreen(nav, dims)
             Screen.Bluetooth -> BluetoothScreen(nav, dims)
@@ -193,6 +195,7 @@ private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
 private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Resume -> Icons.Rounded.PlayArrow
     QuickCard.CloseGame -> Icons.Rounded.Close
+    QuickCard.Captures -> Icons.Rounded.PhotoLibrary
     QuickCard.Update -> Icons.Rounded.SystemUpdate
     QuickCard.SetHome -> Icons.Rounded.Home
     QuickCard.FindGames -> Icons.Rounded.FolderOpen

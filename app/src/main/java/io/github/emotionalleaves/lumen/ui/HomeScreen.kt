@@ -61,6 +61,9 @@ import io.github.emotionalleaves.lumen.data.EsGame
 import io.github.emotionalleaves.lumen.data.PerfMode
 import io.github.emotionalleaves.lumen.input.Pad
 
+/** Kept outside the screen so coming back to Home finds the row exactly where it was. */
+private val homeRowState = androidx.compose.foundation.lazy.LazyListState()
+
 @Composable
 fun HomeScreen(nav: Nav, dims: Dims) {
     val items = nav.homeItems()
@@ -164,7 +167,13 @@ private fun TopBar(nav: Nav, dims: Dims) {
 
 @Composable
 private fun TileRow(nav: Nav, items: List<HomeItem>, dims: Dims) {
-    val state = rememberLazyListState()
+    val state = homeRowState
+    // Load art for the tiles around the focused one ahead of time, so nothing pops in while scrolling.
+    LaunchedEffect(nav.homeIndex, items.size) {
+        for (d in -2..5) (items.getOrNull(nav.homeIndex + d) as? HomeItem.GameTile)?.game?.let { g ->
+            nav.art(g); if (d in -1..1) nav.art(g, snap = true)
+        }
+    }
     LaunchedEffect(nav.homeIndex, nav.tab, items.size) {
         // The focused tile stays at the left edge and everything else slides past it, console style.
         state.animateScrollToItem(nav.homeIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
