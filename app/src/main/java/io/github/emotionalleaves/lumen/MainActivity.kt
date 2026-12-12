@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.hidden = prefs.hidden()
         nav.perfModes = prefs.perfModes()
         nav.playTime = prefs.playTime()
+        nav.favorites = prefs.favorites()
         nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName }
         library.art.downloads = nav.settings.boxArt
@@ -349,6 +350,8 @@ class MainActivity : ComponentActivity(), Effects {
         }
         return null
     }
+
+    override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
 
     override fun closeLast() {
         val pkg = session?.third?.component?.packageName ?: return

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -419,6 +420,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                     value = nav.chosenPlayer(game)?.second ?: "None installed",
                     sub = "Used for every ${nav.systemName(game)} game", onClick = click,
                 )
+                GameAction.Favorite -> MenuRow(Icons.Rounded.Star, if (game.key in nav.favorites) "Remove from Favorites" else "Add to Favorites", f, dims, onClick = click)
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
             }
         }

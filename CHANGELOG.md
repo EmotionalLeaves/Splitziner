@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.11.0
+- Favorites: open a game's Options and choose Add to Favorites. Favorites get their own tab at the front of the Library, and a gold star on their tile.
+
 ## v3.10.0
 - Volume and Brightness cards in the Quick menu, right after Power. Highlight one and press up or down to adjust; A on Volume mutes and unmutes. (Brightness needs root.)
 

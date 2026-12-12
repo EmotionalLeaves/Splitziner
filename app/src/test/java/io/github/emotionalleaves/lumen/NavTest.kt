@@ -74,6 +74,7 @@ class FakeFx : Effects {
     override fun resumeLast() { resumed++ }
     override fun pickRomFolder() {}
     override fun closeLast() {}
+    override fun favoritesChanged(keys: Set<String>) {}
     override fun loadCaptures() {}
     val deletedCaptures = mutableListOf<String>()
     override fun deleteCapture(path: String) { deletedCaptures += path }
@@ -392,6 +393,16 @@ class NavTest {
         assertTrue(nav.overlay is Overlay.LaunchFailed)
         keys(Pad.Down, Pad.Down, Pad.Confirm)
         assertEquals("Alpha", fx.setUpFor)
+    }
+
+    @Test fun favoritesGetATab() {
+        val a = g("Alpha", "snes"); val b = g("Beta", "gba")
+        nav.games = listOf(a, b)
+        nav.openLibrary(nav.libTabs().first())
+        keys(Pad.Options, Pad.Down, Pad.Down, Pad.Confirm) // Play, Emulator, Favorite
+        assertEquals(setOf(a.key), nav.favorites)
+        assertEquals(io.github.emotionalleaves.lumen.ui.LibTab.Favorites, nav.libTabs()[1])
+        assertEquals(listOf<Any>(io.github.emotionalleaves.lumen.ui.LibItem.G(a)), nav.libraryItems(io.github.emotionalleaves.lumen.ui.LibTab.Favorites))
     }
 
     @Test fun quickMenuAdjustsVolume() {

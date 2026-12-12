@@ -67,6 +67,7 @@ sealed interface HomeItem {
 sealed interface LibTab {
     val label: String
     data class Games(val platform: String?, override val label: String) : LibTab
+    data object Favorites : LibTab { override val label = "Favorites" }
     data class Apps(val filter: LibFilter, override val label: String = filter.label) : LibTab
 }
 
@@ -75,7 +76,7 @@ sealed interface LibItem {
     data class A(val app: AppEntry) : LibItem
 }
 
-enum class GameAction { Play, Emulator, Hide }
+enum class GameAction { Play, Emulator, Favorite, Hide }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -142,6 +143,7 @@ interface Effects {
     fun pickRomFolder()
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
+    fun favoritesChanged(keys: Set<String>)
     fun closeLast()
     fun loadCaptures()
     fun deleteCapture(path: String)
@@ -212,6 +214,7 @@ class Nav(private val fx: Effects) {
     var playTime by mutableStateOf<Map<String, Long>>(emptyMap())
     var nowPlaying by mutableStateOf<String?>(null)
     var sortMode by mutableStateOf(SortMode.Name)
+    var favorites by mutableStateOf<Set<String>>(emptySet())
     var setupStatus by mutableStateOf<String?>(null)
     var lastLaunch by mutableStateOf("Nothing launched yet")
     /** Shown full screen for a moment while a game starts. */
@@ -316,20 +319,22 @@ class Nav(private val fx: Effects) {
         if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) }
         val systems = vg.groupBy { it.platform }.keys.sortedBy { platformNames[it] ?: it }
             .map { LibTab.Games(it, platformNames[it] ?: it) }
-        return listOf(LibTab.Games(null, "All games")) + systems +
+        val fav = if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()
+        return listOf(LibTab.Games(null, "All games")) + fav + systems +
             listOf(LibTab.Apps(LibFilter.All, "Apps"), LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media))
     }
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, if (sortMode == SortMode.Name || sortMode == SortMode.Added) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null)
-        libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4) k[i] == key[i] else k[i] === key[i] }) return v }
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (sortMode == SortMode.Name || sortMode == SortMode.Added) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null)
+        libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
 
     private fun computeLib(t: LibTab): List<LibItem> = when (t) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
         is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
+        LibTab.Favorites -> sortGames(visibleGames().filter { it.key in favorites }).map { LibItem.G(it) }
     }
 
     fun sortGames(list: List<Game>): List<Game> = when (sortMode) {
@@ -374,7 +379,7 @@ class Nav(private val fx: Effects) {
 
     fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
 
-    fun gameActions(game: Game): List<GameAction> = listOf(GameAction.Play, GameAction.Emulator, GameAction.Hide)
+    fun gameActions(game: Game): List<GameAction> = GameAction.entries
 
     fun appActions(app: AppEntry): List<AppAction> = buildList {
         add(AppAction.Open); add(AppAction.TogglePin)
@@ -570,7 +575,7 @@ class Nav(private val fx: Effects) {
             Pad.Up -> if (libIndex >= cols) { libIndex -= cols; fx.sound(Sfx.Move) }
             Pad.Down -> if (libIndex + cols <= items.lastIndex) { libIndex += cols; fx.sound(Sfx.Move) }
                 else if (libIndex / cols < items.lastIndex / cols) { libIndex = items.lastIndex; fx.sound(Sfx.Move) }
-            Pad.Alt -> if (libTab is LibTab.Games) {
+            Pad.Alt -> if (libTab is LibTab.Games || libTab == LibTab.Favorites) {
                 sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]; libIndex = 0; fx.sound(Sfx.Move)
                 toast = "Sorted by ${sortMode.label.lowercase()}"
             }
@@ -803,6 +808,14 @@ class Nav(private val fx: Effects) {
                     Pad.Confirm -> when (actions[menuIndex]) {
                         GameAction.Play -> { overlay = null; launchGame(o.game) }
                         GameAction.Emulator -> cyclePlayer(o.game, 1)
+                        GameAction.Favorite -> {
+                            val on = o.game.key !in favorites
+                            favorites = if (on) favorites + o.game.key else favorites - o.game.key
+                            fx.favoritesChanged(favorites)
+                            fx.sound(Sfx.Select)
+                            toast = if (on) "${o.game.title} added to Favorites" else "Removed from Favorites"
+                            if (!on && libTab == LibTab.Favorites) { overlay = null; clampFocus() }
+                        }
                         GameAction.Hide -> {
                             hidden = hidden + o.game.key
                             fx.hiddenChanged(hidden)

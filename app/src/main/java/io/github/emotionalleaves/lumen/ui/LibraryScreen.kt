@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -122,7 +124,13 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                             val label = when (item) {
                                 is LibItem.A -> { AppTile(item.app.icon, item.app.tint, f, cell, dims.corner); item.app.label }
                                 is LibItem.G -> {
-                                    GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), f, cell, dims.corner, fit = true)
+                                    Box {
+                                        GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), f, cell, dims.corner, fit = true)
+                                        if (item.game.key in nav.favorites) androidx.compose.material3.Icon(
+                                            androidx.compose.material.icons.Icons.Rounded.Star, "Favorite", tint = Color(0xFFFFD45C),
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(dims.h * 0.045f),
+                                        )
+                                    }
                                     item.game.title
                                 }
                             }
@@ -144,7 +152,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 "X" to "Options",
                 backGlyph(nav.settings.nintendoLayout) to "Back",
                 "L1 R1" to if (nav.games.isNotEmpty()) "System" else "Filter",
-                *(if (nav.libTab is LibTab.Games) arrayOf("Select" to "Sort: ${nav.sortMode.label}") else emptyArray()),
+                *(if (nav.libTab is LibTab.Games || nav.libTab == LibTab.Favorites) arrayOf("Select" to "Sort: ${nav.sortMode.label}") else emptyArray()),
             ),
             dims,
             Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),

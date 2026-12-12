@@ -110,6 +110,9 @@ class Prefs(context: Context) {
     fun setupSystems(): Set<String> = sp.getStringSet("setupSystems", emptySet())!!.toSet()
     fun addSetupSystems(ids: Collection<String>) = sp.edit().putStringSet("setupSystems", setupSystems() + ids).apply()
 
+    fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
+    fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
+
     var autoHomeDone: Boolean
         get() = sp.getBoolean("autoHomeDone", false)
         set(v) = sp.edit().putBoolean("autoHomeDone", v).apply()
