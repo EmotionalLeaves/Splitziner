@@ -24,7 +24,19 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import io.github.emotionalleaves.lumen.data.AppEntry
 import io.github.emotionalleaves.lumen.data.AppRepository
+import io.github.emotionalleaves.lumen.data.Cleanup
+import io.github.emotionalleaves.lumen.data.CleanupItem
 import io.github.emotionalleaves.lumen.data.EsDe
+import io.github.emotionalleaves.lumen.data.TintPicker
+import io.github.emotionalleaves.lumen.games.ArtKind
+import io.github.emotionalleaves.lumen.games.Game
+import io.github.emotionalleaves.lumen.games.GameLauncher
+import io.github.emotionalleaves.lumen.games.GameLibrary
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import io.github.emotionalleaves.lumen.data.PerfMode
 import io.github.emotionalleaves.lumen.data.Prefs
 import io.github.emotionalleaves.lumen.data.Settings
@@ -63,10 +75,21 @@ class MainActivity : ComponentActivity(), Effects {
     private var esJob: Job? = null
     private var watchJob: Job? = null
     private lateinit var esde: EsDe
+    private lateinit var library: GameLibrary
+    private lateinit var cleanup: Cleanup
+    private var scanJob: Job? = null
+    private var prefetchJob: Job? = null
+    private var lastScanAt = 0L
+    private var installedPkgs: Set<String> = emptySet()
+    private var handheldComponent: android.content.ComponentName? = null
+    private val artLoading = ConcurrentHashMap.newKeySet<String>()
+    private val tints = ConcurrentHashMap<String, Int>()
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             i.data?.schemeSpecificPart?.let { repo.forget(it) }
+            installedPkgs = emptySet()
+            library.forgetCores()
             reloadApps()
         }
     }
@@ -76,6 +99,8 @@ class MainActivity : ComponentActivity(), Effects {
         prefs = Prefs(this)
         repo = AppRepository(this)
         esde = EsDe(this)
+        library = GameLibrary(this)
+        cleanup = Cleanup(this)
         nav = Nav(this)
         updater = Updater(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME)
 
@@ -85,6 +110,12 @@ class MainActivity : ComponentActivity(), Effects {
         nav.unpinned = prefs.unpinned()
         nav.hidden = prefs.hidden()
         nav.perfModes = prefs.perfModes()
+        nav.platformNames = library.platforms.all.associate { it.id to it.shortName }
+        library.art.downloads = nav.settings.boxArt
+        nav.playerOptions = { g ->
+            library.platforms[g.platform]?.let { GameLauncher.options(it, g.fileName, installed()) }?.map { it.id to it.name } ?: emptyList()
+        }
+        nav.chosenPlayer = { g -> playerFor(g)?.let { it.id to it.name } }
 
         setupSounds()
         goImmersive()
@@ -113,6 +144,7 @@ class MainActivity : ComponentActivity(), Effects {
         setContent { LumenApp(nav) }
         reloadApps()
         startRootServices()
+        findHandheldSettings()
         // Debug builds (the emulator test) carry no real version, so they don't look for updates.
         if (!BuildConfig.DEBUG) startUpdateChecks()
     }
@@ -163,6 +195,8 @@ class MainActivity : ComponentActivity(), Effects {
         nav.settleAfterLaunch()
         refreshEsDe()
         nav.isDefaultHome = isDefaultHome()
+        val access = library.hasFileAccess()
+        if (access != nav.fileAccess || System.currentTimeMillis() - lastScanAt > 3 * 60_000) { nav.fileAccess = access; rescanGames(quiet = true) }
         val perf = nav.settings.homePerf
         lifecycleScope.launch(Dispatchers.IO) {
             if (Root.available()) {
@@ -206,11 +240,217 @@ class MainActivity : ComponentActivity(), Effects {
             val ok = Root.available()
             val s = nav.settings
             if (ok) {
+                // Set-up that would otherwise need trips into Android settings, done once quietly with root.
+                if (!library.hasFileAccess()) Root.grantAllFiles(packageName)
+                if (!cleanup.hasUsageAccess()) Root.grantUsageAccess(packageName)
+                if (!prefs.autoHomeDone) {
+                    prefs.autoHomeDone = true
+                    if (!isDefaultHome() && Root.setHome("$packageName/.MainActivity").ok) {
+                        withContext(Dispatchers.Main) { nav.isDefaultHome = true; nav.toast = "Lumen is now your home screen" }
+                    }
+                }
                 if (s.combo != io.github.emotionalleaves.lumen.data.Combo.Off && !Root.comboRunning()) Root.startCombo(this@MainActivity, s.combo)
                 if (s.hideBarsEverywhere && Root.globalImmersiveSupported) Root.setImmersiveEverywhere(true)
             }
             val g = if (ok) Root.currentGovernor() else null
-            withContext(Dispatchers.Main) { nav.rootAvailable = ok; nav.governor = g }
+            withContext(Dispatchers.Main) {
+                nav.rootAvailable = ok; nav.governor = g
+                nav.fileAccess = library.hasFileAccess()
+                nav.usageAccess = cleanup.hasUsageAccess()
+            }
+            rescanGames(quiet = true)
+        }
+    }
+
+    // ---- Games ------------------------------------------------------------------------------------
+
+    private fun installed(): Set<String> {
+        if (installedPkgs.isEmpty()) installedPkgs = library.installedPackages()
+        return installedPkgs
+    }
+
+    private fun playerFor(g: Game) = library.platforms[g.platform]?.let { p ->
+        GameLauncher.choose(p, g.fileName, installed(), prefs.players()[g.platform]) { pkg -> library.cores(pkg) }
+    }
+
+    override fun rescanGames() = rescanGames(quiet = false)
+
+    private fun rescanGames(quiet: Boolean) {
+        if (scanJob?.isActive == true) return
+        scanJob = lifecycleScope.launch {
+            nav.gamesScanning = true
+            val found = withContext(Dispatchers.IO) { runCatching { library.scan() }.getOrDefault(emptyList()) }
+            lastScanAt = System.currentTimeMillis()
+            nav.games = found
+            nav.romFolders = library.folders.map { it.dir.absolutePath.removePrefix("/storage/emulated/0/") }.distinct()
+            nav.fileAccess = library.hasFileAccess()
+            nav.gamesScanning = false
+            nav.clampFocus()
+            if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games"
+            prefetchArt(found)
+        }
+    }
+
+    /** Fills in box art in the background, recently played and newest games first. */
+    private fun prefetchArt(found: List<Game>) {
+        prefetchJob?.cancel()
+        if (found.isEmpty()) return
+        val order = found.sortedWith(compareByDescending<Game> { nav.lastUsed[it.key] ?: 0L }.thenByDescending { it.added })
+        prefetchJob = lifecycleScope.launch(Dispatchers.IO) {
+            var n = 0
+            for (g in order) {
+                if (!isActive) break
+                if (library.art.cached(g, ArtKind.Box) != null) continue
+                library.art.load(g, library.platforms[g.platform], ArtKind.Box, 320)?.let { remember(g, it) }
+                if (++n % 8 == 0) withContext(Dispatchers.Main) { nav.artVersion++ }
+            }
+            withContext(Dispatchers.Main) { nav.artVersion++ }
+        }
+    }
+
+    private fun remember(g: Game, bmp: ImageBitmap) {
+        if (tints.containsKey(g.key)) return
+        runCatching {
+            val small = android.graphics.Bitmap.createScaledBitmap(bmp.asAndroidBitmap(), 16, 16, true)
+            val px = IntArray(256); small.getPixels(px, 0, 16, 0, 0, 16, 16)
+            TintPicker.pick(px)?.let { tints[g.key] = it }
+        }
+    }
+
+    override fun art(game: Game, snap: Boolean): ImageBitmap? {
+        val kind = if (snap) ArtKind.Snap else ArtKind.Box
+        library.art.cached(game, kind)?.let { return it }
+        val key = "${kind.name}:${game.path}"
+        if (artLoading.add(key)) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val bmp = library.art.load(game, library.platforms[game.platform], kind, if (snap) 720 else 320)
+                if (bmp != null && !snap) remember(game, bmp)
+                withContext(Dispatchers.Main) { if (bmp != null) nav.artVersion++ }
+                if (bmp == null) { delay(30_000) }
+                artLoading.remove(key)
+            }
+        }
+        return null
+    }
+
+    override fun gameTint(game: Game): Int? = tints[game.key]
+
+    override fun setPreferredPlayer(game: Game, playerId: String) = prefs.setPlayer(game.platform, playerId)
+
+    override fun launchGame(game: Game) {
+        prefs.markUsed(game.key)
+        val platform = library.platforms[game.platform]
+        lifecycleScope.launch {
+            val player = withContext(Dispatchers.IO) { playerFor(game) }
+            if (platform == null || player == null) {
+                val suggestion = platform?.players?.firstOrNull { !it.isRetroArch }?.name ?: "RetroArch"
+                nav.toast = "No ${nav.systemName(game)} emulator installed yet. $suggestion works well."
+                return@launch
+            }
+            val file = File(game.path)
+            val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
+            val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
+            val intent = GameLauncher.toIntent(spec, if (player.args.contains("{file.uri}")) uri else null)
+            withContext(Dispatchers.IO) {
+                if (nav.rootAvailable) {
+                    // Path-based emulators need to see the file; give them the access they already ask for.
+                    if (player.args.contains("{file.path}") && library.requestsAllFiles(player.pkg)) Root.grantAllFiles(player.pkg)
+                    if (player.kill) Root.forceStop(player.pkg)
+                } else if (player.kill) {
+                    runCatching { getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(player.pkg) }
+                }
+                val mode = nav.perfModes.entries.firstOrNull { it.key.startsWith("${player.pkg}/") }?.value
+                if (mode != null && mode != PerfMode.Default && nav.rootAvailable) Root.applyPerf(mode)
+            }
+            try {
+                startActivity(intent)
+            } catch (e: Exception) {
+                nav.toast = "${player.name} couldn't open ${game.title}"
+            }
+        }
+    }
+
+    // ---- Retroid ----------------------------------------------------------------------------------
+
+    /** Finds the device maker's handheld settings screen (Retroid has one), if there is one. */
+    private fun findHandheldSettings() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val found = runCatching {
+                @Suppress("DEPRECATION")
+                packageManager.getInstalledPackages(android.content.pm.PackageManager.GET_ACTIVITIES).asSequence()
+                    .filter { it.packageName.startsWith("com.retroid") || it.packageName.startsWith("com.android.settings") || it.packageName.contains("handheld") }
+                    .flatMap { (it.activities ?: emptyArray()).asSequence() }
+                    .firstOrNull { a -> a.exported && (a.name.contains("Handheld", true) || a.name.contains("GameSetting", true)) }
+                    ?.let { android.content.ComponentName(it.packageName, it.name) }
+            }.getOrNull()
+            withContext(Dispatchers.Main) { handheldComponent = found; nav.handheldSettings = found != null }
+        }
+    }
+
+    override fun openHandheldSettings() {
+        val c = handheldComponent ?: run { nav.toast = "No handheld settings found on this device"; return }
+        open(Intent().setComponent(c))
+    }
+
+    override fun askForRoot() {
+        Root.recheck()
+        startRootServices()
+    }
+
+    // ---- Clean up ---------------------------------------------------------------------------------
+
+    override fun loadCleanup() {
+        lifecycleScope.launch {
+            nav.cleanupLoading = true
+            val (items, st) = withContext(Dispatchers.IO) {
+                if (Root.available() && !cleanup.hasUsageAccess()) Root.grantUsageAccess(packageName)
+                cleanup.scan() to cleanup.storage()
+            }
+            nav.usageAccess = cleanup.hasUsageAccess()
+            nav.cleanupItems = items
+            nav.storage = st
+            nav.cleanupLoading = false
+        }
+    }
+
+    override fun clearCaches() {
+        lifecycleScope.launch {
+            val freed = withContext(Dispatchers.IO) {
+                val before = cleanup.storage().free
+                cleanup.clearCaches()
+                cleanup.storage().free - before
+            }
+            nav.cleanupBusy = false
+            nav.toast = if (freed > 0) "Freed ${io.github.emotionalleaves.lumen.ui.bytes(freed)}" else "Caches were already small"
+            loadCleanup()
+        }
+    }
+
+    override fun removeApp(item: CleanupItem) {
+        if (!nav.rootAvailable) {
+            nav.cleanupBusy = false
+            if (item.system) open(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", item.pkg, null)))
+            else open(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", item.pkg, null)))
+            return
+        }
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { if (item.system) cleanup.turnOff(item.pkg) else cleanup.uninstall(item.pkg) }
+            nav.cleanupBusy = false
+            nav.toast = when {
+                !r.ok -> "Couldn't remove ${item.label}: ${r.out.take(60)}"
+                item.system -> "${item.label} is off"
+                else -> "${item.label} uninstalled"
+            }
+            loadCleanup()
+        }
+    }
+
+    override fun turnOnApp(item: CleanupItem) {
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { cleanup.turnOn(item.pkg) }
+            nav.cleanupBusy = false
+            nav.toast = if (r.ok) "${item.label} is back on" else "Couldn't turn ${item.label} on"
+            loadCleanup()
         }
     }
 
@@ -338,7 +578,14 @@ class MainActivity : ComponentActivity(), Effects {
     override fun openAppInfo(app: AppEntry) = open(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.pkg, null)))
     override fun openAndroidSettings() = open(Intent(AndroidSettings.ACTION_SETTINGS))
     override fun openWifi() = open(Intent(AndroidSettings.ACTION_WIFI_SETTINGS))
-    override fun openHomeSettings() = open(Intent(AndroidSettings.ACTION_HOME_SETTINGS))
+    override fun openHomeSettings() {
+        if (!nav.rootAvailable) { open(Intent(AndroidSettings.ACTION_HOME_SETTINGS)); return }
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { Root.setHome("$packageName/.MainActivity").ok }
+            nav.isDefaultHome = isDefaultHome()
+            if (ok) nav.toast = "Lumen is now your home screen" else open(Intent(AndroidSettings.ACTION_HOME_SETTINGS))
+        }
+    }
     override fun openAllFilesAccess() {
         if (android.os.Build.VERSION.SDK_INT < 30) { nav.toast = "Not needed on this Android version"; return }
         try {
@@ -384,6 +631,8 @@ class MainActivity : ComponentActivity(), Effects {
     override fun settingsChanged(s: Settings) {
         val old = prefs.settings()
         prefs.save(s)
+        library.art.downloads = s.boxArt
+        if (s.boxArt && !old.boxArt) prefetchArt(nav.games)
         lifecycleScope.launch(Dispatchers.IO) {
             if (s.hideBarsEverywhere != old.hideBarsEverywhere) {
                 if (!Root.globalImmersiveSupported) {

@@ -5,16 +5,19 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.emotionalleaves.lumen.data.AppEntry
+import io.github.emotionalleaves.lumen.data.CleanupItem
+import io.github.emotionalleaves.lumen.data.Storage
 import io.github.emotionalleaves.lumen.data.Combo
 import io.github.emotionalleaves.lumen.data.EsGame
 import io.github.emotionalleaves.lumen.data.Kind
 import io.github.emotionalleaves.lumen.data.PerfMode
 import io.github.emotionalleaves.lumen.data.Settings
+import io.github.emotionalleaves.lumen.games.Game
 import io.github.emotionalleaves.lumen.input.Pad
 import io.github.emotionalleaves.lumen.update.UpdateInfo
 
 enum class Tab(val label: String) { Games("Games"), Media("Media") }
-enum class Screen { Home, Library, Settings, ControllerTest }
+enum class Screen { Home, Library, Settings, ControllerTest, Cleanup }
 enum class Zone { Row, Actions }
 enum class Sfx { Move, Select, Back, Open }
 enum class PowerAction(val label: String, val question: String) {
@@ -33,15 +36,30 @@ enum class LibFilter(val label: String, val kinds: Set<Kind>) {
 
 sealed interface HomeItem {
     data class AppTile(val app: AppEntry) : HomeItem
+    data class GameTile(val game: Game) : HomeItem
     data object LibraryTile : HomeItem
 }
 
+/** A tab along the top of the library: all games, one system's games, or a kind of app. */
+sealed interface LibTab {
+    val label: String
+    data class Games(val platform: String?, override val label: String) : LibTab
+    data class Apps(val filter: LibFilter, override val label: String = filter.label) : LibTab
+}
+
+sealed interface LibItem {
+    data class G(val game: Game) : LibItem
+    data class A(val app: AppEntry) : LibItem
+}
+
+enum class GameAction { Play, Emulator, Hide }
+
 enum class QuickCard(val label: String) {
-    Update("Install update"), SetHome("Make Lumen your home screen"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
+    Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Unhide, Updates, Test, About }
+enum class SettingRow { Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -50,6 +68,8 @@ sealed interface Overlay {
     data object Power : Overlay
     data object Perf : Overlay
     data class AppMenu(val app: AppEntry) : Overlay
+    data class GameMenu(val game: Game) : Overlay
+    data class CleanConfirm(val item: CleanupItem) : Overlay
     data class Confirm(val action: PowerAction) : Overlay
 }
 
@@ -70,6 +90,18 @@ interface Effects {
     fun pinChanged(app: AppEntry, pinned: Boolean, unpinned: Boolean)
     fun hiddenChanged(keys: Set<String>)
     fun appPerfChanged(app: AppEntry, mode: PerfMode)
+    fun launchGame(game: Game)
+    /** Box art (or a screenshot when [snap]) if it is ready; starts loading it if not. Never blocks. */
+    fun art(game: Game, snap: Boolean): androidx.compose.ui.graphics.ImageBitmap?
+    fun gameTint(game: Game): Int?
+    fun setPreferredPlayer(game: Game, playerId: String)
+    fun openHandheldSettings()
+    fun rescanGames()
+    fun loadCleanup()
+    fun clearCaches()
+    fun removeApp(item: CleanupItem)
+    fun turnOnApp(item: CleanupItem)
+    fun askForRoot()
 }
 
 /**
@@ -94,6 +126,26 @@ class Nav(private val fx: Effects) {
     var esAccess by mutableStateOf(false)
     var isDefaultHome by mutableStateOf(true)
 
+    // Games found in ROM folders, and what is known about running them.
+    var games by mutableStateOf<List<Game>>(emptyList())
+    var platformNames by mutableStateOf<Map<String, String>>(emptyMap())
+    var gamesScanning by mutableStateOf(false)
+    var fileAccess by mutableStateOf(true)
+    var romFolders by mutableStateOf<List<String>>(emptyList())
+    var handheldSettings by mutableStateOf(false)
+    /** Bumped when art finishes loading, so screens redraw with it. */
+    var artVersion by mutableStateOf(0)
+    // Clean up
+    var cleanupItems by mutableStateOf<List<CleanupItem>>(emptyList())
+    var cleanupLoading by mutableStateOf(false)
+    var cleanupBusy by mutableStateOf(false)
+    var storage by mutableStateOf<Storage?>(null)
+    var cleanupIndex by mutableStateOf(0)
+    var usageAccess by mutableStateOf(false)
+
+    var playerOptions: (Game) -> List<Pair<String, String>> = { emptyList() }
+    var chosenPlayer: (Game) -> Pair<String, String>? = { null }
+
     var screen by mutableStateOf(Screen.Home)
     var overlay by mutableStateOf<Overlay?>(null)
 
@@ -102,7 +154,7 @@ class Nav(private val fx: Effects) {
     var zone by mutableStateOf(Zone.Row)
     var actionIndex by mutableStateOf(0)
 
-    var libFilter by mutableStateOf(LibFilter.All)
+    var libTab by mutableStateOf<LibTab>(LibTab.Apps(LibFilter.All))
     var libIndex by mutableStateOf(0)
     var libColumns by mutableStateOf(6)
 
@@ -119,34 +171,75 @@ class Nav(private val fx: Effects) {
 
     private fun visible() = apps.filter { it.key !in hidden }
 
+    fun visibleGames() = games.filter { it.key !in hidden }
+
+    /** Art for a game; reading [artVersion] here makes screens redraw when it arrives. */
+    fun art(g: Game, snap: Boolean = false): androidx.compose.ui.graphics.ImageBitmap? { artVersion; return fx.art(g, snap) }
+    fun tint(g: Game): Int? { artVersion; return fx.gameTint(g) }
+    fun systemName(g: Game) = platformNames[g.platform] ?: g.platform.uppercase()
+
+    /**
+     * The Home row. Games tab: whatever was played most recently first (games and apps mixed, like a
+     * console), then a few newly added games so a fresh setup isn't empty, then game apps. Emulators only
+     * show up here once ROMs exist if they were opened directly or pinned; otherwise they're in the Library.
+     */
     fun homeItems(t: Tab = tab): List<HomeItem> {
         val list = visible()
-        val chosen = when (t) {
+        val haveGames = games.isNotEmpty()
+        val chosenApps = when (t) {
             Tab.Games -> list.filter {
-                it.key !in unpinned && (it.key in pinned || it.kind == Kind.Frontend || it.kind == Kind.Emulator || it.kind == Kind.Game)
+                it.key !in unpinned && (it.key in pinned || it.kind == Kind.Frontend || it.kind == Kind.Game ||
+                    (it.kind == Kind.Emulator && (!haveGames || it.key in lastUsed)))
             }
             Tab.Media -> list.filter { it.kind == Kind.Media && it.key !in unpinned }
         }
         val kindOrder = mapOf(Kind.Frontend to 0, Kind.Game to 1, Kind.Emulator to 2, Kind.Media to 3, Kind.App to 4)
-        val sorted = chosen.sortedWith(
+        val appItems = chosenApps.sortedWith(
             compareByDescending<AppEntry> { lastUsed[it.key] ?: 0L }
                 .thenBy { kindOrder[it.kind] ?: 9 }
                 .thenBy { it.label.lowercase() },
-        ).take(MAX_HOME)
-        return sorted.map { HomeItem.AppTile(it) } + HomeItem.LibraryTile
+        ).map { HomeItem.AppTile(it) to (lastUsed[it.key] ?: 0L) }
+        if (t != Tab.Games || !haveGames) return appItems.map { it.first }.take(MAX_HOME) + HomeItem.LibraryTile
+
+        val vg = visibleGames()
+        val played = vg.filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(10)
+        val fresh = if (played.size >= 6) emptyList() else vg.filter { it.key !in lastUsed }.sortedByDescending { it.added }.take(6 - played.size)
+        val playedItems = played.map { HomeItem.GameTile(it) to lastUsed[it.key]!! } + appItems.filter { it.second > 0 }
+        val ordered = playedItems.sortedByDescending { it.second }.map { it.first } +
+            fresh.map { HomeItem.GameTile(it) } + appItems.filter { it.second == 0L }.map { it.first }
+        return ordered.take(MAX_HOME) + HomeItem.LibraryTile
     }
+
 
     fun focusedHome(): HomeItem? = homeItems().getOrNull(homeIndex)
 
-    fun libraryItems(f: LibFilter = libFilter): List<AppEntry> = visible().filter { it.kind in f.kinds }
+    fun libTabs(): List<LibTab> {
+        val vg = visibleGames()
+        if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) }
+        val systems = vg.groupBy { it.platform }.keys.sortedBy { platformNames[it] ?: it }
+            .map { LibTab.Games(it, platformNames[it] ?: it) }
+        return listOf(LibTab.Games(null, "All games")) + systems +
+            listOf(LibTab.Apps(LibFilter.All, "Apps"), LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media))
+    }
+
+    fun libraryItems(t: LibTab = libTab): List<LibItem> = when (t) {
+        is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
+        is LibTab.Games -> visibleGames().filter { t.platform == null || it.platform == t.platform }.map { LibItem.G(it) }
+    }
 
     fun quickCards(): List<QuickCard> = buildList {
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
-        addAll(QuickCard.entries.filter { it != QuickCard.Update && it != QuickCard.SetHome })
+        if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
+        val special = setOf(QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        addAll(QuickCard.entries.filter { it !in special })
+        if (handheldSettings) add(indexOf(QuickCard.Performance) + 1, QuickCard.Handheld)
+        add(indexOf(QuickCard.Performance) + 1, QuickCard.Cleanup)
     }
 
-    fun settingRows(): List<SettingRow> = SettingRow.entries
+    fun settingRows(): List<SettingRow> = SettingRow.entries.filter { it != SettingRow.Handheld || handheldSettings }
+
+    fun gameActions(game: Game): List<GameAction> = listOf(GameAction.Play, GameAction.Emulator, GameAction.Hide)
 
     fun appActions(app: AppEntry): List<AppAction> = buildList {
         add(AppAction.Open); add(AppAction.TogglePin)
@@ -169,6 +262,7 @@ class Nav(private val fx: Effects) {
             screen == Screen.Library -> handleLibrary(p)
             screen == Screen.Settings -> handleSettings(p)
             screen == Screen.ControllerTest -> if (p == Pad.Back || p == Pad.Menu) back()
+            screen == Screen.Cleanup -> handleCleanup(p)
         }
     }
 
@@ -199,20 +293,18 @@ class Nav(private val fx: Effects) {
                     Pad.Right -> { val n = (homeIndex + 1).coerceAtMost(items.lastIndex); move(n != homeIndex); homeIndex = n }
                     Pad.Down -> { zone = Zone.Actions; actionIndex = 0; fx.sound(Sfx.Move) }
                     Pad.Confirm -> activateHome(items.getOrNull(homeIndex))
-                    Pad.Options -> (items.getOrNull(homeIndex) as? HomeItem.AppTile)?.let { openOverlay(Overlay.AppMenu(it.app)) }
+                    Pad.Options -> optionsFor(items.getOrNull(homeIndex))
                     Pad.Back -> if (homeIndex != 0) { homeIndex = 0; fx.sound(Sfx.Back) }
                     else -> {}
                 }
                 Zone.Actions -> {
-                    val isApp = items.getOrNull(homeIndex) is HomeItem.AppTile
+                    val isApp = items.getOrNull(homeIndex).let { it is HomeItem.AppTile || it is HomeItem.GameTile }
                     when (p) {
                         Pad.Up, Pad.Back -> { zone = Zone.Row; fx.sound(Sfx.Move) }
                         Pad.Left -> { move(actionIndex != 0); actionIndex = 0 }
                         Pad.Right -> if (isApp) { move(actionIndex != 1); actionIndex = 1 }
-                        Pad.Confirm -> if (actionIndex == 1 && isApp) {
-                            openOverlay(Overlay.AppMenu((items[homeIndex] as HomeItem.AppTile).app))
-                        } else activateHome(items.getOrNull(homeIndex))
-                        Pad.Options -> (items.getOrNull(homeIndex) as? HomeItem.AppTile)?.let { openOverlay(Overlay.AppMenu(it.app)) }
+                        Pad.Confirm -> if (actionIndex == 1 && isApp) optionsFor(items[homeIndex]) else activateHome(items.getOrNull(homeIndex))
+                        Pad.Options -> optionsFor(items.getOrNull(homeIndex))
                         else -> {}
                     }
                 }
@@ -223,14 +315,29 @@ class Nav(private val fx: Effects) {
     private fun activateHome(item: HomeItem?) {
         when (item) {
             is HomeItem.AppTile -> launch(item.app)
-            HomeItem.LibraryTile -> openLibrary(if (tab == Tab.Media) LibFilter.Media else LibFilter.All)
+            is HomeItem.GameTile -> launchGame(item.game)
+            HomeItem.LibraryTile -> openLibrary(if (tab == Tab.Media) LibTab.Apps(LibFilter.Media) else libTabs().first())
             null -> {}
         }
     }
 
-    fun openLibrary(f: LibFilter) {
+    fun openLibrary(t: LibTab) {
         fx.sound(Sfx.Select)
-        libFilter = f; libIndex = 0; screen = Screen.Library; overlay = null
+        libTab = t; libIndex = 0; screen = Screen.Library; overlay = null
+    }
+
+    fun openLibrary(f: LibFilter) = openLibrary(LibTab.Apps(f))
+
+    private fun launchGame(game: Game) {
+        fx.sound(Sfx.Select)
+        fx.launchGame(game)
+        lastUsed = lastUsed + (game.key to System.currentTimeMillis())
+    }
+
+    private fun optionsFor(item: HomeItem?) = when (item) {
+        is HomeItem.AppTile -> openOverlay(Overlay.AppMenu(item.app))
+        is HomeItem.GameTile -> openOverlay(Overlay.GameMenu(item.game))
+        else -> {}
     }
 
     private fun launch(app: AppEntry) {
@@ -251,17 +358,29 @@ class Nav(private val fx: Effects) {
             Pad.Back -> back()
             Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             Pad.L1, Pad.R1 -> {
-                val next = LibFilter.entries.getOrElse(libFilter.ordinal + if (p == Pad.R1) 1 else -1) { libFilter }
-                if (next != libFilter) { libFilter = next; libIndex = 0; fx.sound(Sfx.Move) }
+                val tabs = libTabs()
+                val at = tabs.indexOf(libTab).coerceAtLeast(0)
+                val next = tabs.getOrElse(at + if (p == Pad.R1) 1 else -1) { tabs[at] }
+                if (next != libTab) { libTab = next; libIndex = 0; fx.sound(Sfx.Move) }
             }
             Pad.Left -> if (libIndex % cols > 0) { libIndex--; fx.sound(Sfx.Move) }
             Pad.Right -> if (libIndex % cols < cols - 1 && libIndex < items.lastIndex) { libIndex++; fx.sound(Sfx.Move) }
             Pad.Up -> if (libIndex >= cols) { libIndex -= cols; fx.sound(Sfx.Move) }
             Pad.Down -> if (libIndex + cols <= items.lastIndex) { libIndex += cols; fx.sound(Sfx.Move) }
                 else if (libIndex / cols < items.lastIndex / cols) { libIndex = items.lastIndex; fx.sound(Sfx.Move) }
-            Pad.Confirm -> items.getOrNull(libIndex)?.let { launch(it) }
-            Pad.Options -> items.getOrNull(libIndex)?.let { openOverlay(Overlay.AppMenu(it)) }
+            Pad.Confirm -> activateLib(items.getOrNull(libIndex))
+            Pad.Options -> when (val it = items.getOrNull(libIndex)) {
+                is LibItem.A -> openOverlay(Overlay.AppMenu(it.app))
+                is LibItem.G -> openOverlay(Overlay.GameMenu(it.game))
+                null -> {}
+            }
         }
+    }
+
+    private fun activateLib(item: LibItem?) = when (item) {
+        is LibItem.A -> launch(item.app)
+        is LibItem.G -> launchGame(item.game)
+        null -> {}
     }
 
     private fun handleSettings(p: Pad) {
@@ -290,7 +409,12 @@ class Nav(private val fx: Effects) {
             SettingRow.Bars -> if (rootAvailable) s.copy(hideBarsEverywhere = !s.hideBarsEverywhere) else { toast = "Needs root"; null }
             SettingRow.Combo -> if (rootAvailable) s.copy(combo = cycle(Combo.entries, s.combo, dir)) else { toast = "Needs root"; null }
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
-            SettingRow.EsDe -> { if (pressed && !rootAvailable && !esAccess) { fx.sound(Sfx.Select); fx.openAllFilesAccess() }; null }
+            SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
+            SettingRow.Cleanup -> { if (pressed) openCleanup(); null }
+            SettingRow.Games -> { if (pressed) { fx.sound(Sfx.Select); toast = "Looking for games…"; fx.rescanGames() }; null }
+            SettingRow.BoxArt -> s.copy(boxArt = !s.boxArt)
+            SettingRow.Handheld -> { if (pressed) { fx.sound(Sfx.Select); fx.openHandheldSettings() }; null }
+            SettingRow.EsDe -> { if (pressed && !fileAccess) { fx.sound(Sfx.Select); fx.openAllFilesAccess() }; null }
             SettingRow.SetHome -> { if (pressed) { fx.sound(Sfx.Select); fx.openHomeSettings() }; null }
             SettingRow.Unhide -> {
                 if (pressed && hidden.isNotEmpty()) { hidden = emptySet(); fx.hiddenChanged(hidden); fx.sound(Sfx.Select); toast = "Hidden apps are back" }
@@ -314,6 +438,8 @@ class Nav(private val fx: Effects) {
             Overlay.Power -> powerIndex = 0
             Overlay.Perf -> perfIndex = 0
             is Overlay.AppMenu -> menuIndex = 0
+            is Overlay.GameMenu -> menuIndex = 0
+            is Overlay.CleanConfirm -> confirmIndex = 1
             is Overlay.Confirm -> confirmIndex = 1
         }
         overlay = o
@@ -370,6 +496,36 @@ class Nav(private val fx: Effects) {
                     else -> {}
                 }
             }
+            is Overlay.CleanConfirm -> when (p) {
+                Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
+                Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
+                Pad.Confirm -> {
+                    overlay = null
+                    if (confirmIndex == 0) { fx.sound(Sfx.Select); cleanupBusy = true; fx.removeApp(o.item) } else fx.sound(Sfx.Back)
+                }
+                else -> {}
+            }
+            is Overlay.GameMenu -> {
+                val actions = gameActions(o.game)
+                when (p) {
+                    Pad.Up -> if (menuIndex > 0) { menuIndex--; fx.sound(Sfx.Move) }
+                    Pad.Down -> if (menuIndex < actions.lastIndex) { menuIndex++; fx.sound(Sfx.Move) }
+                    Pad.Left, Pad.Right -> if (actions[menuIndex] == GameAction.Emulator) cyclePlayer(o.game, if (p == Pad.Right) 1 else -1)
+                    Pad.Confirm -> when (actions[menuIndex]) {
+                        GameAction.Play -> { overlay = null; launchGame(o.game) }
+                        GameAction.Emulator -> cyclePlayer(o.game, 1)
+                        GameAction.Hide -> {
+                            hidden = hidden + o.game.key
+                            fx.hiddenChanged(hidden)
+                            fx.sound(Sfx.Select)
+                            toast = "${o.game.title} hidden. Settings can bring it back."
+                            overlay = null
+                            clampFocus()
+                        }
+                    }
+                    else -> {}
+                }
+            }
             is Overlay.AppMenu -> {
                 val actions = appActions(o.app)
                 when (p) {
@@ -388,6 +544,9 @@ class Nav(private val fx: Effects) {
         when (c) {
             QuickCard.Update -> { overlay = null; toast = "Downloading update…"; fx.installUpdate() }
             QuickCard.SetHome -> { overlay = null; fx.openHomeSettings() }
+            QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
+            QuickCard.Cleanup -> { overlay = null; openCleanup() }
+            QuickCard.Handheld -> { overlay = null; fx.openHandheldSettings() }
             QuickCard.Power -> openOverlay(Overlay.Power)
             QuickCard.Performance -> openOverlay(Overlay.Perf)
             QuickCard.Wifi -> { overlay = null; fx.openWifi() }
@@ -395,6 +554,45 @@ class Nav(private val fx: Effects) {
             QuickCard.AndroidSettings -> { overlay = null; fx.openAndroidSettings() }
             QuickCard.ControllerTest -> { overlay = null; testLog.clear(); screen = Screen.ControllerTest }
         }
+    }
+
+    fun openCleanup() {
+        fx.sound(Sfx.Select)
+        cleanupIndex = 0; screen = Screen.Cleanup; overlay = null
+        fx.loadCleanup()
+    }
+
+    /** Row 0 is "Clear app caches"; the apps follow. */
+    private fun handleCleanup(p: Pad) {
+        val last = cleanupItems.size
+        when (p) {
+            Pad.Back -> back()
+            Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
+            Pad.Up -> if (cleanupIndex > 0) { cleanupIndex--; fx.sound(Sfx.Move) }
+            Pad.Down -> if (cleanupIndex < last) { cleanupIndex++; fx.sound(Sfx.Move) }
+            Pad.Confirm -> activateCleanup(cleanupIndex)
+            else -> {}
+        }
+    }
+
+    fun activateCleanup(i: Int) {
+        if (cleanupBusy) { toast = "Still working on the last one…"; return }
+        if (i == 0) {
+            if (!rootAvailable) { toast = "Clearing caches needs root"; return }
+            fx.sound(Sfx.Select); cleanupBusy = true; toast = "Clearing caches…"; fx.clearCaches(); return
+        }
+        val item = cleanupItems.getOrNull(i - 1) ?: return
+        if (item.disabled) { fx.sound(Sfx.Select); cleanupBusy = true; fx.turnOnApp(item) } else openOverlay(Overlay.CleanConfirm(item))
+    }
+
+    private fun cyclePlayer(game: Game, dir: Int) {
+        val opts = playerOptions(game)
+        if (opts.size < 2) { toast = if (opts.isEmpty()) "No emulator for this system is installed" else "${opts[0].second} is the only emulator installed for this"; return }
+        val now = chosenPlayer(game)?.first
+        val next = opts[(opts.indexOfFirst { it.first == now } + dir).mod(opts.size)]
+        fx.setPreferredPlayer(game, next.first)
+        fx.sound(Sfx.Move)
+        artVersion++ // redraw the menu with the new choice
     }
 
     private fun cycleAppPerf(app: AppEntry, dir: Int) {
@@ -444,7 +642,7 @@ class Nav(private val fx: Effects) {
     }
 
     fun tapLibrary(i: Int) {
-        if (libIndex == i) libraryItems().getOrNull(i)?.let { launch(it) } else { libIndex = i; fx.sound(Sfx.Move) }
+        if (libIndex == i) activateLib(libraryItems().getOrNull(i)) else { libIndex = i; fx.sound(Sfx.Move) }
     }
 
     fun tap(p: Pad) = handle(p)

@@ -25,6 +25,7 @@ data class Settings(
     val combo: Combo = Combo.Off,
     val homePerf: PerfMode = PerfMode.Default,
     val profileName: String = "Player 1",
+    val boxArt: Boolean = true,
 )
 
 /** Saves settings plus per-app choices: pins, hidden apps, performance modes and when each app was last opened. */
@@ -39,6 +40,7 @@ class Prefs(context: Context) {
         combo = runCatching { Combo.valueOf(sp.getString("combo", "Off")!!) }.getOrDefault(Combo.Off),
         homePerf = runCatching { PerfMode.valueOf(sp.getString("homePerf", "Default")!!) }.getOrDefault(PerfMode.Default),
         profileName = sp.getString("profile", "Player 1")!!,
+        boxArt = sp.getBoolean("boxArt", true),
     )
 
     fun save(s: Settings) {
@@ -50,6 +52,7 @@ class Prefs(context: Context) {
             .putString("combo", s.combo.name)
             .putString("homePerf", s.homePerf.name)
             .putString("profile", s.profileName)
+            .putBoolean("boxArt", s.boxArt)
             .apply()
     }
 
@@ -73,6 +76,14 @@ class Prefs(context: Context) {
 
     fun setPerf(key: String, mode: PerfMode) =
         writeMap("perf", if (mode == PerfMode.Default) perfModes() - key else perfModes() + (key to mode))
+
+    /** The emulator picked for each platform, only when the person changed it from the automatic choice. */
+    fun players(): Map<String, String> = readMap("players") { it.toString() }
+    fun setPlayer(platform: String, playerId: String) = writeMap("players", players() + (platform to playerId))
+
+    var autoHomeDone: Boolean
+        get() = sp.getBoolean("autoHomeDone", false)
+        set(v) = sp.edit().putBoolean("autoHomeDone", v).apply()
 
     var dismissedUpdate: String
         get() = sp.getString("dismissedUpdate", "")!!

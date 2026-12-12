@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -44,28 +45,38 @@ import io.github.emotionalleaves.lumen.root.Root
 @Composable
 fun LibraryScreen(nav: Nav, dims: Dims) {
     val items = nav.libraryItems()
+    val tabs = nav.libTabs()
     val focused = items.getOrNull(nav.libIndex)
+    val tint = when (focused) {
+        is LibItem.A -> focused.app.tint
+        is LibItem.G -> nav.tint(focused.game) ?: systemTint(focused.game.platform)
+        null -> AppRepository.DEFAULT_TINT
+    }
     Box(Modifier.fillMaxSize()) {
-        HeroBackground(focused?.tint ?: AppRepository.DEFAULT_TINT, null, dims, art = false)
+        HeroBackground(tint, null, dims, art = false)
         Column(Modifier.fillMaxSize().padding(top = dims.h * 0.05f)) {
-            Row(Modifier.padding(horizontal = dims.pad), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = dims.pad), verticalAlignment = Alignment.CenterVertically) {
                 Text("Library", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
                 Spacer(Modifier.width(dims.gap * 1.5f))
-                LibFilter.entries.forEach { f ->
-                    val sel = f == nav.libFilter
-                    Text(
-                        f.label,
-                        color = if (sel) Night else InkSoft,
-                        fontSize = dims.sp(0.036f),
-                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50))
-                            .background(if (sel) Ink else Glass)
-                            .clickable { nav.libFilter = f; nav.libIndex = 0 }
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                    )
+                val chips = rememberLazyListState()
+                val sel = tabs.indexOf(nav.libTab).coerceAtLeast(0)
+                LaunchedEffect(sel) { chips.animateScrollToItem((sel - 1).coerceAtLeast(0)) }
+                LazyRow(state = chips, modifier = Modifier.weight(1f), contentPadding = PaddingValues(end = dims.pad)) {
+                    itemsIndexed(tabs) { i, t ->
+                        val on = i == sel
+                        Text(
+                            t.label,
+                            color = if (on) Night else InkSoft,
+                            fontSize = dims.sp(0.036f),
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50))
+                                .background(if (on) Ink else Glass)
+                                .clickable { nav.libTab = t; nav.libIndex = 0 }
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                Text("${items.size}", color = InkFaint, fontSize = dims.sp(0.036f))
             }
             Spacer(Modifier.height(dims.h * 0.03f))
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -73,7 +84,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 val cols = ((maxWidth - dims.pad * 2) / (cell + dims.gap)).toInt().coerceIn(4, 10)
                 LaunchedEffect(cols) { nav.libColumns = cols }
                 val grid = rememberLazyGridState()
-                LaunchedEffect(nav.libIndex, nav.libFilter) {
+                LaunchedEffect(nav.libIndex, nav.libTab) {
                     val visible = grid.layoutInfo.visibleItemsInfo
                     val first = visible.firstOrNull()?.index ?: 0
                     val last = visible.lastOrNull()?.index ?: 0
@@ -82,7 +93,10 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                     }
                 }
                 if (items.isEmpty()) {
-                    Text("Nothing in ${nav.libFilter.label} yet.", color = InkSoft, fontSize = dims.sp(0.04f), modifier = Modifier.padding(horizontal = dims.pad))
+                    Text(
+                        if (nav.libTab is LibTab.Games && nav.gamesScanning) "Looking for games…" else "Nothing in ${nav.libTab.label} yet.",
+                        color = InkSoft, fontSize = dims.sp(0.04f), modifier = Modifier.padding(horizontal = dims.pad),
+                    )
                 }
                 LazyVerticalGrid(
                     GridCells.Fixed(cols), state = grid,
@@ -90,16 +104,22 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                     horizontalArrangement = Arrangement.spacedBy(dims.gap),
                     verticalArrangement = Arrangement.spacedBy(dims.gap * 0.8f),
                 ) {
-                    itemsIndexed(items, key = { _, a -> a.key }) { i, app ->
+                    itemsIndexed(items, key = { _, it -> when (it) { is LibItem.A -> it.app.key; is LibItem.G -> it.game.key } }) { i, item ->
                         val f = i == nav.libIndex && nav.overlay == null
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.tapLibrary(i) },
                         ) {
-                            AppTile(app.icon, app.tint, f, cell, dims.corner)
+                            val label = when (item) {
+                                is LibItem.A -> { AppTile(item.app.icon, item.app.tint, f, cell, dims.corner); item.app.label }
+                                is LibItem.G -> {
+                                    GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), f, cell, dims.corner, fit = true)
+                                    item.game.title
+                                }
+                            }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                app.label, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.03f),
+                                label, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.03f),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                                 fontWeight = if (f) FontWeight.SemiBold else FontWeight.Normal,
                             )
@@ -111,10 +131,10 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
         BottomScrim(dims, Modifier.align(Alignment.BottomCenter))
         HintBar(
             listOf(
-                confirmGlyph(nav.settings.nintendoLayout) to "Open",
+                confirmGlyph(nav.settings.nintendoLayout) to if (focused is LibItem.G) "Play" else "Open",
                 "X" to "Options",
                 backGlyph(nav.settings.nintendoLayout) to "Back",
-                "L1 R1" to "Filter",
+                "L1 R1" to if (nav.games.isNotEmpty()) "System" else "Filter",
             ),
             dims,
             Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
@@ -173,7 +193,7 @@ fun SettingsScreen(nav: Nav, dims: Dims) {
     }
 }
 
-private fun isCycle(row: SettingRow) = row in setOf(SettingRow.Layout, SettingRow.Sounds, SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf)
+private fun isCycle(row: SettingRow) = row in setOf(SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds, SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf)
 
 private fun onOff(b: Boolean) = if (b) "On" else "Off"
 
@@ -181,6 +201,16 @@ private fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> 
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.Games -> Triple(
+            "Games",
+            when { nav.gamesScanning -> "Looking…"; nav.games.isEmpty() -> "None found"; else -> "${nav.games.size} games" },
+            if (nav.romFolders.isEmpty()) "Put ROMs in a folder named ROMs, with one folder per system (snes, gba, psx…). Press to look again."
+            else "Found in " + nav.romFolders.joinToString(", ") + ". Press to look again.",
+        )
+        SettingRow.RootAccess -> Triple("Root access", if (nav.rootAvailable) "Granted" else "Ask", if (nav.rootAvailable) "Lumen uses it for setup, power, performance, clean-up and silent updates" else "Press to ask again, then tap Grant")
+        SettingRow.Cleanup -> Triple("Clean up", "Open", "Remove apps you don't use and clear caches")
+        SettingRow.BoxArt -> Triple("Download box art", onOff(s.boxArt), "Free covers and screenshots from the libretro thumbnail library")
+        SettingRow.Handheld -> Triple("Handheld settings", "Open", "Retroid's own fan, performance and controller settings")
         SettingRow.Layout -> Triple("Button layout", if (s.nintendoLayout) "Nintendo (B confirms)" else "Standard (A confirms)", "Swap if confirm and back feel backwards")
         SettingRow.Sounds -> Triple("Menu sounds", onOff(s.sounds), "")
         SettingRow.Intro -> Triple("Startup intro", onOff(s.intro), "")
@@ -191,9 +221,9 @@ private fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> 
         SettingRow.Combo -> Triple("Button combo to come back here", s.combo.label, needsRoot.ifEmpty { "Works inside games and emulators" })
         SettingRow.HomePerf -> Triple("Performance mode at Home", s.homePerf.label, needsRoot.ifEmpty { "Used whenever you're back here; each game can have its own" })
         SettingRow.EsDe -> Triple(
-            "Show ES-DE's recent games",
-            when { nav.rootAvailable -> "On (root)"; nav.esAccess -> "On"; else -> "Allow" },
-            if (nav.rootAvailable || nav.esAccess) "Box art and last played, read from your ES-DE folder" else "Lumen needs file access to read ES-DE's game lists",
+            "File access",
+            when { nav.fileAccess -> "Allowed"; nav.rootAvailable -> "Granting…"; else -> "Allow" },
+            if (nav.fileAccess) "Lets Lumen find your games and ES-DE's art" else "Needed to find your games. Press to allow.",
         )
         SettingRow.SetHome -> Triple("Make Lumen your home screen", "Open", "Pick Lumen and choose Always")
         SettingRow.Unhide -> Triple("Bring back hidden apps", if (nav.hidden.isEmpty()) "None hidden" else "${nav.hidden.size} hidden", "")

@@ -1,0 +1,98 @@
+package io.github.emotionalleaves.lumen
+
+import io.github.emotionalleaves.lumen.games.ArtKind
+import io.github.emotionalleaves.lumen.games.ArtStore
+import io.github.emotionalleaves.lumen.games.Game
+import io.github.emotionalleaves.lumen.games.GameLauncher
+import io.github.emotionalleaves.lumen.games.GameScanner
+import io.github.emotionalleaves.lumen.games.Platforms
+import io.github.emotionalleaves.lumen.games.StartSpec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class GamesTest {
+    private val platforms = Platforms(File("src/main/assets/platforms.json").readText())
+
+    @Test fun bundledPlatformsLoad() {
+        assertTrue(platforms.all.size > 100)
+        assertNotNull(platforms["gc"]); assertNotNull(platforms["ps2"]); assertNotNull(platforms["switch"])
+        assertEquals("Nintendo - GameCube", platforms["gc"]!!.libretro)
+    }
+
+    @Test fun folderNamesFromOtherFrontends() {
+        assertEquals("3ds", platforms.forFolder("n3ds")!!.id)
+        assertEquals("genesis", platforms.forFolder("megadrive")!!.id)
+        assertEquals("psx", platforms.forFolder("PSX")!!.id)
+        assertEquals("gc", platforms.forFolder("gc")!!.id)
+        assertEquals("master", platforms.forFolder("mastersystem")!!.id)
+        assertNull(platforms.forFolder("bios"))
+    }
+
+    @Test fun titles() {
+        assertEquals("The Legend of Zelda - Ocarina of Time" to "USA", GameScanner.cleanTitle("Legend of Zelda, The - Ocarina of Time (USA) (Rev 1)"))
+        assertEquals("Metroid Prime" to "USA", GameScanner.cleanTitle("Metroid Prime (USA)"))
+        assertEquals("Super Mario World" to null, GameScanner.cleanTitle("Super_Mario_World"))
+        assertEquals("Pokemon Emerald" to "USA, Europe", GameScanner.cleanTitle("Pokemon Emerald (USA, Europe) [!]"))
+    }
+
+    @Test fun scanFindsGamesAndSkipsDiscParts() {
+        val root = Files.createTempDirectory("roms").toFile()
+        File(root, "ROMs/psx").mkdirs(); File(root, "ROMs/snes").mkdirs(); File(root, "ROMs/bios").mkdirs(); File(root, "ROMs/gba/media").mkdirs()
+        File(root, "ROMs/psx/Crash (USA).cue").writeText("FILE \"Crash (USA).bin\" BINARY\n")
+        File(root, "ROMs/psx/Crash (USA).bin").writeText("x")
+        File(root, "ROMs/snes/Super Mario World (USA).sfc").writeText("x")
+        File(root, "ROMs/snes/notes.txt").writeText("x")
+        File(root, "ROMs/bios/scph1001.bin").writeText("x")
+        File(root, "ROMs/gba/media/cover.png").writeText("x")
+        val s = GameScanner(platforms)
+        val roots = s.candidateRoots(listOf(root))
+        val games = s.scan(s.folders(roots))
+        assertEquals(listOf("Crash", "Super Mario World"), games.map { it.title })
+        assertEquals("psx", games[0].platform)
+        assertEquals("Crash (USA).cue", games[0].fileName)
+    }
+
+    @Test fun parsesAmStartArguments() {
+        val args = "-n org.dolphinemu.dolphinemu/.ui.main.MainActivity -a android.intent.action.MAIN -e AutoStartFile {file.uri} --ez resume 1 --activity-clear-task"
+        val spec = GameLauncher.parse(args, "/storage/emulated/0/ROMs/gc/a.rvz", "content://x/a.rvz")
+        assertEquals("org.dolphinemu.dolphinemu" to "org.dolphinemu.dolphinemu.ui.main.MainActivity", spec.component)
+        assertEquals("android.intent.action.MAIN", spec.action)
+        assertEquals(StartSpec.Str("AutoStartFile", "content://x/a.rvz"), spec.extras[0])
+        assertEquals(StartSpec.Bool("resume", true), spec.extras[1])
+        assertEquals(GameLauncher.FLAG_ACTIVITY_CLEAR_TASK, spec.flags)
+    }
+
+    @Test fun retroArchGetsTheFullCorePath() {
+        val args = platforms["snes"]!!.players.first { it.id == "snes.ra64.snes9x" }.args
+        val spec = GameLauncher.expandCore(GameLauncher.parse(args, "/r/snes/a.sfc", "content://x"))
+        assertTrue(spec.extras.contains(StartSpec.Str("LIBRETRO", "/data/data/com.retroarch.aarch64/cores/snes9x_libretro_android.so")))
+        assertTrue(spec.extras.contains(StartSpec.Str("ROM", "/r/snes/a.sfc")))
+    }
+
+    @Test fun picksAnInstalledEmulatorWithNoSetup() {
+        val gc = platforms["gc"]!!
+        assertEquals("gc.org.dolphinemu.dolphinemu", GameLauncher.choose(gc, "a.rvz", setOf("org.dolphinemu.dolphinemu", "com.retroarch.aarch64"), null) { null }!!.id)
+        val snes = platforms["snes"]!!
+        val ra = GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), null) { setOf("bsnes_libretro_android.so", "snes9x_libretro_android.so") }!!
+        assertEquals("com.retroarch.aarch64", ra.pkg)
+        assertTrue(ra.core == "snes9x" || ra.core == "bsnes")
+        // The person's own choice wins.
+        assertEquals("snes.ra64.higan_sfc", GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), "snes.ra64.higan_sfc") { null }!!.id)
+        assertNull(GameLauncher.choose(gc, "a.rvz", setOf("com.whatever"), null) { null })
+    }
+
+    @Test fun libretroThumbnailUrls() {
+        val g = Game("/r/snes/x.sfc", "snes", "Super Mario World", "USA", "Super Mario World (USA) [!].sfc", 0)
+        assertEquals(listOf("Super Mario World (USA) [!]", "Super Mario World (USA)"), ArtStore.libretroNames(g))
+        assertEquals(
+            "https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/Super%20Mario%20World%20%28USA%29.png",
+            ArtStore.libretroUrl("Nintendo - Super Nintendo Entertainment System", ArtKind.Box, "Super Mario World (USA)"),
+        )
+        assertEquals("Q_A", ArtStore.libretroSafe("Q&A"))
+    }
+}

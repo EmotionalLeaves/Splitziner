@@ -36,7 +36,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -82,6 +86,7 @@ fun LumenApp(nav: Nav) {
             Screen.Library -> LibraryScreen(nav, dims)
             Screen.Settings -> SettingsScreen(nav, dims)
             Screen.ControllerTest -> ControllerTestScreen(nav, dims)
+            Screen.Cleanup -> CleanupScreen(nav, dims)
         }
 
         val o = nav.overlay
@@ -104,11 +109,19 @@ fun LumenApp(nav: Nav) {
             modifier = Modifier.align(Alignment.CenterEnd),
         ) { (o as? Overlay.AppMenu ?: lastMenu.value)?.let { AppMenu(nav, it.app, dims) } }
         if (o is Overlay.AppMenu) lastMenu.value = o
+        AnimatedVisibility(
+            o is Overlay.GameMenu,
+            enter = slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it } + fadeIn(),
+            exit = slideOutHorizontally(tween(160)) { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) { (o as? Overlay.GameMenu ?: lastGameMenu.value)?.let { GameMenu(nav, it.game, dims) } }
+        if (o is Overlay.GameMenu) lastGameMenu.value = o
 
         when (o) {
             Overlay.Power -> CenterPanel(dims) { PowerPanel(nav, dims) }
             Overlay.Perf -> CenterPanel(dims) { PerfPanel(nav, dims) }
             is Overlay.Confirm -> CenterPanel(dims) { ConfirmPanel(nav, o, dims) }
+            is Overlay.CleanConfirm -> CenterPanel(dims) { CleanConfirmPanel(nav, o, dims) }
             else -> {}
         }
 
@@ -118,6 +131,7 @@ fun LumenApp(nav: Nav) {
 }
 
 private val lastMenu = object { var value: Overlay.AppMenu? = null }
+private val lastGameMenu = object { var value: Overlay.GameMenu? = null }
 
 @Composable
 private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
@@ -134,6 +148,9 @@ private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
 private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Update -> Icons.Rounded.SystemUpdate
     QuickCard.SetHome -> Icons.Rounded.Home
+    QuickCard.FindGames -> Icons.Rounded.FolderOpen
+    QuickCard.Handheld -> Icons.Rounded.Tune
+    QuickCard.Cleanup -> Icons.Rounded.CleaningServices
     QuickCard.Power -> Icons.Rounded.PowerSettingsNew
     QuickCard.Performance -> Icons.Rounded.Speed
     QuickCard.Wifi -> Icons.Rounded.Wifi
@@ -252,6 +269,23 @@ private fun ConfirmPanel(nav: Nav, o: Overlay.Confirm, dims: Dims) {
 }
 
 @Composable
+private fun CleanConfirmPanel(nav: Nav, o: Overlay.CleanConfirm, dims: Dims) {
+    val it = o.item
+    val verb = if (it.system) "Turn off" else "Uninstall"
+    Text("$verb ${it.label}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+    Text(
+        if (it.system) "It came with the device, so it's only turned off. You can turn it back on here any time."
+        else "This deletes the app and its data${it.bytes?.let { b -> ", freeing about ${bytes(b)}" } ?: ""}. It can't be undone.",
+        color = InkSoft, fontSize = dims.sp(0.034f),
+    )
+    Spacer(Modifier.height(dims.gap * 1.4f))
+    Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+        Pill(verb, nav.confirmIndex == 0, dims, Modifier.clickable { nav.confirmIndex = 0; nav.tap(Pad.Confirm) })
+        Pill("Cancel", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
+    }
+}
+
+@Composable
 private fun PerfPanel(nav: Nav, dims: Dims) {
     Text("Performance", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
     Text(
@@ -289,6 +323,39 @@ private fun AppMenu(nav: Nav, app: AppEntry, dims: Dims) {
                 AppAction.Perf -> MenuRow(Icons.Rounded.Speed, "Performance", f, dims, value = (nav.perfModes[app.key] ?: PerfMode.Default).label, sub = "Applied each time this opens", onClick = click)
                 AppAction.Info -> MenuRow(Icons.Rounded.Info, "App info", f, dims, onClick = click)
                 AppAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide from Lumen", f, dims, onClick = click)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game, dims: Dims) {
+    Column(
+        Modifier.fillMaxHeight().width(dims.w * 0.36f)
+            .background(Brush.horizontalGradient(listOf(Color(0xF0101626), Color(0xFA0A0E18))))
+            .padding(horizontal = dims.gap * 1.4f, vertical = dims.h * 0.06f),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), false, dims.h * 0.13f, dims.corner * 0.6f, fit = true)
+            Spacer(Modifier.width(dims.gap))
+            Column {
+                Text(game.title, color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(nav.systemName(game), game.region).joinToString("  ·  "), color = InkSoft, fontSize = dims.sp(0.032f))
+            }
+        }
+        Spacer(Modifier.height(dims.gap * 1.2f))
+        nav.artVersion // redraw when the emulator choice changes
+        nav.gameActions(game).forEachIndexed { i, a ->
+            val f = i == nav.menuIndex && nav.overlay is Overlay.GameMenu
+            val click = { nav.menuIndex = i; nav.tap(Pad.Confirm) }
+            when (a) {
+                GameAction.Play -> MenuRow(Icons.Rounded.PlayArrow, "Play", f, dims, onClick = click)
+                GameAction.Emulator -> MenuRow(
+                    Icons.Rounded.VideogameAsset, "Emulator", f, dims,
+                    value = nav.chosenPlayer(game)?.second ?: "None installed",
+                    sub = "Used for every ${nav.systemName(game)} game", onClick = click,
+                )
+                GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
             }
         }
     }

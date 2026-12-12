@@ -24,3 +24,7 @@ A console-style home screen for Android gaming handhelds. It sits in front of ES
 ## Building
 
 Every push to `main` is tested and built by GitHub Actions. If the top `## vX.Y.Z` heading in `CHANGELOG.md` has no release yet, the run publishes the APK as that release, and Lumen picks it up as an update. A second job runs Lumen on an emulator, drives every screen with controller key codes and uploads screenshots to the `screens` pre-release.
+
+## Credits
+
+The emulator launch definitions in `app/src/main/assets/platforms.json` are converted from [Daijishou](https://github.com/TapiocaFox/Daijishou)'s platform files (MIT licence, copyright TapiocaFox; see `app/src/main/assets/daijishou-LICENSE.txt`) by `tools/build_platforms.py`. Box art comes from the libretro thumbnail library.

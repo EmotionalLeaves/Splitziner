@@ -61,11 +61,13 @@ fun HomeScreen(nav: Nav, dims: Dims) {
     val items = nav.homeItems()
     val focused = items.getOrNull(nav.homeIndex)
     val focusedApp = (focused as? HomeItem.AppTile)?.app
-    val tint = focusedApp?.tint ?: AppRepository.DEFAULT_TINT
+    val focusedGame = (focused as? HomeItem.GameTile)?.game
+    val tint = focusedApp?.tint ?: focusedGame?.let { nav.tint(it) ?: systemTint(it.platform) } ?: AppRepository.DEFAULT_TINT
 
     val esFocused = focusedApp != null && focusedApp.pkg.startsWith("org.es_de") && nav.esRecent.isNotEmpty()
     Box(Modifier.fillMaxSize()) {
-        HeroBackground(tint, focusedApp?.icon, dims, art = !esFocused)
+        val photo = focusedGame?.let { nav.art(it, snap = true) ?: nav.art(it) }
+        HeroBackground(tint, focusedApp?.icon, dims, art = !esFocused, photo = photo)
         if (esFocused) CoverFan(nav.esRecent, dims, Modifier.align(Alignment.BottomEnd))
 
         Column(Modifier.fillMaxSize()) {
@@ -152,7 +154,7 @@ private fun TileRow(nav: Nav, items: List<HomeItem>, dims: Dims) {
         userScrollEnabled = true,
         modifier = Modifier.fillMaxWidth().height(dims.tileFocused + 4.dp),
     ) {
-        itemsIndexed(items, key = { _, it -> if (it is HomeItem.AppTile) it.app.key else "library" }) { i, item ->
+        itemsIndexed(items, key = { _, it -> when (it) { is HomeItem.AppTile -> it.app.key; is HomeItem.GameTile -> it.game.key; else -> "library" } }) { i, item ->
             val isFocused = i == nav.homeIndex
             val tileFocused = isFocused && nav.overlay == null
             Row(
@@ -161,17 +163,26 @@ private fun TileRow(nav: Nav, items: List<HomeItem>, dims: Dims) {
             ) {
                 when (item) {
                     is HomeItem.AppTile -> AppTile(item.app.icon, item.app.tint, tileFocused, if (isFocused) dims.tileFocused else dims.tile, dims.corner)
+                    is HomeItem.GameTile -> GameTile(
+                        nav.art(item.game), item.game.title, nav.systemName(item.game),
+                        nav.tint(item.game) ?: systemTint(item.game.platform), tileFocused,
+                        if (isFocused) dims.tileFocused else dims.tile, dims.corner,
+                    )
                     HomeItem.LibraryTile -> AppTile(null, 0xFF2A3350.toInt(), tileFocused, if (isFocused) dims.tileFocused else dims.tile, dims.corner, isLibrary = true)
                 }
                 if (isFocused) {
                     Column(Modifier.padding(start = dims.gap, end = dims.gap * 0.5f).widthIn(max = dims.h * 0.5f)) {
                         Text(
-                            if (item is HomeItem.AppTile) item.app.label else "Game Library",
+                            when (item) { is HomeItem.AppTile -> item.app.label; is HomeItem.GameTile -> item.game.title; else -> "Game Library" },
                             color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            if (item is HomeItem.AppTile) item.app.kind.label else "Everything installed",
+                            when (item) {
+                                is HomeItem.AppTile -> item.app.kind.label
+                                is HomeItem.GameTile -> nav.systemName(item.game)
+                                else -> if (nav.games.isNotEmpty()) "${nav.visibleGames().size} games" else "Everything installed"
+                            },
                             color = InkSoft, fontSize = dims.sp(0.032f), maxLines = 1,
                         )
                     }
@@ -193,11 +204,11 @@ private fun Details(nav: Nav, item: HomeItem?, dims: Dims) {
     AnimatedContent(
         targetState = item,
         transitionSpec = { (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 14 }) togetherWith fadeOut(tween(120)) },
-        contentKey = { if (it is HomeItem.AppTile) it.app.key else "library" },
+        contentKey = { when (it) { is HomeItem.AppTile -> it.app.key; is HomeItem.GameTile -> it.game.key; else -> "library" } },
         label = "details",
     ) { shown ->
         Column(Modifier.padding(horizontal = dims.pad)) {
-            val title = if (shown is HomeItem.AppTile) shown.app.label else "Game Library"
+            val title = when (shown) { is HomeItem.AppTile -> shown.app.label; is HomeItem.GameTile -> shown.game.title; else -> "Game Library" }
             Text(
                 title, color = Ink, fontSize = dims.sp(0.085f), fontWeight = FontWeight.Light,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.offset(x = (-2).dp),
@@ -213,7 +224,7 @@ private fun Details(nav: Nav, item: HomeItem?, dims: Dims) {
                     modifier = Modifier.clickable { nav.zone = Zone.Actions; nav.actionIndex = 0; nav.tap(Pad.Confirm) },
                     leading = { Icon(Icons.Rounded.PlayArrow, null, tint = if (actions && nav.actionIndex == 0) Night else Ink, modifier = Modifier.size(dims.h * 0.05f)) },
                 )
-                if (shown is HomeItem.AppTile) {
+                if (shown is HomeItem.AppTile || shown is HomeItem.GameTile) {
                     val f = actions && nav.actionIndex == 1
                     Box(
                         Modifier.size(dims.h * 0.094f).clip(CircleShape).background(if (f) Ink else Glass)
@@ -227,7 +238,23 @@ private fun Details(nav: Nav, item: HomeItem?, dims: Dims) {
 }
 
 private fun subtitle(nav: Nav, item: HomeItem): String {
-    if (item !is HomeItem.AppTile) return "All your games, emulators and apps in one place"
+    if (item is HomeItem.GameTile) {
+        val g = item.game
+        val player = nav.chosenPlayer(g)?.second
+        val used = nav.lastUsed[g.key]
+        return listOfNotNull(
+            nav.systemName(g),
+            player ?: "No ${nav.systemName(g)} emulator installed",
+            g.region,
+            if (used == null) "New" else "Played ${ago(used)}",
+        ).joinToString("  ·  ")
+    }
+    if (item !is HomeItem.AppTile) return when {
+        nav.games.isNotEmpty() -> "${nav.visibleGames().size} games on ${nav.visibleGames().map { it.platform }.distinct().size} systems, plus your apps"
+        !nav.fileAccess && !nav.rootAvailable -> "Lumen needs file access to find your games  ·  Quick menu → Find my games"
+        nav.gamesScanning -> "Looking for games…"
+        else -> "All your games, emulators and apps in one place"
+    }
     val app = item.app
     if (app.pkg.startsWith("org.es_de")) {
         val g = nav.esRecent.firstOrNull()

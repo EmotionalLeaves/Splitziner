@@ -16,6 +16,9 @@ data class ShellResult(val ok: Boolean, val out: String)
 object Root {
     @Volatile private var cached: Boolean? = null
 
+    /** Forgets the last answer so the next call asks `su` again (and the root manager can prompt). */
+    fun recheck() { cached = null }
+
     fun available(): Boolean = cached ?: run("id").let { (it.ok && it.out.contains("uid=0")).also { ok -> cached = ok } }
 
     fun run(cmd: String, timeoutSec: Long = 20): ShellResult = try {
@@ -133,6 +136,22 @@ object Root {
     }
 
     fun comboRunning(): Boolean = run("pgrep -f 'lumen-comb[o].sh' >/dev/null").ok
+
+    // ---- Games and home screen -------------------------------------------------------------------
+
+    /** Gives an app "All files access" (only used for Lumen itself and for emulators that ask for it). */
+    fun grantAllFiles(pkg: String) = run("appops set --uid $pkg MANAGE_EXTERNAL_STORAGE allow 2>/dev/null || appops set $pkg MANAGE_EXTERNAL_STORAGE allow")
+
+    fun grantUsageAccess(pkg: String) = run("appops set $pkg GET_USAGE_STATS allow")
+
+    fun forceStop(pkg: String) = run("am force-stop $pkg")
+
+    /** Core files RetroArch has installed, or null if they can't be read. */
+    fun retroArchCores(pkg: String): Set<String>? =
+        run("ls /data/data/$pkg/cores/ 2>/dev/null").takeIf { it.ok && it.out.isNotBlank() }?.out?.lines()?.map { it.trim() }?.toSet()
+
+    /** Makes an activity the home screen, the same as picking it and tapping "Always". */
+    fun setHome(component: String) = run("cmd package set-home-activity $component")
 
     // ---- Updates ---------------------------------------------------------------------------------------
 

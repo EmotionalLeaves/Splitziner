@@ -18,9 +18,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -104,7 +106,7 @@ private fun readBattery(context: Context): Int? {
  * and the app's icon blown up and faded into the right side.
  */
 @Composable
-fun HeroBackground(tint: Int, icon: ImageBitmap?, dims: Dims, art: Boolean = true) {
+fun HeroBackground(tint: Int, icon: ImageBitmap?, dims: Dims, art: Boolean = true, photo: ImageBitmap? = null) {
     val color by animateColorAsState(Color(tint), tween(700), label = "tint")
     val drift = rememberInfiniteTransition(label = "drift")
     val t by drift.animateFloat(0f, 1f, infiniteRepeatable(tween(48_000, easing = LinearEasing), RepeatMode.Reverse), label = "t")
@@ -123,7 +125,13 @@ fun HeroBackground(tint: Int, icon: ImageBitmap?, dims: Dims, art: Boolean = tru
                 radius = size.height * 0.8f, center = Offset(size.width * (0.25f - 0.1f * t), size.height * 1.05f),
             )
         }
-        if (icon != null) {
+        if (photo != null) {
+            // A game screenshot fills the right side, fading into the dark on the left.
+            Image(
+                photo, null, contentScale = ContentScale.Crop,
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.72f).alpha(0.62f),
+            )
+        } else if (icon != null) {
             Image(
                 icon, null,
                 contentScale = ContentScale.Fit,
@@ -217,4 +225,36 @@ fun Pill(text: String, focused: Boolean, dims: Dims, modifier: Modifier = Modifi
 fun Modifier.focusSheen(on: Boolean): Modifier = if (!on) this else drawWithContent {
     drawContent()
     drawRect(Brush.verticalGradient(listOf(Color(0x22FFFFFF), Color.Transparent), endY = size.height * 0.6f))
+}
+
+/** A game tile: box art filling the tile, or the game's name on its system's color while art loads. */
+@Composable
+fun GameTile(art: ImageBitmap?, title: String, system: String, tint: Int, focused: Boolean, size: Dp, corner: Dp, fit: Boolean = false, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(corner)
+    val c = Color(tint)
+    val glow by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "glow")
+    Box(
+        modifier.size(size)
+            .shadow((14 * glow).dp, shape, ambientColor = c, spotColor = c)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(lerp(c, Color.Black, 0.3f), lerp(c, Night, 0.8f))))
+            .border(if (focused) 2.5.dp else 1.dp, if (focused) Ink else Color(0x26FFFFFF), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (art != null) {
+            Image(art, title, contentScale = if (fit) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Column(Modifier.fillMaxSize().padding(size * 0.08f), verticalArrangement = Arrangement.SpaceBetween) {
+                Text(system, color = InkSoft, fontSize = (size.value * 0.09f).sp, maxLines = 1)
+                Text(title, color = Ink, fontSize = (size.value * 0.12f).sp, fontWeight = FontWeight.SemiBold, maxLines = 3, lineHeight = (size.value * 0.14f).sp)
+            }
+        }
+        if (!focused) Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.18f)))
+    }
+}
+
+/** A steady color per system for tiles that have no art yet. */
+fun systemTint(platform: String): Int {
+    val palette = intArrayOf(0xFF2F5BD3.toInt(), 0xFF7A3FD1.toInt(), 0xFFCB4B3A.toInt(), 0xFF1E9C7A.toInt(), 0xFFD08A1E.toInt(), 0xFF2A93C9.toInt(), 0xFFB23C8A.toInt())
+    return palette[(platform.hashCode() and 0x7fffffff) % palette.size]
 }

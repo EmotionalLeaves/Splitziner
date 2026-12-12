@@ -46,6 +46,20 @@ class FakeFx : Effects {
     override fun openWifi() {}
     override fun openHomeSettings() { homeSettings++ }
     override fun openAllFilesAccess() {}
+    val gamesLaunched = mutableListOf<String>()
+    val removed = mutableListOf<String>()
+    var preferred: Pair<String, String>? = null
+    override fun launchGame(game: io.github.emotionalleaves.lumen.games.Game) { gamesLaunched += game.title }
+    override fun art(game: io.github.emotionalleaves.lumen.games.Game, snap: Boolean) = null
+    override fun gameTint(game: io.github.emotionalleaves.lumen.games.Game): Int? = null
+    override fun setPreferredPlayer(game: io.github.emotionalleaves.lumen.games.Game, playerId: String) { preferred = game.platform to playerId }
+    override fun openHandheldSettings() {}
+    override fun rescanGames() {}
+    override fun loadCleanup() {}
+    override fun clearCaches() {}
+    override fun removeApp(item: io.github.emotionalleaves.lumen.data.CleanupItem) { removed += item.pkg }
+    override fun turnOnApp(item: io.github.emotionalleaves.lumen.data.CleanupItem) {}
+    override fun askForRoot() {}
     override fun installUpdate() {}
     override fun checkUpdates() {}
     override fun settingsChanged(s: Settings) { settings = s }
@@ -170,14 +184,14 @@ class NavTest {
         repeat(4) { nav.handle(Pad.Down) }
         nav.handle(Pad.Confirm)
         assertTrue(target.key in nav.hidden)
-        assertFalse(nav.libraryItems().contains(target))
+        assertFalse(nav.libraryItems().contains(io.github.emotionalleaves.lumen.ui.LibItem.A(target)))
         nav.changeSetting(SettingRow.Unhide, 1, pressed = true)
         assertTrue(nav.hidden.isEmpty())
     }
 
     @Test fun pinningAddsAnAppToTheGamesRow() {
         nav.openLibrary(LibFilter.Apps)
-        assertEquals(listOf(calc), nav.libraryItems())
+        assertEquals(listOf<Any>(io.github.emotionalleaves.lumen.ui.LibItem.A(calc)), nav.libraryItems())
         keys(Pad.Options, Pad.Down, Pad.Confirm)
         assertTrue(nav.homeItems(Tab.Games).any { it is HomeItem.AppTile && it.app == calc })
     }
@@ -210,6 +224,60 @@ class NavTest {
         nav.goHome()
         assertEquals(0, nav.homeIndex)
         assertNull(nav.overlay)
+    }
+
+    private fun g(title: String, platform: String, added: Long = 0) =
+        io.github.emotionalleaves.lumen.games.Game("/r/$platform/$title.zip", platform, title, "USA", "$title.zip", added)
+
+    @Test fun gamesFillTheHomeRowAndLaunch() {
+        val a = g("Alpha", "snes", 1); val b = g("Beta", "gba", 2)
+        nav.games = listOf(a, b)
+        nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
+        val items = nav.homeItems()
+        // Never played: newest added first, then game apps; emulators move to the Library once games exist.
+        assertEquals(HomeItem.GameTile(b), items[0])
+        assertEquals(HomeItem.GameTile(a), items[1])
+        assertFalse(items.any { it is HomeItem.AppTile && it.app == dolphin })
+        keys(Pad.Right, Pad.Confirm)
+        assertEquals(listOf("Alpha"), fx.gamesLaunched)
+        // Played games jump to the front, even ahead of ES-DE.
+        assertEquals(HomeItem.GameTile(a), nav.homeItems()[0])
+    }
+
+    @Test fun libraryHasATabPerSystem() {
+        nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
+        nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
+        val tabs = nav.libTabs().map { it.label }
+        assertEquals(listOf("All games", "GBA", "SNES", "Apps", "Emulators", "Media"), tabs)
+        nav.openLibrary(nav.libTabs().first())
+        assertEquals(3, nav.libraryItems().size)
+        keys(Pad.R1, Pad.R1)
+        assertEquals(2, nav.libraryItems().size)
+        keys(Pad.Options)
+        assertTrue(nav.overlay is Overlay.GameMenu)
+    }
+
+    @Test fun emulatorChoiceCycles() {
+        val game = g("Alpha", "snes")
+        nav.games = listOf(game)
+        var chosen = "a"
+        nav.playerOptions = { listOf("a" to "Snes9x", "b" to "RetroArch") }
+        nav.chosenPlayer = { listOf("a" to "Snes9x", "b" to "RetroArch").first { it.first == chosen } }
+        keys(Pad.Options, Pad.Down, Pad.Right)
+        assertEquals("snes" to "b", fx.preferred)
+    }
+
+    @Test fun cleanupAsksBeforeRemoving() {
+        nav.openCleanup()
+        nav.cleanupItems = listOf(io.github.emotionalleaves.lumen.data.CleanupItem("com.junk", "Junk", null, 10L, null, false, false))
+        keys(Pad.Down, Pad.Confirm)
+        assertTrue(nav.overlay is Overlay.CleanConfirm)
+        keys(Pad.Confirm) // Cancel is the default
+        assertTrue(fx.removed.isEmpty())
+        keys(Pad.Confirm, Pad.Left, Pad.Confirm)
+        assertEquals(listOf("com.junk"), fx.removed)
+        keys(Pad.Up, Pad.Confirm)
+        assertEquals("Still working on the last one…", nav.toast)
     }
 
     @Test fun anyPressSkipsTheIntro() {

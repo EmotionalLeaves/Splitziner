@@ -50,8 +50,35 @@ class ScreensTest {
         return b.asImageBitmap()
     }
 
+    private fun sh(cmd: String) {
+        inst.uiAutomation.executeShellCommand(cmd).use { pfd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes() }
+    }
+
+    /** ROM files with real set names (empty: only the names matter for finding them and their box art). */
+    private fun makeRoms() {
+        val roms = mapOf(
+            "snes" to listOf("Super Mario World (USA).sfc", "Legend of Zelda, The - A Link to the Past (USA).sfc", "Super Metroid (Japan, USA) (En,Ja).sfc"),
+            "gba" to listOf("Metroid Fusion (USA).gba", "Advance Wars (USA).gba"),
+            "psx" to listOf("Spyro the Dragon (USA).bin"),
+            "megadrive" to listOf("Sonic The Hedgehog (USA, Europe).md"),
+        )
+        // The shell runner splits on spaces, so the work goes in a script file the shell can read.
+        val script = buildString {
+            roms.forEach { (dir, files) ->
+                append("mkdir -p '/sdcard/ROMs/$dir'\n")
+                files.forEach { append("touch '/sdcard/ROMs/$dir/$it'\n") }
+            }
+            append("printf 'FILE \"Spyro the Dragon (USA).bin\" BINARY\\n' > '/sdcard/ROMs/psx/Spyro the Dragon (USA).cue'\n")
+            append("appops set ${ctx.packageName} MANAGE_EXTERNAL_STORAGE allow\n")
+        }
+        val f = File(ctx.getExternalFilesDir(null), "mkroms.sh").apply { writeText(script) }
+        sh("sh ${f.absolutePath}")
+        log("rom script ran: " + File("/sdcard/ROMs/snes").let { if (it.canRead()) it.list()?.size.toString() else "not readable yet" })
+    }
+
     @Test
     fun walkThroughEveryScreen() {
+        makeRoms()
         ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
         act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         Thread.sleep(4000)
@@ -68,6 +95,30 @@ class ScreensTest {
             act.nav.isDefaultHome = true // the emulator's own launcher stays the home app during the test
         }
         shot("01-home")
+
+        // Games were found with no setup at all.
+        var tries = 0
+        while (act.nav.games.isEmpty() && tries++ < 40) Thread.sleep(250)
+        log("games found: ${act.nav.games.size}: ${act.nav.games.joinToString { it.title + "/" + it.platform }}")
+        assertEquals(7, act.nav.games.size)
+        // Box art arrives from the libretro thumbnail library in the background.
+        var withArt = 0
+        tries = 0
+        while (tries++ < 60) {
+            inst.runOnMainSync { withArt = act.nav.games.count { act.nav.art(it) != null } }
+            if (withArt >= 5) break
+            Thread.sleep(500)
+        }
+        log("games with box art: $withArt")
+        shot("01a-home-games")
+        key(KeyEvent.KEYCODE_BUTTON_X)
+        assertTrue(act.nav.overlay is Overlay.GameMenu)
+        shot("01c-game-options")
+        key(KeyEvent.KEYCODE_BUTTON_B)
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        log("launch with no emulator says: ${act.nav.toast}")
+        shot("01d-no-emulator")
+        inst.runOnMainSync { act.nav.goHome() }
 
         // ES-DE focused with recently played games: stand-in covers drawn here, since the emulator has no ES-DE.
         inst.runOnMainSync {
@@ -115,17 +166,31 @@ class ScreensTest {
         assertEquals(Screen.Home, act.nav.screen)
 
         key(KeyEvent.KEYCODE_BUTTON_START)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, 3)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Screen.Cleanup, act.nav.screen)
+        Thread.sleep(2500)
+        log("cleanup lists ${act.nav.cleanupItems.size} apps: ${act.nav.cleanupItems.take(6).joinToString { it.label }}")
+        key(KeyEvent.KEYCODE_DPAD_DOWN)
+        shot("11a-cleanup")
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        shot("11b-cleanup-confirm")
+        key(KeyEvent.KEYCODE_BUTTON_B)
+        key(KeyEvent.KEYCODE_BUTTON_B)
+
+        key(KeyEvent.KEYCODE_BUTTON_START)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 4)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.Settings, act.nav.screen)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, 4)
         shot("11-settings")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, 6)
+        shot("11c-settings-middle")
         key(KeyEvent.KEYCODE_DPAD_DOWN, 8)
         shot("12-settings-end")
         key(KeyEvent.KEYCODE_BUTTON_B)
 
         key(KeyEvent.KEYCODE_BUTTON_START)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, 6)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 12)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.ControllerTest, act.nav.screen)
         key(KeyEvent.KEYCODE_BUTTON_Y)

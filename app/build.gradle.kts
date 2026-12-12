@@ -73,6 +73,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303") // the real parser; Android's is a stub in JVM tests
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.runtime)
     androidTestImplementation(libs.androidx.test.ext.junit)

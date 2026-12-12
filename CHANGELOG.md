@@ -2,6 +2,16 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.4.0
+- Lumen is now a game frontend: it finds your ROM folders on its own (ROMs, Emulation/roms, ES-DE's folder, SD cards) and lists every game.
+- Games show up on Home with box art, and the screenshot fills the background when one is focused. Play starts the game in the right emulator.
+- Picks an installed emulator for each system automatically (and a RetroArch core you actually have). Change it per system from a game's Options if you want.
+- Box art comes from ES-DE's scraped media if you have it, otherwise the free libretro thumbnail library. Turn downloads off in Settings.
+- The Library has a tab for every system you have games for.
+- With root, Lumen sets itself up: it asks for root on first start, then gives itself file access and usage access and makes itself the home screen.
+- New Clean up screen: apps you haven't used in the longest time come first with their size. Uninstall them, or turn off apps that came with the device (reversible), and clear app caches.
+- Emulator launch definitions come from Daijishou (MIT licence).
+
 ## v3.3.0
 - Until Lumen is your home screen, the Quick menu starts with a "Make Lumen your home screen" card, and the first launch tells you where to find it.
 
