@@ -66,7 +66,7 @@ fun HomeScreen(nav: Nav, dims: Dims) {
     val esFocused = focusedApp != null && focusedApp.pkg.startsWith("org.es_de") && nav.esRecent.isNotEmpty()
     Box(Modifier.fillMaxSize()) {
         HeroBackground(tint, focusedApp?.icon, dims, art = !esFocused)
-        if (esFocused) CoverFan(nav.esRecent, dims, Modifier.align(Alignment.CenterEnd))
+        if (esFocused) CoverFan(nav.esRecent, dims, Modifier.align(Alignment.BottomEnd))
 
         Column(Modifier.fillMaxSize()) {
             TopBar(nav, dims)
@@ -258,18 +258,19 @@ fun ago(t: Long, now: Long = System.currentTimeMillis()): String {
 private fun CoverFan(games: List<EsGame>, dims: Dims, modifier: Modifier) {
     val covers = games.filter { it.cover != null }.take(4)
     if (covers.isEmpty()) return
-    Box(modifier.padding(end = dims.pad).fillMaxHeight().width(dims.w * 0.5f)) {
+    // Sits in the lower right, under the tile row, so it never covers the tiles.
+    Box(modifier.padding(end = dims.pad, bottom = dims.h * 0.09f).height(dims.h * 0.44f).width(dims.w * 0.5f)) {
         covers.asReversed().forEachIndexed { revIndex, g ->
             val i = covers.size - 1 - revIndex // 0 is the newest, drawn last so it sits in front
             val img = g.cover!!
-            val h = dims.h * (0.56f - 0.07f * i)
+            val h = dims.h * (0.42f - 0.05f * i)
             val w = h * (img.width.toFloat() / img.height.toFloat()).coerceIn(0.6f, 1.5f)
             Image(
                 img, g.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(x = -(dims.h * 0.2f) * i, y = -(dims.h * 0.06f) + (dims.h * 0.02f) * i)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = -(dims.h * 0.17f) * i, y = -(dims.h * 0.015f) * i)
                     .graphicsLayer { rotationZ = if (i == 0) 0f else -4f * i; alpha = 1f - 0.18f * i }
                     .size(w, h)
                     .shadow(18.dp, RoundedCornerShape(dims.corner * 0.5f))

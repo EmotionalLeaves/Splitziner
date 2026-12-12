@@ -109,7 +109,8 @@ class MainActivity : ComponentActivity(), Effects {
         setContent { LumenApp(nav) }
         reloadApps()
         startRootServices()
-        startUpdateChecks()
+        // Debug builds (the emulator test) carry no real version, so they don't look for updates.
+        if (!BuildConfig.DEBUG) startUpdateChecks()
     }
 
     override fun onDestroy() {

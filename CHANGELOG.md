@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.2.1
+- ES-DE box art now sits in the lower right instead of overlapping the tile row.
+
 ## v3.2.0
 - Each emulator's performance mode now applies however it was opened, including games started from ES-DE (root).
 
