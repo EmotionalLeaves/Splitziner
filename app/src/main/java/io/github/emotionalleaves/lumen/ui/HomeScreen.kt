@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -163,7 +164,7 @@ private fun TileRow(nav: Nav, items: List<HomeItem>, dims: Dims) {
                     HomeItem.LibraryTile -> AppTile(null, 0xFF2A3350.toInt(), tileFocused, if (isFocused) dims.tileFocused else dims.tile, dims.corner, isLibrary = true)
                 }
                 if (isFocused) {
-                    Column(Modifier.padding(start = dims.gap).width(dims.h * 0.62f)) {
+                    Column(Modifier.padding(start = dims.gap, end = dims.gap * 0.5f).widthIn(max = dims.h * 0.5f)) {
                         Text(
                             if (item is HomeItem.AppTile) item.app.label else "Game Library",
                             color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.SemiBold,

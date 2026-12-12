@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.1.1
+- Tighter Home row: the other tiles sit right after the focused game's name.
+- Button hints like "L1 R1" are no longer cut off, and lists fade out under the hint bar.
+
 ## v3.1.0
 - When ES-DE is focused on Home, your most recently played ES-DE games appear as box art, with the last game and when you played it.
 - Reads ES-DE's gamelists through root, or with file access on devices without root (Settings → Show ES-DE's recent games).

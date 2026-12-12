@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -165,13 +168,21 @@ fun AppTile(icon: ImageBitmap?, tint: Int, focused: Boolean, size: Dp, corner: D
 @Composable
 fun Hint(glyph: String, label: String, dims: Dims) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val wide = glyph.length > 1
         Box(
-            Modifier.size(dims.h * 0.058f).clip(if (glyph.length > 1) RoundedCornerShape(50) else CircleShape)
-                .background(GlassStrong).padding(horizontal = if (glyph.length > 1) 4.dp else 0.dp),
+            (if (wide) Modifier.height(dims.h * 0.058f).widthIn(min = dims.h * 0.058f) else Modifier.size(dims.h * 0.058f))
+                .clip(if (wide) RoundedCornerShape(50) else CircleShape)
+                .background(GlassStrong).padding(horizontal = if (wide) 7.dp else 0.dp),
             contentAlignment = Alignment.Center,
-        ) { Text(glyph, color = Ink, fontSize = dims.sp(0.03f), fontWeight = FontWeight.Bold, maxLines = 1) }
+        ) { Text(glyph, color = Ink, fontSize = dims.sp(0.03f), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
         Text(label, color = InkSoft, fontSize = dims.sp(0.034f))
     }
+}
+
+/** A dark fade along the bottom so lists can scroll under the hint bar without clashing with it. */
+@Composable
+fun BottomScrim(dims: Dims, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(dims.h * 0.2f).background(Brush.verticalGradient(listOf(Color.Transparent, Night.copy(alpha = 0.92f), Night))))
 }
 
 @Composable

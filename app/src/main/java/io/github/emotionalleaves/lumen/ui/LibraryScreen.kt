@@ -108,6 +108,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 }
             }
         }
+        BottomScrim(dims, Modifier.align(Alignment.BottomCenter))
         HintBar(
             listOf(
                 confirmGlyph(nav.settings.nintendoLayout) to "Open",
@@ -133,7 +134,7 @@ fun SettingsScreen(nav: Nav, dims: Dims) {
             Spacer(Modifier.height(dims.h * 0.03f))
             LazyColumn(
                 state = list,
-                contentPadding = PaddingValues(start = dims.pad, end = dims.pad, bottom = dims.h * 0.18f),
+                contentPadding = PaddingValues(start = dims.pad, end = dims.pad, bottom = dims.h * 0.22f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f),
             ) {
@@ -159,6 +160,7 @@ fun SettingsScreen(nav: Nav, dims: Dims) {
                 }
             }
         }
+        BottomScrim(dims, Modifier.align(Alignment.BottomCenter))
         HintBar(
             listOf(
                 confirmGlyph(nav.settings.nintendoLayout) to "Change",
