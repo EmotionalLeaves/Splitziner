@@ -87,6 +87,20 @@ class GamesTest {
         assertNull(GameLauncher.choose(gc, "a.rvz", setOf("com.whatever"), null) { null })
     }
 
+    @Test fun wifiOutputParsing() {
+        val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
+  aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]
+  aa:bb:cc:dd:ee:02       2437        -80            3.4         CoffeeShop                           [ESS]
+  aa:bb:cc:dd:ee:03       2437        -70            3.4         My Home WiFi                         [WPA2-PSK-CCMP][ESS]
+"""
+        val nets = io.github.emotionalleaves.lumen.data.SystemControls.parseScan(scan)
+        assertEquals(2, nets.size)
+        val home = nets.first { it.ssid == "My Home WiFi" }
+        assertEquals("wpa2", home.security); assertEquals(100, home.signal)
+        assertEquals("open", nets.first { it.ssid == "CoffeeShop" }.security)
+        assertEquals("My Home WiFi", io.github.emotionalleaves.lumen.data.SystemControls.parseConnected("Wifi is enabled\nWifi is connected to \"My Home WiFi\"\n"))
+    }
+
     @Test fun libretroThumbnailUrls() {
         val g = Game("/r/snes/x.sfc", "snes", "Super Mario World", "USA", "Super Mario World (USA) [!].sfc", 0)
         assertEquals(listOf("Super Mario World (USA) [!]", "Super Mario World (USA)"), ArtStore.libretroNames(g))

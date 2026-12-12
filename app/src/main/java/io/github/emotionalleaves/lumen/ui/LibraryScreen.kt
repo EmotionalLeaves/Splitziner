@@ -135,6 +135,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 "X" to "Options",
                 backGlyph(nav.settings.nintendoLayout) to "Back",
                 "L1 R1" to if (nav.games.isNotEmpty()) "System" else "Filter",
+                *(if (nav.libTab is LibTab.Games) arrayOf("Select" to "Sort: ${nav.sortMode.label}") else emptyArray()),
             ),
             dims,
             Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
@@ -142,65 +143,22 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
     }
 }
 
-@Composable
-fun SettingsScreen(nav: Nav, dims: Dims) {
-    val rows = nav.settingRows()
-    val list = rememberLazyListState()
-    LaunchedEffect(nav.settingsIndex) { list.animateScrollToItem((nav.settingsIndex - 2).coerceAtLeast(0)) }
-    Box(Modifier.fillMaxSize()) {
-        HeroBackground(AppRepository.DEFAULT_TINT, null, dims, art = false)
-        Column(Modifier.fillMaxSize().padding(top = dims.h * 0.05f)) {
-            Text("Settings", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light, modifier = Modifier.padding(horizontal = dims.pad))
-            Spacer(Modifier.height(dims.h * 0.03f))
-            LazyColumn(
-                state = list,
-                contentPadding = PaddingValues(start = dims.pad, end = dims.pad, bottom = dims.h * 0.22f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                itemsIndexed(rows) { i, row ->
-                    val f = i == nav.settingsIndex && nav.overlay == null
-                    val (label, value, note) = describe(nav, row)
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner))
-                            .background(if (f) GlassStrong else Color(0x0FFFFFFF))
-                            .border(if (f) 2.dp else 0.dp, if (f) Ink else Color.Transparent, RoundedCornerShape(dims.corner))
-                            .clickable { nav.settingsIndex = i; nav.changeSetting(row, 1, pressed = true) }
-                            .padding(horizontal = dims.gap * 1.2f, vertical = dims.h * 0.028f),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(label, color = Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium)
-                            if (note.isNotEmpty()) Text(note, color = InkFaint, fontSize = dims.sp(0.03f))
-                        }
-                        if (value.isNotEmpty()) {
-                            Text(if (f && isCycle(row)) "‹  $value  ›" else value, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.038f))
-                        }
-                    }
-                }
-            }
-        }
-        BottomScrim(dims, Modifier.align(Alignment.BottomCenter))
-        HintBar(
-            listOf(
-                confirmGlyph(nav.settings.nintendoLayout) to "Change",
-                "◀ ▶" to "Pick",
-                backGlyph(nav.settings.nintendoLayout) to "Back",
-            ),
-            dims,
-            Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
-        )
-    }
-}
+fun isCycle(row: SettingRow) = row in setOf(SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds, SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf)
 
-private fun isCycle(row: SettingRow) = row in setOf(SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds, SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf)
+fun onOff(b: Boolean) = if (b) "On" else "Off"
 
-private fun onOff(b: Boolean) = if (b) "On" else "Off"
-
-private fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
+fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.Volume -> Triple("Volume", "${(nav.volume * 100).toInt()}%", "")
+        SettingRow.Brightness -> Triple("Brightness", if (nav.rootAvailable) "${(nav.brightness * 100).toInt()}%" else "Needs root", "")
+        SettingRow.AndroidTheme -> Triple("Match Android to Lumen", if (!nav.rootAvailable) "Needs root" else onOff(nav.androidTheme), "Dark mode and Lumen's blue in Android's own screens")
+        SettingRow.Wifi -> Triple("Wi-Fi", if (nav.wifiOn) "On" else "Off", if (nav.rootAvailable) "Networks, passwords and connecting" else "Opens Android's Wi-Fi settings without root")
+        SettingRow.Bluetooth -> Triple("Bluetooth", if (nav.btOn) "On" else "Off", "Headphones and controllers")
+        SettingRow.Battery -> nav.battery.let { b -> Triple("Battery", b?.percent?.let { "$it%" } ?: "", listOfNotNull(if (b?.charging == true) "Charging" else "On battery", b?.tempC?.let { "%.0f°C".format(it) }, b?.health?.let { "Health: $it" }).joinToString("  ·  ")) }
+        SettingRow.StorageInfo -> nav.storage.let { st -> Triple("Space", st?.let { "${bytes(it.free)} free" } ?: "", st?.let { "of ${bytes(it.total)}" } ?: "") }
+        SettingRow.AndroidSettings -> Triple("Android settings", "Open", "For anything Lumen doesn't cover")
         SettingRow.Games -> Triple(
             "Games",
             when { nav.gamesScanning -> "Looking…"; nav.games.isEmpty() -> "None found"; else -> "${nav.games.size} games" },

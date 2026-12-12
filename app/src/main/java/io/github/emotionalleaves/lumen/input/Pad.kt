@@ -3,7 +3,7 @@ package io.github.emotionalleaves.lumen.input
 import android.view.KeyEvent
 
 /** Everything the launcher reacts to, whatever button or key produced it. */
-enum class Pad { Up, Down, Left, Right, Confirm, Back, Menu, Options, L1, R1, Home }
+enum class Pad { Up, Down, Left, Right, Confirm, Back, Menu, Options, Alt, L1, R1, Home }
 
 object PadMapper {
     /**
@@ -21,8 +21,8 @@ object PadMapper {
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
         KeyEvent.KEYCODE_SPACE -> Pad.Confirm
         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DEL -> Pad.Back
-        KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_SELECT,
-        KeyEvent.KEYCODE_TAB -> Pad.Options
+        KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_TAB -> Pad.Options
+        KeyEvent.KEYCODE_BUTTON_SELECT -> Pad.Alt
         KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_M -> Pad.Menu
         KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_Q -> Pad.L1
         KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_E -> Pad.R1

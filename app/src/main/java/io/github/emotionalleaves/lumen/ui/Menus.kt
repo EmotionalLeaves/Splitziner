@@ -1,0 +1,339 @@
+package io.github.emotionalleaves.lumen.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.VideogameAsset
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.emotionalleaves.lumen.data.AppRepository
+
+private fun catIcon(c: SettingsCat): ImageVector = when (c) {
+    SettingsCat.Games -> Icons.Rounded.VideogameAsset
+    SettingsCat.Home -> Icons.Rounded.Home
+    SettingsCat.Controllers -> Icons.Rounded.SportsEsports
+    SettingsCat.Sound -> Icons.AutoMirrored.Rounded.VolumeUp
+    SettingsCat.Screen -> Icons.Rounded.BrightnessMedium
+    SettingsCat.Network -> Icons.Rounded.Wifi
+    SettingsCat.Power -> Icons.Rounded.BatteryChargingFull
+    SettingsCat.Storage -> Icons.Rounded.SdStorage
+    SettingsCat.System -> Icons.Rounded.Info
+}
+
+private fun rowBg(f: Boolean, dims: Dims) = Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner))
+    .background(if (f) GlassStrong else Color(0x0FFFFFFF))
+    .border(if (f) 2.dp else 0.dp, if (f) Ink else Color.Transparent, RoundedCornerShape(dims.corner))
+
+/** Settings: sections down the left, that section's settings on the right. */
+@Composable
+fun SettingsScreen(nav: Nav, dims: Dims) {
+    val cats = SettingsCat.entries
+    val items = nav.settingItems()
+    val list = rememberLazyListState()
+    LaunchedEffect(nav.settingsIndex, nav.settingsCat) { list.animateScrollToItem((nav.settingsIndex - 2).coerceAtLeast(0)) }
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(AppRepository.DEFAULT_TINT, null, dims, art = false)
+        Row(Modifier.fillMaxSize().padding(top = dims.h * 0.05f)) {
+            Column(Modifier.width(dims.w * 0.3f).padding(start = dims.pad)) {
+                Text("Settings", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+                Spacer(Modifier.height(dims.h * 0.025f))
+                cats.forEachIndexed { i, c ->
+                    val on = i == nav.settingsCat
+                    val f = on && !nav.settingsInRows && nav.overlay == null
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner))
+                            .background(if (f) Ink else if (on) Glass else Color.Transparent)
+                            .clickable { nav.settingsCat = i; nav.settingsIndex = 0; nav.settingsInRows = true }
+                            .padding(horizontal = dims.gap, vertical = dims.h * 0.014f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(catIcon(c), null, tint = if (f) Night else Ink, modifier = Modifier.size(dims.h * 0.048f))
+                        Spacer(Modifier.width(dims.gap * 0.8f))
+                        Text(c.label, color = if (f) Night else if (on) Ink else InkSoft, fontSize = dims.sp(0.035f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            LazyColumn(
+                state = list,
+                contentPadding = PaddingValues(start = dims.gap * 1.5f, end = dims.pad, top = dims.h * 0.1f, bottom = dims.h * 0.22f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                itemsIndexed(items) { i, item ->
+                    val f = nav.settingsInRows && i == nav.settingsIndex && nav.overlay == null
+                    val (label, value, note) = when (item) {
+                        is SettingItem.Row -> describe(nav, item.row)
+                        is SettingItem.Emu -> {
+                            nav.artVersion
+                            val game = nav.visibleGames().firstOrNull { it.platform == item.platform }
+                            Triple(nav.platformNames[item.platform] ?: item.platform, game?.let { nav.chosenPlayer(it)?.second } ?: "None installed", "Emulator for ${nav.platformNames[item.platform] ?: item.platform} games")
+                        }
+                    }
+                    val adjustable = nav.isAdjustable(item)
+                    Column(
+                        rowBg(f, dims).clickable { nav.settingsInRows = true; nav.settingsIndex = i; nav.changeItem(item, 1, pressed = true) }
+                            .padding(horizontal = dims.gap * 1.2f, vertical = dims.h * 0.024f),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(label, color = Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium)
+                                if (note.isNotEmpty()) Text(note, color = InkFaint, fontSize = dims.sp(0.03f))
+                            }
+                            if (value.isNotEmpty()) Text(if (f && adjustable) "‹  $value  ›" else value, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.038f))
+                        }
+                        val level = (item as? SettingItem.Row)?.row?.let { if (it == SettingRow.Volume) nav.volume else if (it == SettingRow.Brightness && nav.rootAvailable) nav.brightness else null }
+                        if (level != null) {
+                            Spacer(Modifier.height(6.dp))
+                            LinearProgressIndicator(progress = { level }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)), color = Ink, trackColor = Glass)
+                        }
+                    }
+                }
+            }
+        }
+        BottomScrim(dims, Modifier.align(Alignment.BottomCenter))
+        HintBar(
+            listOf(confirmGlyph(nav.settings.nintendoLayout) to "Choose", "◀ ▶" to "Change", backGlyph(nav.settings.nintendoLayout) to "Back"),
+            dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
+        )
+    }
+}
+
+/** The d-pad keyboard used by Search, Wi-Fi passwords and the profile name. */
+@Composable
+fun KeyboardView(nav: Nav, kb: Keyboard, focused: Boolean, dims: Dims, modifier: Modifier = Modifier, secret: Boolean = false) {
+    Column(modifier) {
+        Text(
+            (if (secret) "•".repeat(kb.text.length) else kb.text).ifEmpty { " " } + if (focused) "▏" else "",
+            color = Ink, fontSize = dims.sp(0.05f), maxLines = 1,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner)).background(Glass).padding(horizontal = dims.gap, vertical = dims.h * 0.02f),
+        )
+        Spacer(Modifier.height(dims.gap * 0.6f))
+        val key = dims.h * 0.085f
+        Keyboard.ROWS.forEachIndexed { r, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+                row.forEachIndexed { c, _ ->
+                    val f = focused && kb.row == r && kb.col == c
+                    Box(
+                        Modifier.size(key).clip(RoundedCornerShape(8.dp)).background(if (f) Ink else Glass)
+                            .clickable { kb.row = r; kb.col = c; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(kb.keyAt(r, c), color = if (f) Night else Ink, fontSize = dims.sp(0.04f)) }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Keyboard.SPECIAL.forEachIndexed { c, label ->
+                val f = focused && kb.row == Keyboard.ROWS.size && kb.col == c
+                val wide = if (label == Keyboard.SPACE) 4f else 2f
+                Box(
+                    Modifier.height(key).width(key * wide + 4.dp * (wide - 1)).clip(RoundedCornerShape(8.dp))
+                        .background(if (f) Ink else if (label == Keyboard.SHIFT && kb.shift) GlassStrong else Glass)
+                        .clickable { kb.row = Keyboard.ROWS.size; kb.col = c; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) },
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, color = if (f) Night else Ink, fontSize = dims.sp(0.036f)) }
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchScreen(nav: Nav, dims: Dims) {
+    val results = nav.searchResults()
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(AppRepository.DEFAULT_TINT, null, dims, art = false)
+        Row(Modifier.fillMaxSize().padding(start = dims.pad, end = dims.pad, top = dims.h * 0.05f)) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Search, null, tint = Ink, modifier = Modifier.size(dims.h * 0.06f))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Search", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+                }
+                Spacer(Modifier.height(dims.gap * 0.6f))
+                KeyboardView(nav, nav.keyboard, !nav.searchInResults && nav.overlay == null, dims)
+            }
+            Spacer(Modifier.width(dims.gap * 1.5f))
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = dims.h * 0.1f, bottom = dims.h * 0.2f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (results.isEmpty()) item {
+                    Text(if (nav.keyboard.text.isBlank()) "Type a game or app name." else "Nothing matches \"${nav.keyboard.text}\".", color = InkSoft, fontSize = dims.sp(0.038f))
+                }
+                itemsIndexed(results) { i, item ->
+                    val f = nav.searchInResults && i == nav.searchIndex && nav.overlay == null
+                    Row(rowBg(f, dims).clickable { nav.searchInResults = true; nav.searchIndex = i; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) }.padding(dims.gap * 0.6f), verticalAlignment = Alignment.CenterVertically) {
+                        when (item) {
+                            is LibItem.G -> GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), false, dims.h * 0.1f, dims.corner * 0.5f, fit = true)
+                            is LibItem.A -> AppTile(item.app.icon, item.app.tint, false, dims.h * 0.1f, dims.corner * 0.5f)
+                        }
+                        Spacer(Modifier.width(dims.gap))
+                        Column {
+                            Text(when (item) { is LibItem.G -> item.game.title; is LibItem.A -> item.app.label }, color = Ink, fontSize = dims.sp(0.038f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(when (item) { is LibItem.G -> nav.systemName(item.game); is LibItem.A -> item.app.kind.label }, color = InkFaint, fontSize = dims.sp(0.03f))
+                        }
+                    }
+                }
+            }
+        }
+        HintBar(
+            listOf(confirmGlyph(nav.settings.nintendoLayout) to "Type", "X" to "Delete", "☰" to "Results", backGlyph(nav.settings.nintendoLayout) to "Back"),
+            dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
+        )
+    }
+}
+
+fun hours(ms: Long): String {
+    val m = ms / 60_000
+    return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
+}
+
+@Composable
+fun ProfileScreen(nav: Nav, dims: Dims) {
+    val top = nav.playTime.entries.sortedByDescending { it.value }.take(5)
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(0xFF3A5BD9.toInt(), null, dims, art = false)
+        Row(Modifier.fillMaxSize().padding(horizontal = dims.pad, vertical = dims.h * 0.08f)) {
+            Column(Modifier.width(dims.w * 0.32f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(dims.h * 0.3f).clip(CircleShape).background(Color(0xFF3A5BD9)), contentAlignment = Alignment.Center) {
+                    Text(nav.settings.profileName.take(1).uppercase(), color = Ink, fontSize = dims.sp(0.14f), fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(dims.gap))
+                Text(nav.settings.profileName, color = Ink, fontSize = dims.sp(0.06f), fontWeight = FontWeight.Light, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(dims.gap))
+                Pill("Change name", nav.overlay == null, dims, Modifier.clickable { nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) })
+            }
+            Spacer(Modifier.width(dims.gap * 2))
+            Column(Modifier.weight(1f)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+                    Stat("${nav.visibleGames().size}", "games", dims, Modifier.weight(1f))
+                    Stat("${nav.visibleGames().map { it.platform }.distinct().size}", "systems", dims, Modifier.weight(1f))
+                    Stat(hours(nav.totalPlayTime()), "played", dims, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(dims.gap * 1.2f))
+                Text("Most played", color = InkSoft, fontSize = dims.sp(0.036f))
+                Spacer(Modifier.height(6.dp))
+                if (top.isEmpty()) Text("Play something and it shows up here.", color = InkFaint, fontSize = dims.sp(0.034f))
+                top.forEach { (key, ms) ->
+                    val game = nav.games.firstOrNull { it.key == key }
+                    val app = nav.apps.firstOrNull { it.key == key }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        when {
+                            game != null -> GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), false, dims.h * 0.09f, dims.corner * 0.5f, fit = true)
+                            app != null -> AppTile(app.icon, app.tint, false, dims.h * 0.09f, dims.corner * 0.5f)
+                        }
+                        Spacer(Modifier.width(dims.gap))
+                        Text(game?.title ?: app?.label ?: key.substringAfterLast('/'), color = Ink, fontSize = dims.sp(0.036f), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(hours(ms), color = InkSoft, fontSize = dims.sp(0.034f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String, dims: Dims, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(dims.corner)).background(Glass).padding(dims.gap)) {
+        Text(value, color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = InkSoft, fontSize = dims.sp(0.032f))
+    }
+}
+
+@Composable
+fun WifiScreen(nav: Nav, dims: Dims) {
+    ListScreen(nav, dims, "Wi-Fi", if (nav.wifiLoading) "Looking for networks…" else "X looks again") {
+        listRow(0, nav, dims, Icons.Rounded.Wifi, "Wi-Fi", if (nav.wifiOn) "On" else "Off", null)
+        nav.wifiNetworks.forEachIndexed { i, n ->
+            listRow(i + 1, nav, dims, if (n.security == "open") Icons.Rounded.Wifi else Icons.Rounded.Lock, n.ssid,
+                when { n.connected -> "Connected"; n.saved -> "Saved"; else -> "${n.signal}%" },
+                listOfNotNull(if (n.security == "open") "Open" else n.security.uppercase(), if (n.connected) "${n.signal}% signal" else null).joinToString("  ·  "))
+        }
+    }
+}
+
+@Composable
+fun BluetoothScreen(nav: Nav, dims: Dims) {
+    ListScreen(nav, dims, "Bluetooth", "Paired devices") {
+        listRow(0, nav, dims, Icons.Rounded.Bluetooth, "Bluetooth", if (nav.btOn) "On" else "Off", null)
+        listRow(1, nav, dims, Icons.Rounded.Bluetooth, "Pair a new device", "Open", "Uses Android's pairing screen")
+        nav.btDevices.forEachIndexed { i, d -> listRow(i + 2, nav, dims, Icons.Rounded.Bluetooth, d.name, if (d.connected) "Connected" else "Paired", null) }
+    }
+}
+
+@Composable
+private fun ListScreen(nav: Nav, dims: Dims, title: String, note: String, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(AppRepository.DEFAULT_TINT, null, dims, art = false)
+        Column(Modifier.fillMaxSize().padding(horizontal = dims.pad, vertical = dims.h * 0.05f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+                Spacer(Modifier.weight(1f))
+                Text(note, color = InkFaint, fontSize = dims.sp(0.032f))
+            }
+            Spacer(Modifier.height(dims.gap))
+            val scroll = androidx.compose.foundation.rememberScrollState()
+            LaunchedEffect(nav.listIndex) { scroll.animateScrollTo(((nav.listIndex - 2).coerceAtLeast(0) * dims.h.value * 0.16f * 2.5f).toInt()) }
+            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(6.dp)) { content(); Spacer(Modifier.height(dims.h * 0.2f)) }
+        }
+        HintBar(
+            listOf(confirmGlyph(nav.settings.nintendoLayout) to "Choose", backGlyph(nav.settings.nintendoLayout) to "Back"),
+            dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
+        )
+    }
+}
+
+
+@Composable
+private fun listRow(i: Int, nav: Nav, dims: Dims, icon: ImageVector, title: String, value: String, note: String?) {
+    val f = nav.listIndex == i && nav.overlay == null
+    Row(rowBg(f, dims).clickable { nav.listIndex = i; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) }.padding(horizontal = dims.gap * 1.2f, vertical = dims.h * 0.024f), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = Ink, modifier = Modifier.size(dims.h * 0.055f))
+        Spacer(Modifier.width(dims.gap))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!note.isNullOrEmpty()) Text(note, color = InkFaint, fontSize = dims.sp(0.03f))
+        }
+        Text(value, color = if (f) Ink else InkSoft, fontSize = dims.sp(0.038f))
+    }
+}

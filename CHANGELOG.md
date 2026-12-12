@@ -2,6 +2,19 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.5.0
+- Console-style menus throughout:
+  - Press up on Home to reach Search, Settings and your profile in the top bar.
+  - Press down past Play to open the game hub: more games for that system, its emulator, and your play time.
+  - Settings now has sections down the left (Games and emulators, Home screen, Controllers, Sound, Screen, Network, Power and performance, Storage, System).
+- Lumen's own Wi-Fi (scan, enter a password, connect), Bluetooth, volume, brightness, battery and storage pages, so Android's settings are rarely needed (root for Wi-Fi and brightness).
+- "Match Android to Lumen": dark mode and Lumen's blue in Android's own screens (root).
+- Search games and apps with an on-screen keyboard.
+- Profile with your name, play time and most played games. Lumen now tracks play time.
+- "Return to game" at the top of the Quick menu takes you back to what you were playing.
+- Select sorts the game library: name, recently played, recently added or most played.
+- Every system's emulator can be chosen in Settings → Games and emulators.
+
 ## v3.4.2
 - Fixed every game showing up four times (Android treats ROMs, Roms and roms as the same folder).
 - Fixed Genesis / Mega Drive games (.md files) being skipped.

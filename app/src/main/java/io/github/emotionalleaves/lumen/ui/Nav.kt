@@ -17,8 +17,31 @@ import io.github.emotionalleaves.lumen.input.Pad
 import io.github.emotionalleaves.lumen.update.UpdateInfo
 
 enum class Tab(val label: String) { Games("Games"), Media("Media") }
-enum class Screen { Home, Library, Settings, ControllerTest, Cleanup }
-enum class Zone { Row, Actions }
+enum class Screen { Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
+enum class Zone { Top, Row, Actions, Hub }
+enum class TopItem(val label: String) { Search("Search"), Settings("Settings"), Profile("Profile") }
+enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played") }
+
+/** Settings sections, in the order shown down the left side. */
+enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
+    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.BoxArt, SettingRow.EsDe)),
+    Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
+    Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Combo, SettingRow.Test)),
+    Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds)),
+    Screen("Screen", listOf(SettingRow.Brightness, SettingRow.AndroidTheme, SettingRow.Bars)),
+    Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
+    Power("Power and performance", listOf(SettingRow.Battery, SettingRow.HomePerf)),
+    Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.Cleanup)),
+    System("System", listOf(SettingRow.Updates, SettingRow.RootAccess, SettingRow.Handheld, SettingRow.AndroidSettings, SettingRow.About)),
+}
+
+/** A row in Settings: a fixed setting, or the emulator used for one system. */
+sealed interface SettingItem {
+    data class Row(val row: SettingRow) : SettingItem
+    data class Emu(val platform: String) : SettingItem
+}
+
+enum class KbPurpose { WifiPassword, ProfileName }
 enum class Sfx { Move, Select, Back, Open }
 enum class PowerAction(val label: String, val question: String) {
     Sleep("Sleep", "Put the device to sleep?"),
@@ -55,11 +78,11 @@ sealed interface LibItem {
 enum class GameAction { Play, Emulator, Hide }
 
 enum class QuickCard(val label: String) {
-    Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
+    Resume("Return to game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -70,6 +93,7 @@ sealed interface Overlay {
     data class AppMenu(val app: AppEntry) : Overlay
     data class GameMenu(val game: Game) : Overlay
     data class CleanConfirm(val item: CleanupItem) : Overlay
+    data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null) : Overlay
     data class Confirm(val action: PowerAction) : Overlay
 }
 
@@ -102,6 +126,16 @@ interface Effects {
     fun removeApp(item: CleanupItem)
     fun turnOnApp(item: CleanupItem)
     fun askForRoot()
+    fun setVolume(f: Float)
+    fun setBrightness(f: Float)
+    fun setAndroidTheme(on: Boolean)
+    fun loadWifi()
+    fun setWifi(on: Boolean)
+    fun connectWifi(n: io.github.emotionalleaves.lumen.data.WifiNetwork, password: String?)
+    fun loadBluetooth()
+    fun setBluetooth(on: Boolean)
+    fun openBluetoothPairing()
+    fun resumeLast()
 }
 
 /**
@@ -142,6 +176,30 @@ class Nav(private val fx: Effects) {
     var storage by mutableStateOf<Storage?>(null)
     var cleanupIndex by mutableStateOf(0)
     var usageAccess by mutableStateOf(false)
+
+    // Settings and system state shown in Lumen's own Settings
+    var settingsCat by mutableStateOf(0)
+    var settingsInRows by mutableStateOf(false)
+    var volume by mutableStateOf(0.5f)
+    var brightness by mutableStateOf(0.5f)
+    var androidTheme by mutableStateOf(false)
+    var battery by mutableStateOf<io.github.emotionalleaves.lumen.data.BatteryInfo?>(null)
+    var wifiOn by mutableStateOf(false)
+    var wifiNetworks by mutableStateOf<List<io.github.emotionalleaves.lumen.data.WifiNetwork>>(emptyList())
+    var wifiLoading by mutableStateOf(false)
+    var btOn by mutableStateOf(false)
+    var btDevices by mutableStateOf<List<io.github.emotionalleaves.lumen.data.BtDevice>>(emptyList())
+    var listIndex by mutableStateOf(0)
+
+    // Top bar, search, profile, play time
+    var topIndex by mutableStateOf(0)
+    var hubIndex by mutableStateOf(0)
+    val keyboard = Keyboard()
+    var searchInResults by mutableStateOf(false)
+    var searchIndex by mutableStateOf(0)
+    var playTime by mutableStateOf<Map<String, Long>>(emptyMap())
+    var nowPlaying by mutableStateOf<String?>(null)
+    var sortMode by mutableStateOf(SortMode.Name)
 
     var playerOptions: (Game) -> List<Pair<String, String>> = { emptyList() }
     var chosenPlayer: (Game) -> Pair<String, String>? = { null }
@@ -224,20 +282,46 @@ class Nav(private val fx: Effects) {
 
     fun libraryItems(t: LibTab = libTab): List<LibItem> = when (t) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
-        is LibTab.Games -> visibleGames().filter { t.platform == null || it.platform == t.platform }.map { LibItem.G(it) }
+        is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
     }
 
+    fun sortGames(list: List<Game>): List<Game> = when (sortMode) {
+        SortMode.Name -> list
+        SortMode.Recent -> list.sortedByDescending { lastUsed[it.key] ?: 0L }
+        SortMode.Added -> list.sortedByDescending { it.added }
+        SortMode.MostPlayed -> list.sortedByDescending { playTime[it.key] ?: 0L }
+    }
+
+    // ---- Search ----
+    fun searchResults(): List<LibItem> {
+        val q = keyboard.text.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        val g = visibleGames().filter { it.title.lowercase().contains(q) }.map { LibItem.G(it) }
+        val a = visible().filter { it.label.lowercase().contains(q) }.map { LibItem.A(it) }
+        return (g + a).take(30)
+    }
+
+    // ---- Settings ----
+    fun settingItems(cat: SettingsCat = SettingsCat.entries[settingsCat]): List<SettingItem> {
+        val fixed = cat.rows.filter { it != SettingRow.Handheld || handheldSettings }.map { SettingItem.Row(it) }
+        if (cat != SettingsCat.Games) return fixed
+        return fixed + visibleGames().map { it.platform }.distinct().sortedBy { platformNames[it] ?: it }.map { SettingItem.Emu(it) }
+    }
+
+    fun totalPlayTime() = playTime.values.sum()
+
     fun quickCards(): List<QuickCard> = buildList {
+        if (nowPlaying != null) add(QuickCard.Resume)
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
         if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
-        val special = setOf(QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        val special = setOf(QuickCard.Resume, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
         addAll(QuickCard.entries.filter { it !in special })
         if (handheldSettings) add(indexOf(QuickCard.Performance) + 1, QuickCard.Handheld)
         add(indexOf(QuickCard.Performance) + 1, QuickCard.Cleanup)
     }
 
-    fun settingRows(): List<SettingRow> = SettingRow.entries.filter { it != SettingRow.Handheld || handheldSettings }
+    fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
 
     fun gameActions(game: Game): List<GameAction> = listOf(GameAction.Play, GameAction.Emulator, GameAction.Hide)
 
@@ -252,8 +336,9 @@ class Nav(private val fx: Effects) {
 
     // ---- Input --------------------------------------------------------------------------------------
 
-    fun handle(p: Pad) {
+    fun handle(pad: Pad) {
         if (showIntro) { showIntro = false; return }
+        val p = if (pad == Pad.Alt && !(screen == Screen.Library && overlay == null)) Pad.Options else pad
         toast = null
         val o = overlay
         when {
@@ -263,12 +348,30 @@ class Nav(private val fx: Effects) {
             screen == Screen.Settings -> handleSettings(p)
             screen == Screen.ControllerTest -> if (p == Pad.Back || p == Pad.Menu) back()
             screen == Screen.Cleanup -> handleCleanup(p)
+            screen == Screen.Search -> handleSearch(p)
+            screen == Screen.Profile -> handleProfile(p)
+            screen == Screen.Wifi -> handleWifi(p)
+            screen == Screen.Bluetooth -> handleBluetooth(p)
         }
     }
 
     /** The Home button was pressed while Lumen was already the home app: go back to the start. */
     fun goHome() {
         overlay = null; screen = Screen.Home; zone = Zone.Row; homeIndex = 0; tab = Tab.Games
+    }
+
+    fun openScreen(s: Screen) {
+        fx.sound(Sfx.Select); overlay = null
+        when (s) {
+            Screen.Settings -> { settingsCat = 0; settingsInRows = false; settingsIndex = 0 }
+            Screen.Search -> { keyboard.reset(); searchInResults = false; searchIndex = 0 }
+            Screen.Wifi -> { listIndex = 0; fx.loadWifi() }
+            Screen.Bluetooth -> { listIndex = 0; fx.loadBluetooth() }
+            Screen.Cleanup -> { cleanupIndex = 0; fx.loadCleanup() }
+            Screen.ControllerTest -> testLog.clear()
+            else -> {}
+        }
+        screen = s
     }
 
     private fun back() {
@@ -288,7 +391,27 @@ class Nav(private val fx: Effects) {
             }
             Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             else -> when (zone) {
+                Zone.Top -> when (p) {
+                    Pad.Left -> { move(topIndex > 0); topIndex = (topIndex - 1).coerceAtLeast(0) }
+                    Pad.Right -> { move(topIndex < TopItem.entries.lastIndex); topIndex = (topIndex + 1).coerceAtMost(TopItem.entries.lastIndex) }
+                    Pad.Down, Pad.Back -> { zone = Zone.Row; fx.sound(Sfx.Move) }
+                    Pad.Confirm -> when (TopItem.entries[topIndex]) {
+                        TopItem.Search -> openScreen(Screen.Search)
+                        TopItem.Settings -> openScreen(Screen.Settings)
+                        TopItem.Profile -> openScreen(Screen.Profile)
+                    }
+                    else -> {}
+                }
+                Zone.Hub -> when (p) {
+                    Pad.Up, Pad.Back -> { zone = Zone.Actions; fx.sound(Sfx.Move) }
+                    Pad.Left -> { move(hubIndex > 0); hubIndex = (hubIndex - 1).coerceAtLeast(0) }
+                    Pad.Right -> { val last = hubCards(items.getOrNull(homeIndex)).lastIndex; move(hubIndex < last); hubIndex = (hubIndex + 1).coerceAtMost(last) }
+                    Pad.Confirm -> activateHub(items.getOrNull(homeIndex), hubIndex)
+                    Pad.Options -> optionsFor(items.getOrNull(homeIndex))
+                    else -> {}
+                }
                 Zone.Row -> when (p) {
+                    Pad.Up -> { zone = Zone.Top; topIndex = 0; fx.sound(Sfx.Move) }
                     Pad.Left -> { val n = (homeIndex - 1).coerceAtLeast(0); move(n != homeIndex); homeIndex = n }
                     Pad.Right -> { val n = (homeIndex + 1).coerceAtMost(items.lastIndex); move(n != homeIndex); homeIndex = n }
                     Pad.Down -> { zone = Zone.Actions; actionIndex = 0; fx.sound(Sfx.Move) }
@@ -301,6 +424,7 @@ class Nav(private val fx: Effects) {
                     val isApp = items.getOrNull(homeIndex).let { it is HomeItem.AppTile || it is HomeItem.GameTile }
                     when (p) {
                         Pad.Up, Pad.Back -> { zone = Zone.Row; fx.sound(Sfx.Move) }
+                        Pad.Down -> if (hubCards(items.getOrNull(homeIndex)).isNotEmpty()) { zone = Zone.Hub; hubIndex = 0; fx.sound(Sfx.Move) }
                         Pad.Left -> { move(actionIndex != 0); actionIndex = 0 }
                         Pad.Right -> if (isApp) { move(actionIndex != 1); actionIndex = 1 }
                         Pad.Confirm -> if (actionIndex == 1 && isApp) optionsFor(items[homeIndex]) else activateHome(items.getOrNull(homeIndex))
@@ -309,6 +433,31 @@ class Nav(private val fx: Effects) {
                     }
                 }
             }
+        }
+    }
+
+    /** The cards under Play: quick ways into things about the focused game or app. */
+    fun hubCards(item: HomeItem?): List<String> = when (item) {
+        is HomeItem.GameTile -> listOf("More ${systemName(item.game)} games", "Emulator", "Play time")
+        is HomeItem.AppTile -> buildList { add("App info"); if (rootAvailable) add("Performance"); add(if (isOnHome(item.app)) "Remove from Home" else "Add to Home") }
+        else -> emptyList()
+    }
+
+    private fun activateHub(item: HomeItem?, i: Int) {
+        when (item) {
+            is HomeItem.GameTile -> when (i) {
+                0 -> openLibrary(LibTab.Games(item.game.platform, systemName(item.game)))
+                1 -> { openOverlay(Overlay.GameMenu(item.game)); menuIndex = 1 }
+                else -> openScreen(Screen.Profile)
+            }
+            is HomeItem.AppTile -> {
+                val label = hubCards(item).getOrNull(i)
+                openOverlay(Overlay.AppMenu(item.app))
+                menuIndex = appActions(item.app).indexOf(
+                    when (label) { "App info" -> AppAction.Info; "Performance" -> AppAction.Perf; else -> AppAction.TogglePin },
+                ).coerceAtLeast(0)
+            }
+            else -> {}
         }
     }
 
@@ -368,6 +517,10 @@ class Nav(private val fx: Effects) {
             Pad.Up -> if (libIndex >= cols) { libIndex -= cols; fx.sound(Sfx.Move) }
             Pad.Down -> if (libIndex + cols <= items.lastIndex) { libIndex += cols; fx.sound(Sfx.Move) }
                 else if (libIndex / cols < items.lastIndex / cols) { libIndex = items.lastIndex; fx.sound(Sfx.Move) }
+            Pad.Alt -> if (libTab is LibTab.Games) {
+                sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]; libIndex = 0; fx.sound(Sfx.Move)
+                toast = "Sorted by ${sortMode.label.lowercase()}"
+            }
             Pad.Confirm -> activateLib(items.getOrNull(libIndex))
             Pad.Options -> when (val it = items.getOrNull(libIndex)) {
                 is LibItem.A -> openOverlay(Overlay.AppMenu(it.app))
@@ -384,17 +537,39 @@ class Nav(private val fx: Effects) {
     }
 
     private fun handleSettings(p: Pad) {
-        val rows = settingRows()
+        val cats = SettingsCat.entries
+        if (!settingsInRows) {
+            when (p) {
+                Pad.Back -> back()
+                Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
+                Pad.Up -> if (settingsCat > 0) { settingsCat--; settingsIndex = 0; fx.sound(Sfx.Move) }
+                Pad.Down -> if (settingsCat < cats.lastIndex) { settingsCat++; settingsIndex = 0; fx.sound(Sfx.Move) }
+                Pad.Right, Pad.Confirm -> { settingsInRows = true; settingsIndex = 0; fx.sound(Sfx.Move) }
+                else -> {}
+            }
+            return
+        }
+        val items = settingItems()
+        val item = items.getOrNull(settingsIndex)
         when (p) {
-            Pad.Back -> back()
+            Pad.Back -> { settingsInRows = false; fx.sound(Sfx.Back) }
             Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             Pad.Up -> if (settingsIndex > 0) { settingsIndex--; fx.sound(Sfx.Move) }
-            Pad.Down -> if (settingsIndex < rows.lastIndex) { settingsIndex++; fx.sound(Sfx.Move) }
-            Pad.Left -> changeSetting(rows[settingsIndex], -1)
-            Pad.Right -> changeSetting(rows[settingsIndex], +1)
-            Pad.Confirm -> changeSetting(rows[settingsIndex], +1, pressed = true)
+            Pad.Down -> if (settingsIndex < items.lastIndex) { settingsIndex++; fx.sound(Sfx.Move) }
+            Pad.Left -> if (item != null && isAdjustable(item)) changeItem(item, -1) else { settingsInRows = false; fx.sound(Sfx.Move) }
+            Pad.Right -> item?.let { if (isAdjustable(it)) changeItem(it, +1) }
+            Pad.Confirm -> item?.let { changeItem(it, +1, pressed = true) }
             else -> {}
         }
+    }
+
+    fun isAdjustable(item: SettingItem) = item is SettingItem.Emu ||
+        (item as SettingItem.Row).row in setOf(SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds,
+            SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf, SettingRow.AndroidTheme)
+
+    fun changeItem(item: SettingItem, dir: Int, pressed: Boolean = false) = when (item) {
+        is SettingItem.Row -> changeSetting(item.row, dir, pressed)
+        is SettingItem.Emu -> visibleGames().firstOrNull { it.platform == item.platform }?.let { cyclePlayer(it, dir) } ?: Unit
     }
 
     private fun <T> cycle(values: List<T>, current: T, dir: Int): T =
@@ -403,6 +578,17 @@ class Nav(private val fx: Effects) {
     fun changeSetting(row: SettingRow, dir: Int, pressed: Boolean = false) {
         val s = settings
         val new = when (row) {
+            SettingRow.Volume -> { volume = (volume + 0.1f * dir).coerceIn(0f, 1f).let { if (pressed) volume else it }; fx.setVolume(volume); fx.sound(Sfx.Move); null }
+            SettingRow.Brightness -> {
+                if (!rootAvailable) toast = "Needs root"
+                else if (!pressed) { brightness = (brightness + 0.1f * dir).coerceIn(0.05f, 1f); fx.setBrightness(brightness); fx.sound(Sfx.Move) }
+                null
+            }
+            SettingRow.AndroidTheme -> { if (!rootAvailable) toast = "Needs root" else { androidTheme = !androidTheme; fx.setAndroidTheme(androidTheme); fx.sound(Sfx.Move) }; null }
+            SettingRow.Wifi -> { if (pressed) openScreen(Screen.Wifi); null }
+            SettingRow.Bluetooth -> { if (pressed) openScreen(Screen.Bluetooth); null }
+            SettingRow.Battery, SettingRow.StorageInfo -> null
+            SettingRow.AndroidSettings -> { if (pressed) { fx.sound(Sfx.Select); fx.openAndroidSettings() }; null }
             SettingRow.Layout -> s.copy(nintendoLayout = !s.nintendoLayout)
             SettingRow.Sounds -> s.copy(sounds = !s.sounds)
             SettingRow.Intro -> s.copy(intro = !s.intro)
@@ -410,7 +596,7 @@ class Nav(private val fx: Effects) {
             SettingRow.Combo -> if (rootAvailable) s.copy(combo = cycle(Combo.entries, s.combo, dir)) else { toast = "Needs root"; null }
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
-            SettingRow.Cleanup -> { if (pressed) openCleanup(); null }
+            SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
             SettingRow.Games -> { if (pressed) { fx.sound(Sfx.Select); toast = "Looking for games…"; fx.rescanGames() }; null }
             SettingRow.BoxArt -> s.copy(boxArt = !s.boxArt)
             SettingRow.Handheld -> { if (pressed) { fx.sound(Sfx.Select); fx.openHandheldSettings() }; null }
@@ -421,7 +607,7 @@ class Nav(private val fx: Effects) {
                 null
             }
             SettingRow.Updates -> { if (pressed) { fx.sound(Sfx.Select); toast = "Checking for updates…"; fx.checkUpdates() }; null }
-            SettingRow.Test -> { if (pressed) { fx.sound(Sfx.Select); testLog.clear(); screen = Screen.ControllerTest }; null }
+            SettingRow.Test -> { if (pressed) openScreen(Screen.ControllerTest); null }
             SettingRow.About -> null
         }
         if (new != null && new != s) {
@@ -440,6 +626,7 @@ class Nav(private val fx: Effects) {
             is Overlay.AppMenu -> menuIndex = 0
             is Overlay.GameMenu -> menuIndex = 0
             is Overlay.CleanConfirm -> confirmIndex = 1
+            is Overlay.Keys -> keyboard.reset(if (o.purpose == KbPurpose.ProfileName) settings.profileName else "")
             is Overlay.Confirm -> confirmIndex = 1
         }
         overlay = o
@@ -496,6 +683,18 @@ class Nav(private val fx: Effects) {
                     else -> {}
                 }
             }
+            is Overlay.Keys -> when (keyboard.handle(p)) {
+                Keyboard.Result.Done -> {
+                    overlay = null; fx.sound(Sfx.Select)
+                    when (o.purpose) {
+                        KbPurpose.WifiPassword -> o.wifi?.let { toast = "Connecting to ${it.ssid}…"; fx.connectWifi(it, keyboard.text) }
+                        KbPurpose.ProfileName -> keyboard.text.trim().takeIf { it.isNotEmpty() }?.let { settings = settings.copy(profileName = it.take(20)); fx.settingsChanged(settings) }
+                    }
+                }
+                Keyboard.Result.Cancel -> { overlay = null; fx.sound(Sfx.Back) }
+                Keyboard.Result.Changed -> fx.sound(Sfx.Move)
+                else -> fx.sound(Sfx.Move)
+            }
             is Overlay.CleanConfirm -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
@@ -544,15 +743,83 @@ class Nav(private val fx: Effects) {
         when (c) {
             QuickCard.Update -> { overlay = null; toast = "Downloading update…"; fx.installUpdate() }
             QuickCard.SetHome -> { overlay = null; fx.openHomeSettings() }
+            QuickCard.Resume -> { overlay = null; fx.resumeLast() }
             QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
             QuickCard.Cleanup -> { overlay = null; openCleanup() }
             QuickCard.Handheld -> { overlay = null; fx.openHandheldSettings() }
             QuickCard.Power -> openOverlay(Overlay.Power)
             QuickCard.Performance -> openOverlay(Overlay.Perf)
-            QuickCard.Wifi -> { overlay = null; fx.openWifi() }
-            QuickCard.LumenSettings -> { overlay = null; settingsIndex = 0; screen = Screen.Settings }
+            QuickCard.Wifi -> if (rootAvailable) openScreen(Screen.Wifi) else { overlay = null; fx.openWifi() }
+            QuickCard.LumenSettings -> openScreen(Screen.Settings)
             QuickCard.AndroidSettings -> { overlay = null; fx.openAndroidSettings() }
-            QuickCard.ControllerTest -> { overlay = null; testLog.clear(); screen = Screen.ControllerTest }
+            QuickCard.ControllerTest -> openScreen(Screen.ControllerTest)
+        }
+    }
+
+    private fun handleSearch(p: Pad) {
+        if (!searchInResults) {
+            when (keyboard.handle(p)) {
+                Keyboard.Result.Cancel -> back()
+                Keyboard.Result.ExitRight, Keyboard.Result.Done -> if (searchResults().isNotEmpty()) { searchInResults = true; searchIndex = 0; fx.sound(Sfx.Move) }
+                Keyboard.Result.Changed -> { searchIndex = 0; fx.sound(Sfx.Move) }
+                else -> fx.sound(Sfx.Move)
+            }
+            return
+        }
+        val results = searchResults()
+        when (p) {
+            Pad.Back, Pad.Left -> { searchInResults = false; fx.sound(Sfx.Move) }
+            Pad.Up -> if (searchIndex > 0) { searchIndex--; fx.sound(Sfx.Move) }
+            Pad.Down -> if (searchIndex < results.lastIndex) { searchIndex++; fx.sound(Sfx.Move) }
+            Pad.Confirm -> activateLib(results.getOrNull(searchIndex))
+            Pad.Options -> when (val it = results.getOrNull(searchIndex)) {
+                is LibItem.A -> openOverlay(Overlay.AppMenu(it.app)); is LibItem.G -> openOverlay(Overlay.GameMenu(it.game)); null -> {}
+            }
+            else -> {}
+        }
+    }
+
+    private fun handleProfile(p: Pad) = when (p) {
+        Pad.Back -> back()
+        Pad.Confirm -> openOverlay(Overlay.Keys(KbPurpose.ProfileName))
+        Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
+        else -> {}
+    }
+
+    /** Row 0 turns Wi-Fi on or off; the networks follow. */
+    private fun handleWifi(p: Pad) {
+        val last = wifiNetworks.size
+        when (p) {
+            Pad.Back -> { fx.sound(Sfx.Back); screen = Screen.Settings }
+            Pad.Up -> if (listIndex > 0) { listIndex--; fx.sound(Sfx.Move) }
+            Pad.Down -> if (listIndex < last) { listIndex++; fx.sound(Sfx.Move) }
+            Pad.Options -> { fx.sound(Sfx.Select); fx.loadWifi() }
+            Pad.Confirm -> if (listIndex == 0) { wifiOn = !wifiOn; fx.setWifi(wifiOn); fx.sound(Sfx.Select) } else {
+                val n = wifiNetworks.getOrNull(listIndex - 1) ?: return
+                when {
+                    n.connected -> toast = "Connected to ${n.ssid}"
+                    n.security == "eap" -> toast = "Work and school networks need Android settings"
+                    n.security == "open" || n.saved -> { fx.sound(Sfx.Select); toast = "Connecting to ${n.ssid}…"; fx.connectWifi(n, null) }
+                    else -> openOverlay(Overlay.Keys(KbPurpose.WifiPassword, n))
+                }
+            }
+            else -> {}
+        }
+    }
+
+    /** Row 0 turns Bluetooth on or off, row 1 pairs something new, then paired devices. */
+    private fun handleBluetooth(p: Pad) {
+        val last = btDevices.size + 1
+        when (p) {
+            Pad.Back -> { fx.sound(Sfx.Back); screen = Screen.Settings }
+            Pad.Up -> if (listIndex > 0) { listIndex--; fx.sound(Sfx.Move) }
+            Pad.Down -> if (listIndex < last) { listIndex++; fx.sound(Sfx.Move) }
+            Pad.Confirm -> when (listIndex) {
+                0 -> { btOn = !btOn; fx.setBluetooth(btOn); fx.sound(Sfx.Select) }
+                1 -> { fx.sound(Sfx.Select); fx.openBluetoothPairing() }
+                else -> {}
+            }
+            else -> {}
         }
     }
 

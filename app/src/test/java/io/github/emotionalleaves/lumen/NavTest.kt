@@ -60,6 +60,19 @@ class FakeFx : Effects {
     override fun removeApp(item: io.github.emotionalleaves.lumen.data.CleanupItem) { removed += item.pkg }
     override fun turnOnApp(item: io.github.emotionalleaves.lumen.data.CleanupItem) {}
     override fun askForRoot() {}
+    var volumeSet: Float? = null
+    var wifiConnect: Pair<String, String?>? = null
+    var resumed = 0
+    override fun setVolume(f: Float) { volumeSet = f }
+    override fun setBrightness(f: Float) {}
+    override fun setAndroidTheme(on: Boolean) {}
+    override fun loadWifi() {}
+    override fun setWifi(on: Boolean) {}
+    override fun connectWifi(n: io.github.emotionalleaves.lumen.data.WifiNetwork, password: String?) { wifiConnect = n.ssid to password }
+    override fun loadBluetooth() {}
+    override fun setBluetooth(on: Boolean) {}
+    override fun openBluetoothPairing() {}
+    override fun resumeLast() { resumed++ }
     override fun installUpdate() {}
     override fun checkUpdates() {}
     override fun settingsChanged(s: Settings) { settings = s }
@@ -278,6 +291,84 @@ class NavTest {
         assertEquals(listOf("com.junk"), fx.removed)
         keys(Pad.Up, Pad.Confirm)
         assertEquals("Still working on the last one…", nav.toast)
+    }
+
+    @Test fun upReachesSearchSettingsAndProfile() {
+        keys(Pad.Up)
+        assertEquals(Zone.Top, nav.zone)
+        keys(Pad.Confirm)
+        assertEquals(Screen.Search, nav.screen)
+        keys(Pad.Back)
+        assertEquals(Screen.Home, nav.screen)
+        keys(Pad.Up, Pad.Right, Pad.Confirm)
+        assertEquals(Screen.Settings, nav.screen)
+        keys(Pad.Back, Pad.Up, Pad.Right, Pad.Right, Pad.Confirm)
+        assertEquals(Screen.Profile, nav.screen)
+    }
+
+    @Test fun settingsHasSectionsAndSliders() {
+        nav.openScreen(Screen.Settings)
+        assertFalse(nav.settingsInRows)
+        keys(Pad.Down, Pad.Down, Pad.Down) // Sound
+        assertEquals(io.github.emotionalleaves.lumen.ui.SettingsCat.Sound, io.github.emotionalleaves.lumen.ui.SettingsCat.entries[nav.settingsCat])
+        keys(Pad.Right)
+        assertTrue(nav.settingsInRows)
+        nav.volume = 0.5f
+        keys(Pad.Right)
+        assertEquals(0.6f, fx.volumeSet!!, 0.001f)
+        keys(Pad.Down, Pad.Back)
+        assertFalse(nav.settingsInRows)
+        keys(Pad.Back)
+        assertEquals(Screen.Home, nav.screen)
+    }
+
+    @Test fun searchTypesAndFindsGames() {
+        nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
+        nav.openScreen(Screen.Search)
+        // Row 1 starts at "q": move to "m" on the bottom letter row (z x c v b n m).
+        keys(Pad.Down, Pad.Down, Pad.Right, Pad.Right, Pad.Right, Pad.Right, Pad.Right, Pad.Right, Pad.Confirm)
+        assertEquals("m", nav.keyboard.text)
+        assertEquals(2, nav.searchResults().count { it is io.github.emotionalleaves.lumen.ui.LibItem.G })
+        keys(Pad.Menu) // jump to the results
+        assertTrue(nav.searchInResults)
+        keys(Pad.Confirm)
+        assertEquals(listOf("Metroid Fusion"), fx.gamesLaunched)
+    }
+
+    @Test fun hubSitsUnderPlay() {
+        val game = g("Alpha", "snes")
+        nav.games = listOf(game)
+        keys(Pad.Down, Pad.Down)
+        assertEquals(Zone.Hub, nav.zone)
+        keys(Pad.Confirm)
+        assertEquals(Screen.Library, nav.screen)
+        assertEquals(io.github.emotionalleaves.lumen.ui.LibTab.Games("snes", "SNES".takeIf { false } ?: "SNES".let { nav.systemName(game) }), nav.libTab)
+    }
+
+    @Test fun selectSortsTheLibrary() {
+        nav.games = listOf(g("Alpha", "snes", added = 1), g("Beta", "snes", added = 5))
+        nav.openLibrary(nav.libTabs().first())
+        assertEquals("Alpha", (nav.libraryItems()[0] as io.github.emotionalleaves.lumen.ui.LibItem.G).game.title)
+        keys(Pad.Alt, Pad.Alt) // Recently played, then Recently added
+        assertEquals(io.github.emotionalleaves.lumen.ui.SortMode.Added, nav.sortMode)
+        assertEquals("Beta", (nav.libraryItems()[0] as io.github.emotionalleaves.lumen.ui.LibItem.G).game.title)
+    }
+
+    @Test fun wifiAsksForAPassword() {
+        nav.rootAvailable = true
+        nav.openScreen(Screen.Wifi)
+        nav.wifiNetworks = listOf(io.github.emotionalleaves.lumen.data.WifiNetwork("Home", 80, "wpa2"))
+        keys(Pad.Down, Pad.Confirm)
+        assertTrue(nav.overlay is Overlay.Keys)
+        keys(Pad.Confirm, Pad.Menu) // types "q", then finishes
+        assertEquals("Home" to "q", fx.wifiConnect)
+    }
+
+    @Test fun returnToGameShowsAfterPlaying() {
+        nav.nowPlaying = "Alpha"
+        assertEquals(QuickCard.Resume, nav.quickCards()[0])
+        keys(Pad.Menu, Pad.Confirm)
+        assertEquals(1, fx.resumed)
     }
 
     @Test fun anyPressSkipsTheIntro() {

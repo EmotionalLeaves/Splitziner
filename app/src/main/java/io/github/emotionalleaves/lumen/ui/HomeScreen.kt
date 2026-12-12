@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,11 +36,14 @@ import androidx.compose.material.icons.rounded.Battery5Bar
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,12 +74,16 @@ fun HomeScreen(nav: Nav, dims: Dims) {
         HeroBackground(tint, focusedApp?.icon, dims, art = !esFocused, photo = photo)
         if (esFocused) CoverFan(nav.esRecent, dims, Modifier.align(Alignment.BottomEnd))
 
-        Column(Modifier.fillMaxSize()) {
+        // Moving down into the game hub slides the page up, like scrolling a console's home screen.
+        val lift by androidx.compose.animation.core.animateDpAsState(if (nav.zone == Zone.Hub) -(dims.h * 0.42f) else 0.dp, androidx.compose.animation.core.tween(320), label = "lift")
+        Column(Modifier.fillMaxSize().offset(y = lift)) {
             TopBar(nav, dims)
             Spacer(Modifier.height(dims.h * 0.03f))
             TileRow(nav, items, dims)
             Spacer(Modifier.height(dims.h * 0.035f))
             Details(nav, focused, dims)
+            Spacer(Modifier.height(dims.h * 0.08f))
+            Hub(nav, focused, dims)
         }
 
         HintBar(
@@ -84,6 +92,7 @@ fun HomeScreen(nav: Nav, dims: Dims) {
                 "X" to "Options",
                 "☰" to "Quick menu",
                 "L1 R1" to "Games / Media",
+                "▲" to "Search · Settings",
             ),
             dims,
             Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
@@ -114,6 +123,11 @@ private fun TopBar(nav: Nav, dims: Dims) {
             }
         }
         Spacer(Modifier.weight(1f))
+        val topOn = nav.zone == Zone.Top && nav.overlay == null
+        TopButton(Icons.Rounded.Search, topOn && nav.topIndex == 0, dims) { nav.zone = Zone.Top; nav.topIndex = 0; nav.tap(Pad.Confirm) }
+        Spacer(Modifier.width(dims.gap * 0.6f))
+        TopButton(Icons.Rounded.Settings, topOn && nav.topIndex == 1, dims) { nav.zone = Zone.Top; nav.topIndex = 1; nav.tap(Pad.Confirm) }
+        Spacer(Modifier.width(dims.gap))
         if (nav.update != null) {
             Row(
                 Modifier.clip(RoundedCornerShape(50)).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -125,8 +139,11 @@ private fun TopBar(nav: Nav, dims: Dims) {
             }
             Spacer(Modifier.width(dims.gap))
         }
+        val profileOn = topOn && nav.topIndex == 2
         Box(
-            Modifier.size(dims.h * 0.075f).clip(CircleShape).background(Color(0xFF3A5BD9)),
+            Modifier.size(dims.h * 0.075f).clip(CircleShape).background(Color(0xFF3A5BD9))
+                .border(if (profileOn) 2.5.dp else 0.dp, if (profileOn) Ink else Color.Transparent, CircleShape)
+                .clickable { nav.zone = Zone.Top; nav.topIndex = 2; nav.tap(Pad.Confirm) },
             contentAlignment = Alignment.Center,
         ) { Text(nav.settings.profileName.take(1).uppercase(), color = Ink, fontWeight = FontWeight.Bold, fontSize = dims.sp(0.036f)) }
         Spacer(Modifier.width(dims.gap))
@@ -303,6 +320,50 @@ private fun CoverFan(games: List<EsGame>, dims: Dims, modifier: Modifier) {
                     .shadow(18.dp, RoundedCornerShape(dims.corner * 0.5f))
                     .clip(RoundedCornerShape(dims.corner * 0.5f)),
             )
+        }
+    }
+}
+
+@Composable
+private fun TopButton(icon: androidx.compose.ui.graphics.vector.ImageVector, focused: Boolean, dims: Dims, onClick: () -> Unit) {
+    Box(
+        Modifier.size(dims.h * 0.075f).clip(CircleShape).background(if (focused) Ink else Color.Transparent).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = if (focused) Night else InkSoft, modifier = Modifier.size(dims.h * 0.05f)) }
+}
+
+/** Cards under the Play button: more of the same system, the emulator, play time; or app shortcuts. */
+@Composable
+private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
+    val cards = nav.hubCards(item)
+    if (cards.isEmpty()) return
+    Row(Modifier.padding(horizontal = dims.pad), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+        cards.forEachIndexed { i, label ->
+            val f = nav.zone == Zone.Hub && nav.hubIndex == i && nav.overlay == null
+            val value = when (item) {
+                is HomeItem.GameTile -> when (i) {
+                    0 -> "${nav.visibleGames().count { it.platform == item.game.platform }} games"
+                    1 -> nav.chosenPlayer(item.game)?.second ?: "None installed"
+                    else -> nav.playTime[item.game.key]?.let { hours(it) } ?: "Not played yet"
+                }
+                is HomeItem.AppTile -> when (label) {
+                    "Performance" -> (nav.perfModes[item.app.key] ?: PerfMode.Default).label
+                    "App info" -> item.app.kind.label
+                    else -> ""
+                }
+                else -> ""
+            }
+            Column(
+                Modifier.width(dims.w * 0.26f).height(dims.h * 0.24f).clip(RoundedCornerShape(dims.corner))
+                    .background(if (f) Ink else Glass)
+                    .border(1.dp, if (f) Ink else Color(0x22FFFFFF), RoundedCornerShape(dims.corner))
+                    .clickable { nav.zone = Zone.Hub; nav.hubIndex = i; nav.tap(Pad.Confirm) }
+                    .padding(dims.gap),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(label, color = if (f) Night.copy(alpha = 0.7f) else InkSoft, fontSize = dims.sp(0.032f), maxLines = 2)
+                Text(value, color = if (f) Night else Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

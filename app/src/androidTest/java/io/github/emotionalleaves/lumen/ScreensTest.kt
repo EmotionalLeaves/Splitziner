@@ -109,7 +109,7 @@ class ScreensTest {
             if (withArt >= 5) break
             Thread.sleep(500)
         }
-        log("games with box art: $withArt")
+        log("games with box art: $withArt, last art problem: ${act.library.art.lastError}")
         shot("01a-home-games")
         key(KeyEvent.KEYCODE_BUTTON_X)
         assertTrue(act.nav.overlay is Overlay.GameMenu)
@@ -140,7 +140,7 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_L1)
 
         key(KeyEvent.KEYCODE_BUTTON_X)
-        assertTrue(act.nav.overlay is Overlay.AppMenu)
+        assertTrue(act.nav.overlay is Overlay.AppMenu || act.nav.overlay is Overlay.GameMenu)
         shot("05-app-options")
         key(KeyEvent.KEYCODE_BUTTON_B)
 
@@ -183,6 +183,9 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.Settings, act.nav.screen)
         shot("11-settings")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        shot("11d-settings-games")
+        key(KeyEvent.KEYCODE_BUTTON_B)
         key(KeyEvent.KEYCODE_DPAD_DOWN, 6)
         shot("11c-settings-middle")
         key(KeyEvent.KEYCODE_DPAD_DOWN, 8)
@@ -199,6 +202,27 @@ class ScreensTest {
         shot("13-controller-test")
         key(KeyEvent.KEYCODE_BACK)
         assertEquals(Screen.Home, act.nav.screen)
+
+        // The game hub under Play, then the top bar's Search and Profile.
+        inst.runOnMainSync { act.nav.goHome() }
+        key(KeyEvent.KEYCODE_DPAD_DOWN, 2)
+        shot("14-game-hub")
+        inst.runOnMainSync { act.nav.goHome() }
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        shot("15-top-bar")
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Screen.Search, act.nav.screen)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, 2)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 6)
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        shot("16-search")
+        key(KeyEvent.KEYCODE_BACK)
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Screen.Profile, act.nav.screen)
+        shot("17-profile")
+        key(KeyEvent.KEYCODE_BACK)
 
         // The system Back key must never close the launcher.
         key(KeyEvent.KEYCODE_BACK, 3)

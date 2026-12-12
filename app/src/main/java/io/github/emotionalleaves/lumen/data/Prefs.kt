@@ -81,6 +81,13 @@ class Prefs(context: Context) {
     fun players(): Map<String, String> = readMap("players") { it.toString() }
     fun setPlayer(platform: String, playerId: String) = writeMap("players", players() + (platform to playerId))
 
+    fun playTime(): Map<String, Long> = readMap("playTime") { it.toString().toLongOrNull() ?: 0L }
+    fun addPlayTime(key: String, ms: Long) = writeMap("playTime", playTime().let { it + (key to (it[key] ?: 0L) + ms) })
+
+    var androidTheme: Boolean
+        get() = sp.getBoolean("androidTheme", false)
+        set(v) = sp.edit().putBoolean("androidTheme", v).apply()
+
     var autoHomeDone: Boolean
         get() = sp.getBoolean("autoHomeDone", false)
         set(v) = sp.edit().putBoolean("autoHomeDone", v).apply()

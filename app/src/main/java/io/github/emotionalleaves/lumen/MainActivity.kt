@@ -75,8 +75,11 @@ class MainActivity : ComponentActivity(), Effects {
     private var esJob: Job? = null
     private var watchJob: Job? = null
     private lateinit var esde: EsDe
-    private lateinit var library: GameLibrary
+    internal lateinit var library: GameLibrary
     private lateinit var cleanup: Cleanup
+    private lateinit var system: io.github.emotionalleaves.lumen.data.SystemControls
+    /** What was last started from Lumen, for play time and "Return to game". */
+    private var session: Triple<String, Long, Intent>? = null
     private var scanJob: Job? = null
     private var prefetchJob: Job? = null
     private var lastScanAt = 0L
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity(), Effects {
         esde = EsDe(this)
         library = GameLibrary(this)
         cleanup = Cleanup(this)
+        system = io.github.emotionalleaves.lumen.data.SystemControls(this)
         nav = Nav(this)
         updater = Updater(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME)
 
@@ -110,6 +114,8 @@ class MainActivity : ComponentActivity(), Effects {
         nav.unpinned = prefs.unpinned()
         nav.hidden = prefs.hidden()
         nav.perfModes = prefs.perfModes()
+        nav.playTime = prefs.playTime()
+        nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName }
         library.art.downloads = nav.settings.boxArt
         nav.playerOptions = { g ->
@@ -195,6 +201,8 @@ class MainActivity : ComponentActivity(), Effects {
         nav.settleAfterLaunch()
         refreshEsDe()
         nav.isDefaultHome = isDefaultHome()
+        endSession()
+        refreshSystemState()
         val access = library.hasFileAccess()
         if (access != nav.fileAccess || System.currentTimeMillis() - lastScanAt > 3 * 60_000) { nav.fileAccess = access; rescanGames(quiet = true) }
         val perf = nav.settings.homePerf
@@ -249,6 +257,7 @@ class MainActivity : ComponentActivity(), Effects {
                         withContext(Dispatchers.Main) { nav.isDefaultHome = true; nav.toast = "Lumen is now your home screen" }
                     }
                 }
+                if (prefs.androidTheme) system.setAndroidTheme(true)
                 if (s.combo != io.github.emotionalleaves.lumen.data.Combo.Off && !Root.comboRunning()) Root.startCombo(this@MainActivity, s.combo)
                 if (s.hideBarsEverywhere && Root.globalImmersiveSupported) Root.setImmersiveEverywhere(true)
             }
@@ -261,6 +270,93 @@ class MainActivity : ComponentActivity(), Effects {
             rescanGames(quiet = true)
         }
     }
+
+    // ---- Sessions: play time and "Return to game" ---------------------------------------------------
+
+    private fun startSession(key: String, title: String, intent: Intent) {
+        session = Triple(key, System.currentTimeMillis(), intent)
+        nav.nowPlaying = title
+    }
+
+    /** Back in Lumen: count the time since the launch as play time (up to 12 hours, at least a minute). */
+    private fun endSession() {
+        val (key, at, _) = session ?: return
+        val ms = System.currentTimeMillis() - at
+        if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
+        session = session?.copy(second = System.currentTimeMillis())
+    }
+
+    override fun resumeLast() {
+        val (_, _, intent) = session ?: return
+        val pkg = intent.component?.packageName ?: return
+        // Bring the running emulator back to the front without restarting the game.
+        val front = packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        session = session?.copy(second = System.currentTimeMillis())
+        try { startActivity(front ?: intent) } catch (e: Exception) { nav.toast = "Couldn't go back to ${nav.nowPlaying}" }
+    }
+
+    // ---- System controls --------------------------------------------------------------------------
+
+    private fun refreshSystemState() {
+        lifecycleScope.launch {
+            val st = withContext(Dispatchers.IO) {
+                listOf(system.volume(), system.brightness(), system.battery(), cleanup.storage(), system.bluetoothEnabled(), if (nav.rootAvailable) system.wifiEnabled() else true)
+            }
+            nav.volume = st[0] as Float; nav.brightness = st[1] as Float
+            nav.battery = st[2] as io.github.emotionalleaves.lumen.data.BatteryInfo
+            nav.storage = st[3] as io.github.emotionalleaves.lumen.data.Storage
+            nav.btOn = st[4] as Boolean; nav.wifiOn = st[5] as Boolean
+        }
+    }
+
+    override fun setVolume(f: Float) = system.setVolume(f)
+    override fun setBrightness(f: Float) { lifecycleScope.launch(Dispatchers.IO) { system.setBrightness(f) } }
+    override fun setAndroidTheme(on: Boolean) {
+        prefs.androidTheme = on
+        lifecycleScope.launch(Dispatchers.IO) {
+            val r = system.setAndroidTheme(on)
+            withContext(Dispatchers.Main) { nav.toast = if (r.ok) (if (on) "Android now matches Lumen" else "Android's own colors are back") else "Couldn't change Android's theme" }
+        }
+    }
+
+    override fun loadWifi() {
+        if (!nav.rootAvailable) { openWifi(); nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Settings; return }
+        lifecycleScope.launch {
+            nav.wifiLoading = true
+            val (on, list) = withContext(Dispatchers.IO) { system.wifiEnabled().let { it to if (it) system.wifiScan() else emptyList() } }
+            nav.wifiOn = on; nav.wifiNetworks = list; nav.wifiLoading = false
+        }
+    }
+
+    override fun setWifi(on: Boolean) {
+        lifecycleScope.launch { withContext(Dispatchers.IO) { system.setWifi(on) }; delay(1500); loadWifi() }
+    }
+
+    override fun connectWifi(n: io.github.emotionalleaves.lumen.data.WifiNetwork, password: String?) {
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { system.connect(n, password) }
+            delay(4000)
+            loadWifi()
+            if (!r.ok) nav.toast = "Couldn't connect to ${n.ssid}"
+        }
+    }
+
+    override fun loadBluetooth() {
+        lifecycleScope.launch {
+            val (on, list) = withContext(Dispatchers.IO) { system.bluetoothEnabled() to system.pairedDevices() }
+            nav.btOn = on; nav.btDevices = list
+        }
+    }
+
+    override fun setBluetooth(on: Boolean) {
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { system.setBluetooth(on) }
+            if (!r.ok) { nav.toast = "Opening Android's Bluetooth settings"; open(Intent(AndroidSettings.ACTION_BLUETOOTH_SETTINGS)) }
+            delay(1500); loadBluetooth()
+        }
+    }
+
+    override fun openBluetoothPairing() = open(Intent(AndroidSettings.ACTION_BLUETOOTH_SETTINGS))
 
     // ---- Games ------------------------------------------------------------------------------------
 
@@ -374,6 +470,7 @@ class MainActivity : ComponentActivity(), Effects {
             }
             try {
                 startActivity(intent)
+                startSession(game.key, game.title, intent)
             } catch (e: Exception) {
                 nav.toast = "${player.name} couldn't open ${game.title}"
             }
@@ -552,7 +649,9 @@ class MainActivity : ComponentActivity(), Effects {
             lifecycleScope.launch(Dispatchers.IO) { Root.applyPerf(mode) }
         }
         try {
-            startActivity(repo.launchIntent(app))
+            val intent = repo.launchIntent(app)
+            startActivity(intent)
+            if (app.kind != io.github.emotionalleaves.lumen.data.Kind.App) startSession(app.key, app.label, intent)
         } catch (e: Exception) {
             nav.toast = "Couldn't open ${app.label}"
             reloadApps()

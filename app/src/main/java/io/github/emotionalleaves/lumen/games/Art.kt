@@ -60,13 +60,20 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         return null
     }
 
+    /** The last download problem, for diagnosing art that never shows up. */
+    @Volatile var lastError: String? = null
+
     private fun download(url: String, to: File): Boolean = runCatching {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 10000 }
-        if (c.responseCode != 200) return false
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 6000; readTimeout = 10000; instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Lumen/3 (Android game launcher; +https://github.com/EmotionalLeaves/Splitziner)")
+            setRequestProperty("Accept", "image/png,image/*")
+        }
+        if (c.responseCode != 200) { lastError = "HTTP ${c.responseCode} for $url"; return false }
         val tmp = File(to.parentFile, to.name + ".part")
         c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }
         tmp.length() > 0 && tmp.renameTo(to)
-    }.getOrDefault(false)
+    }.getOrElse { lastError = "${it.javaClass.simpleName}: ${it.message} for $url"; false }
 
     private fun decode(f: File, maxSize: Int): ImageBitmap? = runCatching {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }

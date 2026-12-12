@@ -87,6 +87,10 @@ fun LumenApp(nav: Nav) {
             Screen.Settings -> SettingsScreen(nav, dims)
             Screen.ControllerTest -> ControllerTestScreen(nav, dims)
             Screen.Cleanup -> CleanupScreen(nav, dims)
+            Screen.Search -> SearchScreen(nav, dims)
+            Screen.Profile -> ProfileScreen(nav, dims)
+            Screen.Wifi -> WifiScreen(nav, dims)
+            Screen.Bluetooth -> BluetoothScreen(nav, dims)
         }
 
         val o = nav.overlay
@@ -122,6 +126,17 @@ fun LumenApp(nav: Nav) {
             Overlay.Perf -> CenterPanel(dims) { PerfPanel(nav, dims) }
             is Overlay.Confirm -> CenterPanel(dims) { ConfirmPanel(nav, o, dims) }
             is Overlay.CleanConfirm -> CenterPanel(dims) { CleanConfirmPanel(nav, o, dims) }
+            is Overlay.Keys -> Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (o.purpose == KbPurpose.WifiPassword) "Password for ${o.wifi?.ssid}" else "Your name",
+                        color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold,
+                    )
+                    Text("X deletes  ·  Start or Done finishes  ·  ${backGlyph(nav.settings.nintendoLayout)} cancels", color = InkSoft, fontSize = dims.sp(0.032f))
+                    Spacer(Modifier.height(dims.gap))
+                    KeyboardView(nav, nav.keyboard, true, dims, secret = false)
+                }
+            }
             else -> {}
         }
 
@@ -146,6 +161,7 @@ private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
 }
 
 private fun quickIcon(c: QuickCard): ImageVector = when (c) {
+    QuickCard.Resume -> Icons.Rounded.PlayArrow
     QuickCard.Update -> Icons.Rounded.SystemUpdate
     QuickCard.SetHome -> Icons.Rounded.Home
     QuickCard.FindGames -> Icons.Rounded.FolderOpen
@@ -203,7 +219,7 @@ private fun QuickMenu(nav: Nav, dims: Dims) {
                 ) {
                     Icon(quickIcon(c), null, tint = if (f) Night else Ink, modifier = Modifier.size(dims.h * 0.07f))
                     Text(
-                        if (c == QuickCard.Update) "Update to v${nav.update?.version}" else c.label,
+                        when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; else -> c.label },
                         color = if (f) Night else Ink, fontSize = dims.sp(0.034f), fontWeight = FontWeight.Medium, maxLines = 2,
                     )
                 }
