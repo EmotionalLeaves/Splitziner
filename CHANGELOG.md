@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.7.1
+- With root, every emulator Lumen starts can read the game file, even ones that never ask for storage access (a common reason RetroArch opened and then failed).
+
 ## v3.7.0
 - Emulators come set up. With root, on Wi-Fi, Lumen installs RetroArch from libretro's official server and the cores for every system you have games for, all by itself. It also gives RetroArch console-style settings: games auto-save and resume where you left off, Start + Select opens its menu, it runs full screen, and controllers are detected automatically.
 - Pressing Play when no emulator is installed now offers to set one up and then starts the game.

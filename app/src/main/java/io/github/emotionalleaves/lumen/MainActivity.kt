@@ -528,7 +528,11 @@ class MainActivity : ComponentActivity(), Effects {
             withContext(Dispatchers.IO) {
                 if (nav.rootAvailable) {
                     // Path-based emulators need to see the file; give them the access they already ask for.
-                    if (player.args.contains("{file.path}") && library.requestsAllFiles(player.pkg)) Root.grantAllFiles(player.pkg)
+                    // Path-based emulators (RetroArch and others) must be able to read the game file itself.
+                    if (player.args.contains("{file.path}")) {
+                        Root.grantAllFiles(player.pkg)
+                        Root.run("pm grant ${player.pkg} android.permission.READ_EXTERNAL_STORAGE 2>/dev/null; pm grant ${player.pkg} android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null; true")
+                    }
                     if (player.kill) Root.forceStop(player.pkg)
                 } else if (player.kill) {
                     runCatching { getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(player.pkg) }
