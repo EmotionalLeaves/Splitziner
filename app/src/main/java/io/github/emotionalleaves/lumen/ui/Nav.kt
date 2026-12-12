@@ -37,7 +37,7 @@ sealed interface HomeItem {
 }
 
 enum class QuickCard(val label: String) {
-    Update("Install update"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
+    Update("Install update"), SetHome("Make Lumen your home screen"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
@@ -92,6 +92,7 @@ class Nav(private val fx: Effects) {
     /** Recently played ES-DE games (newest first), when Lumen can read ES-DE's folder. */
     var esRecent by mutableStateOf<List<EsGame>>(emptyList())
     var esAccess by mutableStateOf(false)
+    var isDefaultHome by mutableStateOf(true)
 
     var screen by mutableStateOf(Screen.Home)
     var overlay by mutableStateOf<Overlay?>(null)
@@ -141,7 +142,8 @@ class Nav(private val fx: Effects) {
 
     fun quickCards(): List<QuickCard> = buildList {
         if (update != null) add(QuickCard.Update)
-        addAll(QuickCard.entries.filter { it != QuickCard.Update })
+        if (!isDefaultHome) add(QuickCard.SetHome)
+        addAll(QuickCard.entries.filter { it != QuickCard.Update && it != QuickCard.SetHome })
     }
 
     fun settingRows(): List<SettingRow> = SettingRow.entries
@@ -385,6 +387,7 @@ class Nav(private val fx: Effects) {
         fx.sound(Sfx.Select)
         when (c) {
             QuickCard.Update -> { overlay = null; toast = "Downloading update…"; fx.installUpdate() }
+            QuickCard.SetHome -> { overlay = null; fx.openHomeSettings() }
             QuickCard.Power -> openOverlay(Overlay.Power)
             QuickCard.Performance -> openOverlay(Overlay.Perf)
             QuickCard.Wifi -> { overlay = null; fx.openWifi() }

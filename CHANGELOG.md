@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.3.0
+- Until Lumen is your home screen, the Quick menu starts with a "Make Lumen your home screen" card, and the first launch tells you where to find it.
+
 ## v3.2.1
 - ES-DE box art now sits in the lower right instead of overlapping the tile row.
 

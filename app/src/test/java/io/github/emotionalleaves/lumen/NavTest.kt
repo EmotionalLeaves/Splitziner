@@ -137,6 +137,15 @@ class NavTest {
         assertEquals(QuickCard.Update, nav.quickCards()[0])
     }
 
+    @Test fun setHomeCardAppearsUntilLumenIsTheHomeApp() {
+        nav.isDefaultHome = false
+        assertEquals(QuickCard.SetHome, nav.quickCards()[0])
+        keys(Pad.Menu, Pad.Confirm)
+        assertEquals(1, fx.homeSettings)
+        nav.isDefaultHome = true
+        assertFalse(QuickCard.SetHome in nav.quickCards())
+    }
+
     @Test fun powerNeedsRootAndAsksBeforeRestarting() {
         keys(Pad.Menu, Pad.Confirm) // Power card is first without an update
         assertEquals(Overlay.Power, nav.overlay)

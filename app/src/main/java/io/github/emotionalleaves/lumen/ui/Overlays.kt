@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
@@ -132,6 +133,7 @@ private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
 
 private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Update -> Icons.Rounded.SystemUpdate
+    QuickCard.SetHome -> Icons.Rounded.Home
     QuickCard.Power -> Icons.Rounded.PowerSettingsNew
     QuickCard.Performance -> Icons.Rounded.Speed
     QuickCard.Wifi -> Icons.Rounded.Wifi

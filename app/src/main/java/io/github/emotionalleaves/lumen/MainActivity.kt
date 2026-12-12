@@ -88,6 +88,10 @@ class MainActivity : ComponentActivity(), Effects {
 
         setupSounds()
         goImmersive()
+        if (!getSharedPreferences("lumen", MODE_PRIVATE).getBoolean("welcomed", false) && !isDefaultHome()) {
+            getSharedPreferences("lumen", MODE_PRIVATE).edit().putBoolean("welcomed", true).apply()
+            lifecycleScope.launch { delay(2600); nav.toast = "Press Start, then pick \"Make Lumen your home screen\"" }
+        }
         if (savedInstanceState == null && nav.settings.intro) {
             nav.showIntro = true
             if (nav.settings.sounds) lifecycleScope.launch { delay(250); sounds?.play(startupSound, 0.8f, 0.8f, 1, 0, 1f) }
@@ -158,6 +162,7 @@ class MainActivity : ComponentActivity(), Effects {
         goImmersive()
         nav.settleAfterLaunch()
         refreshEsDe()
+        nav.isDefaultHome = isDefaultHome()
         val perf = nav.settings.homePerf
         lifecycleScope.launch(Dispatchers.IO) {
             if (Root.available()) {
@@ -171,6 +176,12 @@ class MainActivity : ComponentActivity(), Effects {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) goImmersive()
+    }
+
+    private fun isDefaultHome(): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val r = packageManager.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+        return r?.activityInfo?.packageName == packageName
     }
 
     private fun goImmersive() {
