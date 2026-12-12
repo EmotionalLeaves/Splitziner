@@ -78,7 +78,8 @@ sealed interface LibItem {
 enum class GameAction { Play, Emulator, Hide }
 
 enum class QuickCard(val label: String) {
-    Resume("Return to game"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
+    Resume("Return to game"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
+    Volume("Volume"), Brightness("Brightness"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
@@ -191,6 +192,7 @@ class Nav(private val fx: Effects) {
     var settingsCat by mutableStateOf(0)
     var settingsInRows by mutableStateOf(false)
     var volume by mutableStateOf(0.5f)
+    private var mutedVolume = 0.5f
     var brightness by mutableStateOf(0.5f)
     var androidTheme by mutableStateOf(false)
     var battery by mutableStateOf<io.github.emotionalleaves.lumen.data.BatteryInfo?>(null)
@@ -360,8 +362,11 @@ class Nav(private val fx: Effects) {
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
         if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
-        val special = setOf(QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        val special = setOf(QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
         addAll(QuickCard.entries.filter { it !in special })
+        // Sound and screen right after Power, adjusted with up and down like a console's control center.
+        add(indexOf(QuickCard.Power) + 1, QuickCard.Volume)
+        if (rootAvailable) add(indexOf(QuickCard.Volume) + 1, QuickCard.Brightness)
         if (handheldSettings) add(indexOf(QuickCard.Performance) + 1, QuickCard.Handheld)
         add(indexOf(QuickCard.Performance) + 1, QuickCard.Cleanup)
         if (rootAvailable && settings.captureButton) add(indexOf(QuickCard.Cleanup) + 1, QuickCard.Captures)
@@ -707,6 +712,11 @@ class Nav(private val fx: Effects) {
                     Pad.Left -> if (quickIndex > 0) { quickIndex--; fx.sound(Sfx.Move) }
                     Pad.Right -> if (quickIndex < cards.lastIndex) { quickIndex++; fx.sound(Sfx.Move) }
                     Pad.Confirm -> activateQuick(cards[quickIndex.coerceIn(0, cards.lastIndex)])
+                    Pad.Up, Pad.Down -> when (cards.getOrNull(quickIndex)) {
+                        QuickCard.Volume -> changeSetting(SettingRow.Volume, if (p == Pad.Up) 1 else -1)
+                        QuickCard.Brightness -> changeSetting(SettingRow.Brightness, if (p == Pad.Up) 1 else -1)
+                        else -> {}
+                    }
                     else -> {}
                 }
             }
@@ -828,6 +838,8 @@ class Nav(private val fx: Effects) {
             QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
             QuickCard.Cleanup -> { overlay = null; openCleanup() }
             QuickCard.Captures -> openScreen(Screen.Captures)
+            QuickCard.Volume -> { if (volume > 0f) { mutedVolume = volume; volume = 0f } else volume = mutedVolume.takeIf { it > 0f } ?: 0.5f; fx.setVolume(volume) }
+            QuickCard.Brightness -> changeSetting(SettingRow.Brightness, 1)
             QuickCard.Handheld -> { overlay = null; fx.openHandheldSettings() }
             QuickCard.Power -> openOverlay(Overlay.Power)
             QuickCard.Performance -> openOverlay(Overlay.Perf)

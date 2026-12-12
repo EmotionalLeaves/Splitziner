@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.10.0
+- Volume and Brightness cards in the Quick menu, right after Power. Highlight one and press up or down to adjust; A on Volume mutes and unmutes. (Brightness needs root.)
+
 ## v3.9.1
 - Fixed RetroArch freezing ("isn't responding") when Lumen started a game right after installing it. Lumen now lets RetroArch finish its own first-time setup in the background first (root).
 - Removed three RetroArch settings Lumen used to preset (graphics driver, audio latency, menu style) that could hang it on some devices. RetroArch's own defaults are used instead.

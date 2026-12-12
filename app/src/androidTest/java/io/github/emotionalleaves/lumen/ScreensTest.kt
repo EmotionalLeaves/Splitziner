@@ -150,7 +150,7 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_A)
         shot("07-power")
         key(KeyEvent.KEYCODE_BUTTON_B)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
         key(KeyEvent.KEYCODE_BUTTON_A)
         shot("08-performance")
         key(KeyEvent.KEYCODE_BUTTON_B, 2)
@@ -166,7 +166,7 @@ class ScreensTest {
         assertEquals(Screen.Home, act.nav.screen)
 
         key(KeyEvent.KEYCODE_BUTTON_START)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 3)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.Cleanup, act.nav.screen)
         Thread.sleep(2500)
@@ -179,7 +179,7 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_B)
 
         key(KeyEvent.KEYCODE_BUTTON_START)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, 4)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 5)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.Settings, act.nav.screen)
         shot("11-settings")

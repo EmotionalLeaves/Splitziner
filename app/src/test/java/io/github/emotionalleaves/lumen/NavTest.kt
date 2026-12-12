@@ -394,6 +394,18 @@ class NavTest {
         assertEquals("Alpha", fx.setUpFor)
     }
 
+    @Test fun quickMenuAdjustsVolume() {
+        nav.volume = 0.5f
+        keys(Pad.Menu, Pad.Right) // Power, then Volume
+        assertEquals(QuickCard.Volume, nav.quickCards()[nav.quickIndex])
+        keys(Pad.Up)
+        assertEquals(0.6f, fx.volumeSet!!, 0.001f)
+        keys(Pad.Confirm) // mute
+        assertEquals(0f, fx.volumeSet!!, 0.001f)
+        keys(Pad.Confirm) // unmute
+        assertEquals(0.6f, fx.volumeSet!!, 0.001f)
+    }
+
     @Test fun capturesGalleryViewsAndDeletes() {
         nav.openScreen(Screen.Captures)
         nav.captures = listOf("/c/1.png", "/c/2.png", "/c/3.png")

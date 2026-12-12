@@ -40,6 +40,8 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
@@ -196,6 +198,8 @@ private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Resume -> Icons.Rounded.PlayArrow
     QuickCard.CloseGame -> Icons.Rounded.Close
     QuickCard.Captures -> Icons.Rounded.PhotoLibrary
+    QuickCard.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
+    QuickCard.Brightness -> Icons.Rounded.BrightnessMedium
     QuickCard.Update -> Icons.Rounded.SystemUpdate
     QuickCard.SetHome -> Icons.Rounded.Home
     QuickCard.FindGames -> Icons.Rounded.FolderOpen
@@ -252,7 +256,17 @@ private fun QuickMenu(nav: Nav, dims: Dims) {
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Icon(quickIcon(c), null, tint = if (f) Night else Ink, modifier = Modifier.size(dims.h * 0.07f))
-                    Text(
+                    val level = when (c) { QuickCard.Volume -> nav.volume; QuickCard.Brightness -> nav.brightness; else -> null }
+                    if (level != null) {
+                        Column {
+                            Text("${c.label}  ${(level * 100).toInt()}%", color = if (f) Night else Ink, fontSize = dims.sp(0.034f), fontWeight = FontWeight.Medium, maxLines = 1)
+                            Spacer(Modifier.height(4.dp))
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { level }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
+                                color = if (f) Night else Ink, trackColor = if (f) Night.copy(alpha = 0.2f) else Glass,
+                            )
+                        }
+                    } else Text(
                         when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; else -> c.label },
                         color = if (f) Night else Ink, fontSize = dims.sp(0.034f), fontWeight = FontWeight.Medium, maxLines = 2,
                     )
