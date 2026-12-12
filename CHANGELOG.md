@@ -2,6 +2,14 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.8.0
+- Smoother: screens zoom and fade into each other, focused library tiles spring up, and starting a game zooms its art up to fill the screen.
+- The Retroid gives a light vibration tick as you move (Settings → Controllers → Vibration).
+- Root:
+  - Snappy animations: Android's own app-switching animations run twice as fast (Settings → Screen).
+  - Game boost: before each game Lumen closes background apps, frees memory and runs the CPU at full speed, then puts it back when you return (Settings → Power and performance).
+  - Close game: closes the game you were playing, from the Quick menu.
+
 ## v3.7.1
 - With root, every emulator Lumen starts can read the game file, even ones that never ask for storage access (a common reason RetroArch opened and then failed).
 

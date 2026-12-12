@@ -73,6 +73,7 @@ class FakeFx : Effects {
     override fun openBluetoothPairing() {}
     override fun resumeLast() { resumed++ }
     override fun pickRomFolder() {}
+    override fun closeLast() {}
     var setUpFor: String? = "none"
     override fun setUpEmulators(then: io.github.emotionalleaves.lumen.games.Game?) { setUpFor = then?.title }
     override fun installUpdate() {}

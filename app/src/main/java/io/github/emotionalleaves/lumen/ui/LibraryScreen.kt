@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -106,9 +108,10 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 ) {
                     itemsIndexed(items, key = { _, it -> when (it) { is LibItem.A -> it.app.key; is LibItem.G -> it.game.key } }) { i, item ->
                         val f = i == nav.libIndex && nav.overlay == null
+                        val lift by androidx.compose.animation.core.animateFloatAsState(if (f) 1.07f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clickable(remember { MutableInteractionSource() }, null) { nav.tapLibrary(i) },
+                            modifier = Modifier.graphicsLayer { scaleX = lift; scaleY = lift }.clickable(remember { MutableInteractionSource() }, null) { nav.tapLibrary(i) },
                         ) {
                             val label = when (item) {
                                 is LibItem.A -> { AppTile(item.app.icon, item.app.tint, f, cell, dims.corner); item.app.label }
@@ -151,6 +154,9 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.Haptics -> Triple("Vibration", onOff(s.haptics), "A light tick as you move through menus")
+        SettingRow.Snappy -> Triple("Snappy animations", if (nav.rootAvailable) onOff(s.snappy) else "Needs root", "Speeds up Android's own app-switching animations")
+        SettingRow.GameBoost -> Triple("Game boost", if (nav.rootAvailable) onOff(s.gameBoost) else "Needs root", "Before a game: close background apps, free memory, full CPU speed. Undone when you're back.")
         SettingRow.SetupEmus -> Triple("Set up emulators", nav.setupStatus ?: "Run", if (nav.rootAvailable) "Installs RetroArch if needed, its cores for your systems, and console-style settings. Runs by itself on Wi-Fi." else "Needs root")
         SettingRow.LastLaunch -> Triple("Last launch", "", nav.lastLaunch)
         SettingRow.AddFolder -> Triple("Add a ROM folder", "Choose", "If your games are somewhere Lumen didn't look, pick the folder they're in")

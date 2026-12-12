@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
@@ -81,7 +83,15 @@ import kotlinx.coroutines.delay
 fun LumenApp(nav: Nav) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
         val dims = remember(maxWidth, maxHeight) { Dims(maxHeight, maxWidth) }
-        when (nav.screen) {
+        // Screens zoom and fade into each other instead of cutting.
+        androidx.compose.animation.AnimatedContent(
+            targetState = nav.screen,
+            transitionSpec = {
+                (fadeIn(tween(240)) + androidx.compose.animation.scaleIn(tween(280, easing = FastOutSlowInEasing), initialScale = if (targetState == Screen.Home) 1.04f else 0.95f)) togetherWith
+                    (fadeOut(tween(160)) + androidx.compose.animation.scaleOut(tween(200), targetScale = if (targetState == Screen.Home) 0.96f else 1.03f))
+            },
+            label = "screens",
+        ) { shown -> when (shown) {
             Screen.Home -> HomeScreen(nav, dims)
             Screen.Library -> LibraryScreen(nav, dims)
             Screen.Settings -> SettingsScreen(nav, dims)
@@ -91,7 +101,7 @@ fun LumenApp(nav: Nav) {
             Screen.Profile -> ProfileScreen(nav, dims)
             Screen.Wifi -> WifiScreen(nav, dims)
             Screen.Bluetooth -> BluetoothScreen(nav, dims)
-        }
+        } }
 
         val o = nav.overlay
         AnimatedVisibility(o != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
@@ -159,6 +169,7 @@ fun LumenApp(nav: Nav) {
             else -> {}
         }
 
+        LaunchCard(nav, dims)
         Toast(nav, dims, Modifier.align(Alignment.BottomCenter))
         if (nav.showIntro) Intro(nav, dims)
     }
@@ -181,6 +192,7 @@ private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
 
 private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Resume -> Icons.Rounded.PlayArrow
+    QuickCard.CloseGame -> Icons.Rounded.Close
     QuickCard.Update -> Icons.Rounded.SystemUpdate
     QuickCard.SetHome -> Icons.Rounded.Home
     QuickCard.FindGames -> Icons.Rounded.FolderOpen
@@ -395,6 +407,27 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
         }
     }
 }
+
+/** The game's art zooming up to fill the screen for a moment as it starts. */
+@Composable
+private fun LaunchCard(nav: Nav, dims: Dims) {
+    val g = nav.launching
+    AnimatedVisibility(g != null, enter = fadeIn(tween(180)) + androidx.compose.animation.scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.85f), exit = fadeOut(tween(250))) {
+        val game = g ?: lastLaunching.value ?: return@AnimatedVisibility
+        Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) {
+            val photo = nav.art(game, snap = true)
+            if (photo != null) Image(photo, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.45f))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), true, dims.h * 0.42f, dims.corner, fit = true)
+                Spacer(Modifier.height(dims.gap))
+                Text(game.title, color = Ink, fontSize = dims.sp(0.06f), fontWeight = FontWeight.Light)
+            }
+        }
+    }
+    if (g != null) lastLaunching.value = g
+}
+
+private val lastLaunching = object { var value: io.github.emotionalleaves.lumen.games.Game? = null }
 
 /** A short original intro: a ring of light draws itself, the name fades in, then Home appears. */
 @Composable

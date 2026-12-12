@@ -153,6 +153,19 @@ object Root {
     /** Makes an activity the home screen, the same as picking it and tapping "Always". */
     fun setHome(component: String) = run("cmd package set-home-activity $component")
 
+    // ---- Speed ------------------------------------------------------------------------------------
+
+    /** Android's own window and transition animations: 0.5 feels snappy, 1 is Android's default. */
+    fun setAnimationScale(scale: Float) = run(
+        "settings put global window_animation_scale $scale; settings put global transition_animation_scale $scale; settings put global animator_duration_scale $scale",
+    )
+
+    /**
+     * Before a game: close background apps and free cached memory so the emulator has the most room.
+     * Nothing the person has open in front is touched, and Lumen itself is left alone by the system.
+     */
+    fun boostForGame() = run("am kill-all; sync; echo 3 > /proc/sys/vm/drop_caches; true", 20)
+
     // ---- Updates ---------------------------------------------------------------------------------------
 
     /** Installs an APK silently. Lumen restarts on its own afterwards because it is the home app. */

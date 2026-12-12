@@ -26,6 +26,9 @@ data class Settings(
     val homePerf: PerfMode = PerfMode.Default,
     val profileName: String = "Player 1",
     val boxArt: Boolean = true,
+    val haptics: Boolean = true,
+    val snappy: Boolean = true,
+    val gameBoost: Boolean = true,
 )
 
 /** Saves settings plus per-app choices: pins, hidden apps, performance modes and when each app was last opened. */
@@ -41,6 +44,9 @@ class Prefs(context: Context) {
         homePerf = runCatching { PerfMode.valueOf(sp.getString("homePerf", "Default")!!) }.getOrDefault(PerfMode.Default),
         profileName = sp.getString("profile", "Player 1")!!,
         boxArt = sp.getBoolean("boxArt", true),
+        haptics = sp.getBoolean("haptics", true),
+        snappy = sp.getBoolean("snappy", true),
+        gameBoost = sp.getBoolean("gameBoost", true),
     )
 
     fun save(s: Settings) {
@@ -53,6 +59,9 @@ class Prefs(context: Context) {
             .putString("homePerf", s.homePerf.name)
             .putString("profile", s.profileName)
             .putBoolean("boxArt", s.boxArt)
+            .putBoolean("haptics", s.haptics)
+            .putBoolean("snappy", s.snappy)
+            .putBoolean("gameBoost", s.gameBoost)
             .apply()
     }
 

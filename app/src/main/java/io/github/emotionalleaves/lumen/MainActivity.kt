@@ -93,6 +93,8 @@ class MainActivity : ComponentActivity(), Effects {
     private var sessionGame: Pair<Game, io.github.emotionalleaves.lumen.games.Player>? = null
     private lateinit var setup: io.github.emotionalleaves.lumen.games.EmulatorSetup
     private var setupJob: Job? = null
+    /** The CPU governor from before Game boost, put back when you return to Lumen. */
+    @Volatile private var governorBeforeGame: String? = null
     private var scanJob: Job? = null
     private var prefetchJob: Job? = null
     private var lastScanAt = 0L
@@ -217,6 +219,11 @@ class MainActivity : ComponentActivity(), Effects {
         refreshEsDe()
         nav.isDefaultHome = isDefaultHome()
         endSession()
+        nav.launching = null
+        governorBeforeGame?.let { g ->
+            governorBeforeGame = null
+            lifecycleScope.launch(Dispatchers.IO) { Root.run("for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo $g > \"\$f\"; done; true") }
+        }
         refreshSystemState()
         val access = library.hasFileAccess()
         if (access != nav.fileAccess || System.currentTimeMillis() - lastScanAt > 3 * 60_000) { nav.fileAccess = access; rescanGames(quiet = true) }
@@ -273,6 +280,7 @@ class MainActivity : ComponentActivity(), Effects {
                     }
                 }
                 if (prefs.androidTheme) system.setAndroidTheme(true)
+                if (s.snappy) Root.setAnimationScale(0.5f)
                 if (s.combo != io.github.emotionalleaves.lumen.data.Combo.Off && !Root.comboRunning()) Root.startCombo(this@MainActivity, s.combo)
                 if (s.hideBarsEverywhere && Root.globalImmersiveSupported) Root.setImmersiveEverywhere(true)
             }
@@ -312,6 +320,12 @@ class MainActivity : ComponentActivity(), Effects {
         }
         if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
         session = session?.copy(second = System.currentTimeMillis())
+    }
+
+    override fun closeLast() {
+        val pkg = session?.third?.component?.packageName ?: return
+        session = null; sessionGame = null
+        lifecycleScope.launch(Dispatchers.IO) { Root.forceStop(pkg) }
     }
 
     override fun resumeLast() {
@@ -538,14 +552,24 @@ class MainActivity : ComponentActivity(), Effects {
                     runCatching { getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(player.pkg) }
                 }
                 val mode = nav.perfModes.entries.firstOrNull { it.key.startsWith("${player.pkg}/") }?.value
-                if (mode != null && mode != PerfMode.Default && nav.rootAvailable) Root.applyPerf(mode)
+                if (nav.rootAvailable && nav.settings.gameBoost) {
+                    if (governorBeforeGame == null) governorBeforeGame = Root.currentGovernor()
+                    Root.boostForGame()
+                    // Full speed for the game unless this emulator has its own mode.
+                    Root.applyPerf(mode?.takeIf { it != PerfMode.Default } ?: PerfMode.Performance)
+                } else if (mode != null && mode != PerfMode.Default && nav.rootAvailable) Root.applyPerf(mode)
             }
+            // A moment of the game's art filling the screen, so starting a game feels like a console.
+            nav.launching = game
+            delay(420)
             try {
                 startActivity(intent)
+                lifecycleScope.launch { delay(1500); nav.launching = null }
                 startSession(game.key, game.title, intent)
                 sessionGame = game to player
                 nav.lastLaunch = "${game.title} → ${player.name}" + (player.core?.let { " ($it core)" } ?: "")
             } catch (e: Exception) {
+                nav.launching = null
                 nav.toast = "${player.name} couldn't open ${game.title}"
             }
         }
@@ -712,6 +736,9 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun sound(s: Sfx) {
+        if (nav.settings.haptics) window.decorView.performHapticFeedback(
+            when (s) { Sfx.Move -> android.view.HapticFeedbackConstants.CLOCK_TICK; Sfx.Select -> android.view.HapticFeedbackConstants.CONFIRM; else -> android.view.HapticFeedbackConstants.KEYBOARD_TAP },
+        )
         if (!nav.settings.sounds) return
         soundIds[s]?.let { sounds?.play(it, 0.55f, 0.55f, 1, 0, 1f) }
     }
@@ -832,6 +859,7 @@ class MainActivity : ComponentActivity(), Effects {
                     }
                 }
             }
+            if (s.snappy != old.snappy) Root.setAnimationScale(if (s.snappy) 0.5f else 1f)
             if (s.homePerf != old.homePerf && s.homePerf != PerfMode.Default) {
                 Root.applyPerf(s.homePerf)
                 val g = Root.currentGovernor()
