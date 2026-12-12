@@ -129,7 +129,7 @@ fun HeroBackground(tint: Int, icon: ImageBitmap?, dims: Dims, art: Boolean = tru
             // A game screenshot fills the right side, fading into the dark on the left.
             Image(
                 photo, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.72f).alpha(0.62f),
+                modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.72f).alpha(0.55f),
             )
         } else if (icon != null) {
             Image(
@@ -145,6 +145,8 @@ fun HeroBackground(tint: Int, icon: ImageBitmap?, dims: Dims, art: Boolean = tru
         // Keeps the left side and the bottom dark enough for text.
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Night.copy(alpha = 0.78f), 0.55f to Night.copy(alpha = 0.25f), 1f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Night.copy(alpha = 0.85f))))
+        // Keeps the top bar readable over bright game screenshots.
+        if (photo != null) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Night.copy(alpha = 0.75f), 0.3f to Color.Transparent)))
     }
 }
 

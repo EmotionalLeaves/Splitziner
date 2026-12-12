@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.5.4
+- The clock and top bar stay readable over bright game screenshots.
+
 ## v3.5.3
 - The game hub only appears when you move down into it, instead of peeking out under the button hints.
 
