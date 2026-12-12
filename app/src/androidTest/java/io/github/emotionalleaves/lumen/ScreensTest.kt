@@ -65,15 +65,15 @@ class ScreensTest {
         // The shell runner splits on spaces, so the work goes in a script file the shell can read.
         val script = buildString {
             roms.forEach { (dir, files) ->
-                append("mkdir -p '/sdcard/ROMs/$dir'\n")
-                files.forEach { append("touch '/sdcard/ROMs/$dir/$it'\n") }
+                append("mkdir -p '/sdcard/Download/EmuDeck-ROMs/Emulation/roms/$dir'\n")
+                files.forEach { append("touch '/sdcard/Download/EmuDeck-ROMs/Emulation/roms/$dir/$it'\n") }
             }
-            append("printf 'FILE \"Spyro the Dragon (USA).bin\" BINARY\\n' > '/sdcard/ROMs/psx/Spyro the Dragon (USA).cue'\n")
+            append("printf 'FILE \"Spyro the Dragon (USA).bin\" BINARY\\n' > '/sdcard/Download/EmuDeck-ROMs/Emulation/roms/psx/Spyro the Dragon (USA).cue'\n")
             append("appops set ${ctx.packageName} MANAGE_EXTERNAL_STORAGE allow\n")
         }
         val f = File(ctx.getExternalFilesDir(null), "mkroms.sh").apply { writeText(script) }
         sh("sh ${f.absolutePath}")
-        log("rom script ran: " + File("/sdcard/ROMs/snes").let { if (it.canRead()) it.list()?.size.toString() else "not readable yet" })
+        log("rom script ran: " + File("/sdcard/Download/EmuDeck-ROMs/Emulation/roms/snes").let { if (it.canRead()) it.list()?.size.toString() else "not readable yet" })
     }
 
     @Test
