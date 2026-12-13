@@ -32,7 +32,7 @@ enum class Tool(val label: String, val blurb: String) {
 enum class Screen { Monitor, Bios, Backup, Files, Captures, Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
 enum class Zone { Top, Row, Actions, Hub }
 enum class TopItem(val label: String) { Search("Search"), Settings("Settings"), Profile("Profile") }
-enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played"), Unplayed("Not played yet") }
+enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played"), Unplayed("Not played yet"), Popular("Most popular") }
 
 /** Settings sections, in the order shown down the left side. */
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
@@ -498,7 +498,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) io.github.emotionalleaves.lumen.games.Popularity.loaded else null)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
@@ -517,6 +517,11 @@ class Nav(private val fx: Effects) {
         SortMode.Added -> list.sortedByDescending { it.added }
         SortMode.MostPlayed -> list.sortedByDescending { playTime[it.key] ?: 0L }
         // Your backlog first (never started, newest additions on top), then the rest least recently played first.
+        // Best-known games first (see Popularity); games it doesn't know (hacks, homebrew) after, by name.
+        SortMode.Popular -> {
+            val score = list.associate { it.key to (io.github.emotionalleaves.lumen.games.Popularity.score(it) ?: -1) }
+            list.sortedWith(compareByDescending<Game> { score[it.key] }.thenBy { it.title.lowercase() })
+        }
         SortMode.Unplayed -> list.sortedWith(compareBy<Game> { it.key in lastUsed }.thenBy { lastUsed[it.key] ?: -it.added })
     }
 
@@ -662,6 +667,7 @@ class Nav(private val fx: Effects) {
         }
         add("Play time" to (playTime[game.key]?.takeIf { it > 0 }?.let { hours(it) } ?: "Not played yet"))
         lastUsed[game.key]?.let { add("Last played" to ago(it, now)) }
+        io.github.emotionalleaves.lumen.games.Popularity.score(game)?.takeIf { it > 0 }?.let { add("Popularity" to "Wikipedia articles in $it language" + if (it == 1) "" else "s") }
         if (game.key in saveStates) add("Save state" to ago(saveStates.getValue(game.key), now))
         firstSeen[game.key]?.takeIf { it > 0 }?.let { add("Found" to ago(it, now)) }
     }

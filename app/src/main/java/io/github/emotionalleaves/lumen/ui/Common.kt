@@ -211,6 +211,43 @@ fun backGlyph(swap: Boolean) = io.github.emotionalleaves.lumen.input.ButtonLabel
 fun xGlyph() = io.github.emotionalleaves.lumen.input.ButtonLabels.printed(android.view.KeyEvent.KEYCODE_BUTTON_X)
 fun yGlyph() = io.github.emotionalleaves.lumen.input.ButtonLabels.printed(android.view.KeyEvent.KEYCODE_BUTTON_Y)
 
+/** Base hues for drawn covers, so a system's games look like they belong together (degrees). */
+private val SYSTEM_HUES = mapOf(
+    "nintendo" to 355f, "game boy advance" to 265f, "game boy color" to 300f, "game boy" to 95f, "snes" to 250f, "super nintendo" to 250f,
+    "nintendo 64" to 140f, "gamecube" to 270f, "ds" to 210f, "3ds" to 0f, "wii" to 200f, "switch" to 350f,
+    "playstation" to 220f, "psp" to 230f, "genesis" to 0f, "mega drive" to 0f, "master system" to 5f, "game gear" to 215f,
+    "saturn" to 240f, "dreamcast" to 25f, "sega cd" to 200f, "32x" to 15f, "turbografx" to 30f, "pc engine" to 30f,
+    "neo geo" to 45f, "arcade" to 50f, "atari" to 20f, "steam" to 210f, "dos" to 180f, "amiga" to 15f,
+)
+
+/**
+ * A cover drawn for a game no art could be found for (ROM hacks, homebrew, offline): every game has a picture.
+ * The system's colour with a small shift per game, the system name on a band, a large faint initial, the title.
+ */
+@Composable
+fun DrawnCover(title: String, system: String, size: Dp) {
+    val sys = system.lowercase()
+    val base = SYSTEM_HUES.entries.sortedByDescending { it.key.length }.firstOrNull { sys.contains(it.key) }?.value
+        ?: ((sys.hashCode() and 0x7fffffff) % 360).toFloat()
+    val hue = (base + ((title.hashCode() and 0x7fffffff) % 41 - 20) + 360f) % 360f
+    val top = Color.hsv(hue, 0.55f, 0.62f); val bottom = Color.hsv((hue + 25f) % 360f, 0.75f, 0.16f)
+    val initial = title.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, bottom)))) {
+        Text(
+            initial, color = Color.White.copy(alpha = 0.13f), fontSize = (size.value * 0.95f).sp, fontWeight = FontWeight.Black,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = size * 0.02f),
+        )
+        Box(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.28f)).padding(horizontal = size * 0.08f, vertical = size * 0.035f)) {
+            Text(system.uppercase(), color = Color.White.copy(alpha = 0.85f), fontSize = (size.value * 0.065f).sp, fontWeight = FontWeight.SemiBold,
+                letterSpacing = (size.value * 0.006f).sp, maxLines = 1)
+        }
+        Text(
+            title, color = Color.White, fontSize = (size.value * 0.12f).sp, fontWeight = FontWeight.Bold, maxLines = 3,
+            lineHeight = (size.value * 0.135f).sp, modifier = Modifier.align(Alignment.BottomStart).padding(size * 0.08f),
+        )
+    }
+}
+
 /** A pill-shaped choice; filled white when focused. */
 @Composable
 fun Pill(text: String, focused: Boolean, dims: Dims, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null) {
@@ -251,10 +288,7 @@ fun GameTile(art: ImageBitmap?, title: String, system: String, tint: Int, focuse
         if (art != null) {
             Image(art, title, contentScale = if (fit) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            Column(Modifier.fillMaxSize().padding(size * 0.08f), verticalArrangement = Arrangement.SpaceBetween) {
-                Text(system, color = InkSoft, fontSize = (size.value * 0.09f).sp, maxLines = 1)
-                Text(title, color = Ink, fontSize = (size.value * 0.12f).sp, fontWeight = FontWeight.SemiBold, maxLines = 3, lineHeight = (size.value * 0.14f).sp)
-            }
+            DrawnCover(title, system, size)
         }
         if (!focused) Box(Modifier.fillMaxSize().background(Night.copy(alpha = if (note != null) 0.45f else 0.18f)))
         // A bright tag in the corner, e.g. "New" for a game added in the last few days.

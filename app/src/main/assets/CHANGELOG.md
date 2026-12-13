@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.57.0
+- **More box art found:** when online, Lumen now also finds art for ROMs that aren't named exactly the way the libretro art library names them. "Super Mario World.sfc" finds "Super Mario World (USA)", and spelling, punctuation and region tags don't matter. Lumen fetches the library's list of pictures once per system (from its GitHub mirror), keeps it for a month, and prefers USA, then World, Europe and Japan art, never betas or demos.
+- **A cover for every game:** games with no art anywhere (ROM hacks, homebrew, or while offline) get a cover drawn for them instead of a plain tile: their system's colour, the system name on a band, a big initial and the title. Every game has a picture, even with no internet.
+
 ## v3.56.0
 - **Screen care:** after 3 minutes with no input, Lumen fades to a dark screen so a still picture doesn't sit on the Retroid's AMOLED screen. Press any button, or tap, to bring it back. That first press only wakes it, so it can't start anything by accident. It never dims over an open menu or while a game is starting.
 - The last on-screen hint with a fixed letter ("X deletes" on the keyboard) now follows Xbox/Retro mode too.

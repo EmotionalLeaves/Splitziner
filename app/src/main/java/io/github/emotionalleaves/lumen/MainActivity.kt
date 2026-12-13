@@ -147,6 +147,8 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playLog = prefs.playLog()
         nav.favorites = prefs.favorites()
         nav.discChoice = prefs.discChoice()
+        // The popularity table for the "Most popular" sort ships in the app (works offline).
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { assets.open("popularity.tsv.gz").use { io.github.emotionalleaves.lumen.games.Popularity.load(it) } } }
         nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.entries.firstOrNull { it.name == prefs.sortMode } ?: io.github.emotionalleaves.lumen.ui.SortMode.Name
         nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName } + io.github.emotionalleaves.lumen.games.PcGames.PLATFORMS

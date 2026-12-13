@@ -82,10 +82,52 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
                 Fetch.NotThere -> {}
             }
         }
+        // 3. The ROM isn't named the way the library names it ("Super Mario World.sfc" vs "Super Mario World (USA)"):
+        //    look the name up in the library's own list of pictures for this system.
+        indexedName(system, kind, game)?.let { name ->
+            for (url in libretroUrls(system, kind, name)) when (download(url, hit)) {
+                Fetch.Got -> return hit
+                Fetch.Failed -> definite = false
+                Fetch.NotThere -> {}
+            }
+        }
         // Remember the miss only when the library really answered "not there", never for a dropped connection.
         if (definite) runCatching { miss.writeText(""); miss.setLastModified(System.currentTimeMillis()) }
         return null
     }
+
+    /**
+     * The library's picture list for one system and kind (from its GitHub mirror, two small API calls), kept on the
+     * device for a month. Null when it can't be fetched right now.
+     */
+    private fun index(system: String, kind: ArtKind): List<String>? {
+        val repo = system.replace(' ', '_')
+        val file = File(cacheRoot, "index/${safe(repo)}-${kind.libretro}.txt").apply { parentFile?.mkdirs() }
+        if (file.isFile && System.currentTimeMillis() - file.lastModified() < 30 * DAY) return file.readLines()
+        val root = apiGet("https://api.github.com/repos/libretro-thumbnails/${enc(repo)}/git/trees/master")
+            ?: return if (file.isFile) file.readLines() else null
+        val sha = treeEntries(root).firstOrNull { it.first == kind.libretro }?.second ?: return null
+        val sub = apiGet("https://api.github.com/repos/libretro-thumbnails/${enc(repo)}/git/trees/$sha") ?: return null
+        val names = treeEntries(sub).map { it.first }.filter { it.endsWith(".png") }.map { it.removeSuffix(".png") }
+        runCatching { file.writeText(names.joinToString("\n")) }
+        return names
+    }
+
+    private fun indexedName(system: String, kind: ArtKind, game: Game): String? {
+        val names = synchronized(indexes) { indexes.getOrPut("$system/${kind.name}") { index(system, kind) ?: return null } }
+        return bestMatch(names, listOf(game.title, game.setName))
+    }
+    private val indexes = HashMap<String, List<String>>()
+
+    private fun apiGet(url: String): String? = runCatching {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 6000; readTimeout = 15000
+            setRequestProperty("User-Agent", "Lumen/3 (Android game launcher; +https://github.com/EmotionalLeaves/Splitziner)")
+            setRequestProperty("Accept", "application/vnd.github+json")
+        }
+        if (c.responseCode != 200) { lastError = "HTTP ${c.responseCode} for $url"; return null }
+        c.inputStream.bufferedReader().use { it.readText() }
+    }.getOrNull()
 
     /** The last download problem, for diagnosing art that never shows up. */
     @Volatile var lastError: String? = null
@@ -151,6 +193,29 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         fun libretroUrls(system: String, kind: ArtKind, name: String) = listOf(githubUrl(system, kind, name), libretroUrl(system, kind, name))
 
         /** The exact set name first, then without trailing extra tags like (Rev 1) or [!]. */
+        const val DAY = 24L * 3600 * 1000
+
+        /** (path, sha) of each entry in a GitHub git-trees API answer, read without a JSON library. */
+        fun treeEntries(json: String): List<Pair<String, String>> =
+            Regex(""""path"\s*:\s*"((?:[^"\\]|\\.)*)"[^{}]*?"sha"\s*:\s*"([0-9a-f]{40})"""").findAll(json)
+                .map { m -> m.groupValues[1].replace("\\\"", "\"").replace("\\\\", "\\").replace(Regex("""\\u([0-9a-fA-F]{4})""")) { it.groupValues[1].toInt(16).toChar().toString() } to m.groupValues[2] }
+                .toList()
+
+        /**
+         * The library picture that is this game, matched by [Popularity.key] (spelling, punctuation and region
+         * tags don't matter), preferring USA, then World, Europe and Japan releases, and never betas or demos.
+         * Null when nothing matches: a wrong picture is worse than none.
+         */
+        fun bestMatch(names: List<String>, titles: List<String>): String? {
+            val want = titles.map { Popularity.key(it) }.filter { it.length >= 3 }.toSet()
+            if (want.isEmpty()) return null
+            val hits = names.filter { Popularity.key(it) in want && !Regex("(?i)\\((beta|proto|demo|sample|kiosk)").containsMatchIn(it) }
+            fun rank(n: String) = when {
+                n.contains("(USA") -> 0; n.contains("(World") -> 1; n.contains("Europe") -> 2; n.contains("(Japan") -> 3; else -> 4
+            }
+            return hits.minWithOrNull(compareBy<String>({ rank(it) }, { it.length }))
+        }
+
         fun libretroNames(game: Game): List<String> {
             val exact = game.setName
             val noBrackets = exact.replace(Regex("""\s*\[[^\]]*]"""), "").trim()
