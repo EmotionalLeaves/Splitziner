@@ -327,6 +327,40 @@ class NavTest {
         assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.Delete in nav.gameActions(b))
     }
 
+    @Test fun forgivingSearchMatching() {
+        val m = io.github.emotionalleaves.lumen.ui.SearchMatch
+        assertTrue(m.score("zelda link", "Legend of Zelda, The - A Link to the Past") > 0) // any order, no punctuation
+        assertTrue(m.score("smw", "Super Mario World") > 0)                                 // initials
+        assertTrue(m.score("pokemon", "Pokémon Unbound") > 0)                               // no accents needed
+        assertTrue(m.score("unb", "Pokémon Unbound") > 0)                                   // part of a word
+        assertEquals(0, m.score("metroid", "Super Mario World"))
+        assertTrue(m.score("mario", "Mario Kart") > m.score("mario", "Super Mario World"))   // starts with it ranks higher
+    }
+
+    @Test fun searchFindsGamesSystemsSettingsAndActions() {
+        nav.games = listOf(g("Super Mario World", "snes"), g("Metroid Fusion", "gba"))
+        nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
+        fun results(q: String): List<io.github.emotionalleaves.lumen.ui.SearchHit> { nav.keyboard.reset(q); return nav.searchResults() }
+        assertTrue(results("smw").first().let { it is io.github.emotionalleaves.lumen.ui.SearchHit.Lib })
+        assertTrue(results("gba").any { it is io.github.emotionalleaves.lumen.ui.SearchHit.System && it.platform == "gba" })
+        assertTrue(results("battery").any { it is io.github.emotionalleaves.lumen.ui.SearchHit.Setting && it.row == SettingRow.ChargeLimit })
+        assertTrue(results("music").any { it is io.github.emotionalleaves.lumen.ui.SearchHit.Setting && it.row == SettingRow.HomeMusic })
+        assertTrue(results("restart").any { it is io.github.emotionalleaves.lumen.ui.SearchHit.Action && it.card == QuickCard.Power })
+        assertTrue(results("bios").any { it is io.github.emotionalleaves.lumen.ui.SearchHit.Lib && (it.item as? io.github.emotionalleaves.lumen.ui.LibItem.T)?.tool == io.github.emotionalleaves.lumen.ui.Tool.Bios })
+    }
+
+    @Test fun yOpensSearchAndASettingResultOpensThatSetting() {
+        nav.handle(Pad.Search)
+        assertEquals(Screen.Search, nav.screen)
+        nav.keyboard.reset("home music")
+        val i = nav.searchResults().indexOfFirst { it is io.github.emotionalleaves.lumen.ui.SearchHit.Setting && it.row == SettingRow.HomeMusic }
+        assertTrue(i >= 0)
+        nav.searchInResults = true; nav.searchIndex = i
+        keys(Pad.Confirm)
+        assertEquals(Screen.Settings, nav.screen)
+        assertEquals(SettingRow.HomeMusic, (nav.settingItems()[nav.settingsIndex] as io.github.emotionalleaves.lumen.ui.SettingItem.Row).row)
+    }
+
     @Test fun emulatorChoiceCycles() {
         val game = g("Alpha", "snes")
         nav.games = listOf(game)
@@ -385,11 +419,11 @@ class NavTest {
         // Row 1 starts at "q": move to "m" on the bottom letter row (z x c v b n m).
         keys(Pad.Down, Pad.Down, Pad.Right, Pad.Right, Pad.Right, Pad.Right, Pad.Right, Pad.Right, Pad.Confirm)
         assertEquals("m", nav.keyboard.text)
-        assertEquals(2, nav.searchResults().count { it is io.github.emotionalleaves.lumen.ui.LibItem.G })
+        assertEquals(2, nav.searchResults().count { it is io.github.emotionalleaves.lumen.ui.SearchHit.Lib && it.item is io.github.emotionalleaves.lumen.ui.LibItem.G })
         keys(Pad.Menu) // jump to the results
         assertTrue(nav.searchInResults)
         keys(Pad.Confirm)
-        assertEquals(listOf("Metroid Fusion"), fx.gamesLaunched)
+        assertEquals(listOf("Mario Kart"), fx.gamesLaunched) // both start with "m"; the shorter name ranks first
     }
 
     @Test fun hubSitsUnderPlay() {

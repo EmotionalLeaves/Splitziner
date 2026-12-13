@@ -41,6 +41,9 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.ui.unit.Dp
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -204,20 +207,29 @@ fun SearchScreen(nav: Nav, dims: Dims) {
             Spacer(Modifier.width(dims.gap * 1.5f))
             LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = dims.h * 0.1f, bottom = dims.h * 0.2f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (results.isEmpty()) item {
-                    Text(if (nav.keyboard.text.isBlank()) "Type a game or app name." else "Nothing matches \"${nav.keyboard.text}\".", color = InkSoft, fontSize = dims.sp(0.038f))
+                    Text(if (nav.keyboard.text.isBlank()) "Find games, apps, systems, settings and actions. Words in any order, or initials like \"smw\"."
+                        else "Nothing matches \"${nav.keyboard.text}\".", color = InkSoft, fontSize = dims.sp(0.036f))
+                } else if (nav.keyboard.text.isBlank()) item {
+                    Text("Recently played", color = InkSoft, fontSize = dims.sp(0.034f))
                 }
-                itemsIndexed(results) { i, item ->
+                itemsIndexed(results) { i, hit ->
                     val f = nav.searchInResults && i == nav.searchIndex && nav.overlay == null
+                    val tile = dims.h * 0.1f
                     Row(rowBg(f, dims).clickable { nav.searchInResults = true; nav.searchIndex = i; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) }.padding(dims.gap * 0.6f), verticalAlignment = Alignment.CenterVertically) {
-                        when (item) {
-                            is LibItem.G -> GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), false, dims.h * 0.1f, dims.corner * 0.5f, fit = true, note = item.game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(item.game) })
-                            is LibItem.A -> AppTile(item.app.icon, item.app.tint, false, dims.h * 0.1f, dims.corner * 0.5f)
-                            is LibItem.T -> ToolTile(item.tool, false, dims.h * 0.1f, dims)
+                        val (title, sub) = when (hit) {
+                            is SearchHit.Lib -> when (val item = hit.item) {
+                                is LibItem.G -> { GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), false, tile, dims.corner * 0.5f, fit = true, note = item.game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(item.game) }); item.game.title to nav.systemName(item.game) }
+                                is LibItem.A -> { AppTile(item.app.icon, item.app.tint, false, tile, dims.corner * 0.5f); item.app.label to item.app.kind.label }
+                                is LibItem.T -> { ToolTile(item.tool, false, tile, dims); item.tool.label to "Lumen app" }
+                            }
+                            is SearchHit.System -> { SearchIcon(Icons.Rounded.SportsEsports, systemTint(hit.platform), tile, dims); hit.name to "${hit.count} game${if (hit.count == 1) "" else "s"}  ·  System" }
+                            is SearchHit.Setting -> { SearchIcon(Icons.Rounded.Settings, 0xFF4A5568.toInt(), tile, dims); hit.label to "Setting  ·  ${hit.cat.label}" + (hit.detail.takeIf { it.isNotBlank() }?.let { "  ·  $it" } ?: "") }
+                            is SearchHit.Action -> { SearchIcon(Icons.Rounded.Bolt, 0xFF2F5BD3.toInt(), tile, dims); hit.card.label to "Quick action" }
                         }
                         Spacer(Modifier.width(dims.gap))
                         Column {
-                            Text(when (item) { is LibItem.G -> item.game.title; is LibItem.A -> item.app.label; is LibItem.T -> item.tool.label }, color = Ink, fontSize = dims.sp(0.038f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(when (item) { is LibItem.G -> nav.systemName(item.game); is LibItem.A -> item.app.kind.label; is LibItem.T -> "Lumen app" }, color = InkFaint, fontSize = dims.sp(0.03f))
+                            Text(title, color = Ink, fontSize = dims.sp(0.038f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(sub, color = InkFaint, fontSize = dims.sp(0.03f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -516,5 +528,13 @@ fun WeekChart(nav: Nav, dims: Dims) {
                 }
             }
         }
+    }
+}
+
+/** A square icon tile for search results that aren't games or apps (systems, settings, actions). */
+@Composable
+private fun SearchIcon(icon: ImageVector, tint: Int, size: Dp, dims: Dims) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(dims.corner * 0.5f)).background(Color(tint)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Ink, modifier = Modifier.size(size * 0.5f))
     }
 }

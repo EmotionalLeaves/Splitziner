@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.33.0
+- **Y opens Search** from Home, the Library, Settings and Profile (like a console's search button).
+- **Search finds everything:** games, apps, Lumen apps, systems (opens that system's games), every setting (opens right on it), and quick actions like Restart, Wi-Fi, Bluetooth, Volume and Performance. It also understands what you mean: "battery" finds the charge limit, "restart" finds Power, "why" finds the launch report.
+- **Forgiving matching:** words in any order and no punctuation needed ("zelda link" finds The Legend of Zelda: A Link to the Past), accents optional ("pokemon" finds Pokémon), and initials work ("smw" finds Super Mario World). Opening Search with nothing typed shows your recently played games.
+- **Home music is warm and friendly now:** a bright major-key tune with a soft marimba melody, instead of the dark, droning one.
+
 ## v3.32.3
 - Fixed: Clean up could offer to remove a hidden Magisk app (Magisk gives it a random name, often "Settings"), which would lose your root manager. Lumen now asks Magisk which app is its own and never offers it. KernelSU Next and APatch are protected too.
 - Fixed: a ROM folder with an apostrophe in its name (like "Jade's games") broke save backups.

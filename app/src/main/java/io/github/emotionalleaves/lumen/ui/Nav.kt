@@ -84,6 +84,14 @@ sealed interface LibTab {
     data class Apps(val filter: LibFilter, override val label: String = filter.label) : LibTab
 }
 
+/** One search result: something from the Library, a setting, a system, or a quick action. */
+sealed interface SearchHit {
+    data class Lib(val item: LibItem) : SearchHit
+    data class Setting(val row: SettingRow, val cat: SettingsCat, val label: String, val detail: String) : SearchHit
+    data class System(val platform: String, val name: String, val count: Int) : SearchHit
+    data class Action(val card: QuickCard) : SearchHit
+}
+
 sealed interface LibItem {
     data class G(val game: Game) : LibItem
     data class A(val app: AppEntry) : LibItem
@@ -396,12 +404,68 @@ class Nav(private val fx: Effects) {
     }
 
     // ---- Search ----
-    fun searchResults(): List<LibItem> {
-        val q = keyboard.text.trim().lowercase()
-        if (q.isEmpty()) return emptyList()
-        val g = visibleGames().filter { it.title.lowercase().contains(q) }.map { LibItem.G(it) }
-        val a = visible().filter { it.label.lowercase().contains(q) }.map { LibItem.A(it) }
-        return (g + a).take(30)
+    /** Extra words people search for that aren't in a setting's name. */
+    private val settingWords = mapOf(
+        SettingRow.ChargeLimit to "battery charge limit 95 percent", SettingRow.HomeMusic to "sound audio background ambient",
+        SettingRow.Sounds to "audio clicks beeps", SettingRow.Volume to "sound loud quiet", SettingRow.Brightness to "screen display dim",
+        SettingRow.Wifi to "internet network wireless", SettingRow.Bluetooth to "controller headphones pair",
+        SettingRow.Layout to "nintendo xbox buttons swap a b", SettingRow.RootAccess to "magisk su superuser",
+        SettingRow.Reinstall to "emulators retroarch fix broken", SettingRow.SetupEmus to "emulators retroarch cores bios install",
+        SettingRow.LastLaunch to "report log crash error why", SettingRow.Updates to "update version new",
+        SettingRow.Games to "rescan find roms scan", SettingRow.AddFolder to "roms folder sd card", SettingRow.BoxArt to "covers pictures images",
+        SettingRow.GameMenu to "l3 r3 in game menu save state", SettingRow.Capture to "screenshot record video",
+        SettingRow.Cleanup to "storage space uninstall apps", SettingRow.AutoBackup to "saves backup",
+    )
+
+    private val actionWords = mapOf(
+        QuickCard.Power to "restart reboot shut down turn off sleep", QuickCard.Performance to "speed fast battery saver cpu gpu",
+        QuickCard.Captures to "screenshots videos gallery", QuickCard.ControllerTest to "buttons gamepad check",
+        QuickCard.AndroidSettings to "system phone", QuickCard.Wifi to "internet network wireless", QuickCard.Volume to "sound mute",
+    )
+
+    /**
+     * Everything that matches what's typed, best first: games, apps, Lumen apps, systems, settings and quick
+     * actions. Empty search shows recently played games, so the most likely pick is one press away.
+     */
+    fun searchResults(): List<SearchHit> {
+        val q = keyboard.text.trim()
+        if (q.isEmpty()) {
+            return visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(8).map { SearchHit.Lib(LibItem.G(it)) }
+        }
+        val scored = ArrayList<Pair<Int, SearchHit>>()
+        fun add(score: Int, hit: SearchHit, bias: Int = 0) { if (score > 0) scored += (score + bias) to hit }
+        visibleGames().forEach { g -> add(SearchMatch.score(q, g.title, systemName(g)), SearchHit.Lib(LibItem.G(g)), 30) }
+        visible().forEach { a -> add(SearchMatch.score(q, a.label, a.kind.label), SearchHit.Lib(LibItem.A(a)), 20) }
+        Tool.entries.forEach { t -> add(SearchMatch.score(q, t.label, t.blurb), SearchHit.Lib(LibItem.T(t)), 10) }
+        visibleGames().groupBy { it.platform }.forEach { (p, gs) ->
+            val name = platformNames[p] ?: p
+            add(SearchMatch.score(q, name, p), SearchHit.System(p, name, gs.size), 25)
+        }
+        SettingsCat.entries.forEach { cat ->
+            cat.rows.filter { it != SettingRow.Handheld || handheldSettings }.forEach { row ->
+                val (label, _, detail) = runCatching { describe(this, row) }.getOrDefault(Triple(row.name, "", ""))
+                add(SearchMatch.score(q, label, "$detail ${cat.label} ${settingWords[row] ?: ""}"), SearchHit.Setting(row, cat, label, detail))
+            }
+        }
+        quickCards().forEach { c -> add(SearchMatch.score(q, c.label, actionWords[c] ?: ""), SearchHit.Action(c), 5) }
+        return scored.sortedByDescending { it.first }.map { it.second }.distinct().take(40)
+    }
+
+    /** Opens a search result: plays a game, opens an app, jumps to a setting or a system's games, or runs an action. */
+    private fun activateHit(h: SearchHit?) {
+        when (h) {
+            is SearchHit.Lib -> activateLib(h.item)
+            is SearchHit.System -> { fx.sound(Sfx.Select); openLibrary(LibTab.Games(h.platform, h.name)) }
+            is SearchHit.Setting -> {
+                fx.sound(Sfx.Select)
+                openScreen(Screen.Settings)
+                settingsCat = SettingsCat.entries.indexOf(h.cat)
+                settingsInRows = true
+                settingsIndex = settingItems(h.cat).indexOfFirst { it is SettingItem.Row && it.row == h.row }.coerceAtLeast(0)
+            }
+            is SearchHit.Action -> activateQuick(h.card)
+            null -> {}
+        }
     }
 
     // ---- Settings ----
@@ -450,7 +514,15 @@ class Nav(private val fx: Effects) {
 
     fun handle(pad: Pad) {
         if (showIntro) { showIntro = false; return }
-        val p = if (pad == Pad.Alt && !(screen == Screen.Library && overlay == null)) Pad.Options else pad
+        // Y (Search) opens Search from the main screens; anywhere else it's the same as X (Options).
+        if (pad == Pad.Search && overlay == null && screen in setOf(Screen.Home, Screen.Library, Screen.Settings, Screen.Profile)) {
+            toast = null; fx.sound(Sfx.Open); openScreen(Screen.Search); return
+        }
+        val p = when {
+            pad == Pad.Search -> Pad.Options
+            pad == Pad.Alt && !(screen == Screen.Library && overlay == null) -> Pad.Options
+            else -> pad
+        }
         toast = null
         val o = overlay
         when {
@@ -643,6 +715,7 @@ class Nav(private val fx: Effects) {
                 sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]; libIndex = 0; fx.sound(Sfx.Move)
                 toast = "Sorted by ${sortMode.label.lowercase()}"
             }
+            Pad.Search -> {} // handled before this (opens Search)
             Pad.Confirm -> activateLib(items.getOrNull(libIndex))
             Pad.Options -> when (val it = items.getOrNull(libIndex)) {
                 is LibItem.A -> openOverlay(Overlay.AppMenu(it.app))
@@ -992,8 +1065,8 @@ class Nav(private val fx: Effects) {
             Pad.Back, Pad.Left -> { searchInResults = false; fx.sound(Sfx.Move) }
             Pad.Up -> if (searchIndex > 0) { searchIndex--; fx.sound(Sfx.Move) }
             Pad.Down -> if (searchIndex < results.lastIndex) { searchIndex++; fx.sound(Sfx.Move) }
-            Pad.Confirm -> activateLib(results.getOrNull(searchIndex))
-            Pad.Options -> when (val it = results.getOrNull(searchIndex)) {
+            Pad.Confirm -> activateHit(results.getOrNull(searchIndex))
+            Pad.Options -> when (val it = (results.getOrNull(searchIndex) as? SearchHit.Lib)?.item) {
                 is LibItem.A -> openOverlay(Overlay.AppMenu(it.app)); is LibItem.G -> openOverlay(Overlay.GameMenu(it.game)); else -> {}
             }
             else -> {}
