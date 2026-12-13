@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.20.0
+- **New Lumen app: Game files.** See how many games each system has and how much space they take, biggest first.
+- **Sort loose games:** games lying outside a system folder (in Download, say) are moved into the right system's folder in one press. Disc games keep their track files together.
+- **Delete a game:** press X on a game and choose Delete game. It asks first (Cancel is selected), removes all of a disc game's tracks, and leaves your saves alone.
+- Works completely offline.
+
 ## v3.19.0
 - **No internet needed to play.** The RetroArch cores for every system (Game Boy, GBA, NES, SNES, Genesis, PlayStation, N64, DS, Dreamcast, Saturn, PC Engine, arcade, Neo Geo Pocket, WonderSwan, Lynx, Atari 2600, Virtual Boy) now ship inside Lumen. With root, Lumen puts them into RetroArch the first time it starts, offline.
 - Lumen never waits on the internet before a game any more. If a core is somehow missing it installs it from its own copy instantly, and only goes online for cores it doesn't carry (and only if there's a connection).

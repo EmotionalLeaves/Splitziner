@@ -16,6 +16,8 @@ class GameLibrary(private val context: Context) {
     private val coresCache = ConcurrentHashMap<String, Set<String>>()
 
     @Volatile var folders: List<RomFolder> = emptyList(); private set
+    /** Games found outside any system folder (in Download, say), for Game files to sort. */
+    @Volatile var loose: List<Game> = emptyList(); private set
 
     fun hasFileAccess(): Boolean = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
 
@@ -63,6 +65,7 @@ class GameLibrary(private val context: Context) {
         folders = (named + picked + deep).distinctBy { runCatching { it.dir.canonicalPath }.getOrDefault(it.dir.absolutePath).lowercase() }
         val inFolders = scanner.scan(folders)
         val known = inFolders.map { it.path.lowercase() }.toHashSet()
+        this.loose = loose.filter { it.path.lowercase() !in known }
         return (inFolders + loose.filter { it.path.lowercase() !in known }).distinctBy { it.path.lowercase() }.sortedBy { it.title.lowercase() }
     }
 

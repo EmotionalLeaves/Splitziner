@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -47,6 +49,7 @@ fun ToolScreen(nav: Nav, dims: Dims, screen: Screen) {
     when (screen) {
         Screen.Bios -> BiosScreen(nav, dims)
         Screen.Backup -> BackupScreen(nav, dims)
+        Screen.Files -> FilesScreen(nav, dims)
         else -> MonitorScreen(nav, dims)
     }
 }
@@ -126,4 +129,18 @@ fun BackupScreen(nav: Nav, dims: Dims) {
     }
     ToolFrame(nav, dims, 0xFF1F8F6A.toInt(), "Save backup",
         if (nav.backups.isEmpty()) "No backups yet. Backups go in Lumen/Backups on internal storage." else "${nav.backups.size} backup${if (nav.backups.size == 1) "" else "s"} in Lumen/Backups. Restoring replaces your current saves with the ones in that backup.", rows)
+}
+
+@Composable
+fun FilesScreen(nav: Nav, dims: Dims) {
+    val rows = mutableListOf<@Composable (Boolean) -> Unit>()
+    rows += { f -> ToolRow(nav, 0, f, dims, Icons.Rounded.DriveFileMove, Ink, "Sort loose games",
+        if (nav.looseGames == 0) "Every game is already in its system's folder" else "${nav.looseGames} game${if (nav.looseGames == 1) " is" else "s are"} outside a system folder (in Download, say). Moves them in, disc tracks included.",
+        when { nav.filesBusy -> "Sorting…"; nav.looseGames == 0 -> "Done"; else -> "Sort" }) }
+    nav.fileStats.forEachIndexed { i, s ->
+        rows += { f -> ToolRow(nav, i + 1, f, dims, Icons.Rounded.SportsEsports, InkSoft, s.name, "${s.games} game${if (s.games == 1) "" else "s"}", bytes(s.bytes)) }
+    }
+    val total = nav.fileStats.sumOf { it.bytes }
+    ToolFrame(nav, dims, 0xFFC98A1E.toInt(), "Game files",
+        if (nav.fileStats.isEmpty()) "Measuring your games…" else "${nav.fileStats.sumOf { it.games }} games using ${bytes(total)}. To delete one, press X on it and choose Delete game.", rows)
 }

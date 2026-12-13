@@ -6,6 +6,7 @@ import io.github.emotionalleaves.lumen.games.Game
 import io.github.emotionalleaves.lumen.games.GameLauncher
 import io.github.emotionalleaves.lumen.games.GameScanner
 import io.github.emotionalleaves.lumen.games.Platforms
+import io.github.emotionalleaves.lumen.games.RomFolder
 import io.github.emotionalleaves.lumen.games.StartSpec
 import io.github.emotionalleaves.lumen.games.EmulatorSetup
 import io.github.emotionalleaves.lumen.games.LaunchCheck
@@ -215,6 +216,37 @@ class GamesTest {
         val f = File("src/main/assets/prepare-emulator.sh")
         val p = ProcessBuilder("sh", "-n", f.absolutePath).redirectErrorStream(true).start()
         assertEquals(p.inputStream.bufferedReader().readText(), 0, p.waitFor())
+    }
+
+    @Test fun looseGamesAreSortedWithTheirDiscTracks() {
+        val base = Files.createTempDirectory("store").toFile()
+        val roms = File(base, "ROMs"); val snes = File(roms, "snes").apply { mkdirs() }
+        File(snes, "Have.sfc").writeText("x")
+        val dl = File(base, "Download").apply { mkdirs() }
+        File(dl, "Mario.sfc").writeText("rom")
+        File(dl, "Crash (Track 1).bin").writeText("t1"); File(dl, "Crash (Track 2).bin").writeText("t2")
+        File(dl, "Crash.cue").writeText("FILE \"Crash (Track 1).bin\" BINARY\n  TRACK 01 MODE2/2352\nFILE \"Crash (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n")
+        File(dl, "Crash (Track 1).bin").let { assertTrue(it.isFile) }
+        val p = Platforms(File("src/main/assets/platforms.json").readText())
+        val folders = listOf(RomFolder(snes, p["snes"]!!))
+        val loose = listOf(
+            Game(File(dl, "Mario.sfc").path, "snes", "Mario", null, "Mario.sfc", 0),
+            Game(File(dl, "Crash.cue").path, "psx", "Crash", null, "Crash.cue", 0),
+        )
+        assertEquals(3, io.github.emotionalleaves.lumen.games.GameFiles.companions(File(dl, "Crash.cue")).size)
+        val root = io.github.emotionalleaves.lumen.games.GameFiles.pickRoot(folders, base)
+        assertEquals(roms.absolutePath, root.absolutePath)
+        val moves = io.github.emotionalleaves.lumen.games.GameFiles.planMoves(loose, folders, root)
+        assertEquals(2, io.github.emotionalleaves.lumen.games.GameFiles.apply(moves))
+        assertTrue(File(snes, "Mario.sfc").isFile)
+        assertTrue(File(roms, "psx/Crash.cue").isFile && File(roms, "psx/Crash (Track 2).bin").isFile)
+        assertEquals(0, dl.list()!!.size)
+        // Space per system, biggest first; deleting takes the disc tracks too.
+        val crash = Game(File(roms, "psx/Crash.cue").path, "psx", "Crash", null, "Crash.cue", 0)
+        val stats = io.github.emotionalleaves.lumen.games.GameFiles.stats(listOf(crash, Game(File(snes, "Mario.sfc").path, "snes", "Mario", null, "Mario.sfc", 0))) { it }
+        assertEquals("psx", stats.first().platform)
+        assertTrue(io.github.emotionalleaves.lumen.games.GameFiles.delete(crash))
+        assertEquals(0, File(roms, "psx").list()!!.size)
     }
 
     @Test fun wifiOutputParsing() {

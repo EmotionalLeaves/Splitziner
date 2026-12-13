@@ -86,7 +86,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Emulator, Favorite, Hide }
+enum class GameAction { Play, Emulator, Favorite, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -106,6 +106,7 @@ sealed interface Overlay {
     data class GameMenu(val game: Game) : Overlay
     data class CleanConfirm(val item: CleanupItem) : Overlay
     data class GetEmulator(val game: Game) : Overlay
+    data class DeleteGame(val game: Game) : Overlay
     data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
     data class Report(val text: String) : Overlay
@@ -159,6 +160,9 @@ interface Effects {
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
+    fun loadFileStats()
+    fun sortLooseGames()
+    fun deleteGame(game: Game)
     fun loadBackups()
     fun backupNow()
     fun restoreBackup(path: String)
@@ -243,6 +247,9 @@ class Nav(private val fx: Effects) {
     /** Device monitor readings, oldest first (about the last minute). */
     /** How battery care controls charging on this device: "threshold", a control file name, "none", or null if not started. */
     var batteryCare by mutableStateOf<String?>(null)
+    var fileStats by mutableStateOf<List<io.github.emotionalleaves.lumen.games.SystemFiles>>(emptyList())
+    var looseGames by mutableStateOf(0)
+    var filesBusy by mutableStateOf(false)
     var backups by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Backup>>(emptyList())
     var backupBusy by mutableStateOf(false)
     var bios by mutableStateOf<List<io.github.emotionalleaves.lumen.games.BiosStatus>>(emptyList())
@@ -414,7 +421,7 @@ class Nav(private val fx: Effects) {
 
     fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
 
-    fun gameActions(game: Game): List<GameAction> = GameAction.entries
+    fun gameActions(game: Game): List<GameAction> = GameAction.entries.filter { it != GameAction.Delete || fileAccess }
 
     fun appActions(app: AppEntry): List<AppAction> = buildList {
         add(AppAction.Open); add(AppAction.TogglePin)
@@ -443,6 +450,7 @@ class Nav(private val fx: Effects) {
             screen == Screen.Captures -> handleCaptures(p)
             screen == Screen.Bios -> handleBios(p)
             screen == Screen.Backup -> handleBackup(p)
+            screen == Screen.Files -> handleFiles(p)
             screen == Screen.Monitor -> if (p == Pad.Back || p == Pad.Menu || p == Pad.Home) { fx.stopMonitor(); if (p == Pad.Back) backToTools() else openOverlay(Overlay.Quick) }
             screen == Screen.Profile -> handleProfile(p)
             screen == Screen.Wifi -> handleWifi(p)
@@ -467,6 +475,7 @@ class Nav(private val fx: Effects) {
             Screen.Monitor -> { vitals = emptyList(); fx.startMonitor() }
             Screen.Bios -> { listIndex = 0; fx.loadBios() }
             Screen.Backup -> { listIndex = 0; fx.loadBackups() }
+            Screen.Files -> { listIndex = 0; fx.loadFileStats() }
             Screen.ControllerTest -> testLog.clear()
             else -> {}
         }
@@ -742,6 +751,7 @@ class Nav(private val fx: Effects) {
             is Overlay.CleanConfirm -> confirmIndex = 1
             is Overlay.GetEmulator -> confirmIndex = 0
             is Overlay.RestoreConfirm -> confirmIndex = 1
+            is Overlay.DeleteGame -> confirmIndex = 1
             is Overlay.WhatsNew -> {}
             is Overlay.Report -> {}
             is Overlay.LaunchFailed -> menuIndex = 0
@@ -809,6 +819,20 @@ class Nav(private val fx: Effects) {
             }
             is Overlay.WhatsNew -> { overlay = null; fx.sound(Sfx.Back) }
             is Overlay.Report -> { overlay = null; fx.sound(Sfx.Back) }
+            is Overlay.DeleteGame -> when (p) {
+                Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
+                Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
+                Pad.Confirm -> {
+                    overlay = null
+                    if (confirmIndex == 0) {
+                        fx.sound(Sfx.Select); fx.deleteGame(o.game)
+                        games = games.filter { it.key != o.game.key }
+                        toast = "${o.game.title} deleted"
+                        clampFocus()
+                    } else fx.sound(Sfx.Back)
+                }
+                else -> {}
+            }
             is Overlay.RestoreConfirm -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
@@ -875,6 +899,7 @@ class Nav(private val fx: Effects) {
                             toast = if (on) "${o.game.title} added to Favorites" else "Removed from Favorites"
                             if (!on && libTab == LibTab.Favorites) { overlay = null; clampFocus() }
                         }
+                        GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
                         GameAction.Hide -> {
                             hidden = hidden + o.game.key
                             fx.hiddenChanged(hidden)
@@ -957,6 +982,24 @@ class Nav(private val fx: Effects) {
                 if (biosBusy) toast = "Still looking…"
                 else if (bios.none { it.found == null }) toast = "Nothing missing"
                 else { fx.sound(Sfx.Select); biosBusy = true; toast = "Looking everywhere for BIOS files…"; fx.findBios() }
+            }
+            Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
+            else -> {}
+        }
+    }
+
+    /** Row 0 sorts loose games into system folders; the rest list space per system. */
+    private fun handleFiles(p: Pad) {
+        val last = fileStats.size
+        when (p) {
+            Pad.Back -> backToTools()
+            Pad.Up -> if (listIndex > 0) { listIndex--; fx.sound(Sfx.Move) }
+            Pad.Down -> if (listIndex < last) { listIndex++; fx.sound(Sfx.Move) }
+            Pad.Confirm -> if (listIndex == 0) when {
+                !fileAccess -> toast = "Lumen needs file access first (Settings → Games)"
+                filesBusy -> toast = "Still sorting…"
+                looseGames == 0 -> toast = "Every game is already in its system's folder"
+                else -> { fx.sound(Sfx.Select); filesBusy = true; toast = "Sorting $looseGames game${if (looseGames == 1) "" else "s"}…"; fx.sortLooseGames() }
             }
             Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             else -> {}

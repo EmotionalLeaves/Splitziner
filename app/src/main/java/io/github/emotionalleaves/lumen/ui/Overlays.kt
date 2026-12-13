@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -169,7 +170,17 @@ fun LumenApp(nav: Nav) {
                 Spacer(Modifier.height(dims.gap * 0.6f))
                 Text("Press any button to continue", color = InkFaint, fontSize = dims.sp(0.03f))
             }
-                        is Overlay.RestoreConfirm -> CenterPanel(dims) {
+                        is Overlay.DeleteGame -> CenterPanel(dims) {
+                Text("Delete ${o.game.title}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Text("The game file is removed from this device" + (if (o.game.fileName.substringAfterLast('.').lowercase() in setOf("cue", "gdi", "m3u")) ", with all its disc tracks" else "") +
+                    ". Your saves stay.", color = InkSoft, fontSize = dims.sp(0.034f))
+                Spacer(Modifier.height(dims.gap * 1.4f))
+                Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+                    Pill("Delete", nav.confirmIndex == 0, dims, Modifier.clickable { nav.confirmIndex = 0; nav.tap(Pad.Confirm) })
+                    Pill("Cancel", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
+                }
+            }
+            is Overlay.RestoreConfirm -> CenterPanel(dims) {
                 Text("Restore this backup?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text("Your current saves for the same games are replaced by the ones from " +
                     java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(o.backup.time)) +
@@ -463,6 +474,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 )
                 GameAction.Favorite -> MenuRow(Icons.Rounded.Star, if (game.key in nav.favorites) "Remove from Favorites" else "Add to Favorites", f, dims, onClick = click)
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
+                GameAction.Delete -> MenuRow(Icons.Rounded.Delete, "Delete game", f, dims, onClick = click)
             }
         }
     }

@@ -81,6 +81,10 @@ class FakeFx : Effects {
     override fun startMonitor() {}
     override fun loadBios() {}
     override fun loadBackups() {}
+    val deleted = mutableListOf<String>()
+    override fun loadFileStats() {}
+    override fun sortLooseGames() {}
+    override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
     override fun lastLaunchReport() = ""
     var backedUp = 0
     val restored = mutableListOf<String>()
@@ -293,6 +297,30 @@ class NavTest {
         assertEquals(2, nav.libraryItems().size)
         keys(Pad.Options)
         assertTrue(nav.overlay is Overlay.GameMenu)
+    }
+
+    @Test fun deletingAGameNeedsConfirming() {
+        val a = g("Alpha", "snes"); val b = g("Beta", "snes")
+        nav.games = listOf(a, b)
+        nav.fileAccess = true
+        nav.openLibrary(nav.libTabs().first())
+        fun openDelete() {
+            keys(Pad.Options)
+            assertTrue(nav.overlay is io.github.emotionalleaves.lumen.ui.Overlay.GameMenu)
+            repeat(nav.gameActions(a).indexOf(io.github.emotionalleaves.lumen.ui.GameAction.Delete)) { keys(Pad.Down) }
+            keys(Pad.Confirm)
+            assertTrue(nav.overlay is io.github.emotionalleaves.lumen.ui.Overlay.DeleteGame)
+        }
+        openDelete()
+        keys(Pad.Confirm) // Cancel is the default
+        assertTrue(fx.deleted.isEmpty())
+        assertEquals(2, nav.games.size)
+        openDelete()
+        keys(Pad.Left, Pad.Confirm)
+        assertEquals(listOf(a.path), fx.deleted)
+        assertEquals(listOf(b), nav.games)
+        nav.fileAccess = false
+        assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.Delete in nav.gameActions(b))
     }
 
     @Test fun emulatorChoiceCycles() {

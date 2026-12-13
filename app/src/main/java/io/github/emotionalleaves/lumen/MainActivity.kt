@@ -389,6 +389,33 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
 
+    override fun loadFileStats() {
+        lifecycleScope.launch {
+            val games = nav.games
+            val stats = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.GameFiles.stats(games) { id -> library.platforms[id]?.name ?: id } }
+            nav.fileStats = stats
+            nav.looseGames = library.loose.size
+        }
+    }
+
+    override fun sortLooseGames() {
+        lifecycleScope.launch {
+            val moved = withContext(Dispatchers.IO) {
+                val gf = io.github.emotionalleaves.lumen.games.GameFiles
+                val root = gf.pickRoot(library.folders, Environment.getExternalStorageDirectory())
+                gf.apply(gf.planMoves(library.loose, library.folders, root))
+            }
+            nav.filesBusy = false
+            nav.toast = if (moved > 0) "Moved $moved game${if (moved == 1) "" else "s"} into system folders" else "Couldn't move those games"
+            rescanGames(quiet = true)
+            delay(2500); loadFileStats()
+        }
+    }
+
+    override fun deleteGame(game: Game) {
+        lifecycleScope.launch(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.GameFiles.delete(game) }
+    }
+
     override fun loadBackups() {
         lifecycleScope.launch { nav.backups = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.list() } }
     }

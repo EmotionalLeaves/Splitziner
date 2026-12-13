@@ -248,6 +248,14 @@ class ScreensTest {
         assertTrue(menu.isFinishing || menu.isDestroyed)
         NowPlaying.clear(ctx)
 
+        // Game files: space per system, measured from the test games.
+        inst.runOnMainSync { act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Files) }
+        Thread.sleep(1500)
+        shot("21-game-files")
+        assertEquals(Screen.Files, act.nav.screen)
+        inst.runOnMainSync { act.nav.openScreen(Screen.Home) }
+        Thread.sleep(500)
+
         // The system Back key must never close the launcher.
         key(KeyEvent.KEYCODE_BACK, 3)
         assertTrue(!act.isFinishing)
