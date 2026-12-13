@@ -216,6 +216,7 @@ private fun Toast(nav: Nav, dims: Dims, modifier: Modifier) {
 
 private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Resume -> Icons.Rounded.PlayArrow
+    QuickCard.GameSettings -> Icons.Rounded.Tune
     QuickCard.CloseGame -> Icons.Rounded.Close
     QuickCard.Captures -> Icons.Rounded.PhotoLibrary
     QuickCard.Volume -> Icons.AutoMirrored.Rounded.VolumeUp

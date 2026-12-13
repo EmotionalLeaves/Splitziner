@@ -238,6 +238,16 @@ class ScreensTest {
         shot("17-profile")
         key(KeyEvent.KEYCODE_BACK)
 
+        // The in-game menu, as it appears over a RetroArch game.
+        NowPlaying.set(ctx, "Super Metroid", "com.retroarch.aarch64", true)
+        val menu = inst.startActivitySync(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Thread.sleep(1200)
+        shot("20-in-game-menu")
+        key(KeyEvent.KEYCODE_BACK)
+        Thread.sleep(600)
+        assertTrue(menu.isFinishing || menu.isDestroyed)
+        NowPlaying.clear(ctx)
+
         // The system Back key must never close the launcher.
         key(KeyEvent.KEYCODE_BACK, 3)
         assertTrue(!act.isFinishing)

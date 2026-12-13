@@ -42,6 +42,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- The in-game menu, opened over a running game (L3 + R3, or from the Quick menu). -->
+        <activity
+            android:name=".GameMenuActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Lumen.Overlay"
+            android:taskAffinity="io.github.emotionalleaves.lumen.ingame"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density" />
+
         <!-- Hands game files to emulators as content links they're allowed to read. -->
         <provider
             android:name="androidx.core.content.FileProvider"

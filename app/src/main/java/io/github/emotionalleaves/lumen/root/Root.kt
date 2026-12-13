@@ -93,7 +93,8 @@ object Root {
      */
     const val CAPTURES = "/sdcard/Pictures/Lumen"
 
-    fun comboScript(combo: Combo, component: String, capture: Boolean = false): String {
+    fun comboScript(combo: Combo, component: String, capture: Boolean = false, gameMenu: Boolean = false): String {
+        val menuComponent = component.substringBefore('/') + "/.GameMenuActivity"
         val trigger = when (combo) {
             Combo.SelectStart -> "[ \$sel = 1 ] && [ \$sta = 1 ]"
             Combo.HomeButton -> "[ \$mode = 1 ]"
@@ -102,7 +103,7 @@ object Root {
         return """
             #!/system/bin/sh
             # Lumen controller combo watcher. Started by the Lumen launcher; safe to delete.
-            sel=0; sta=0; mode=0; r1=0; l1=0; last=0; shot=0; clip=0; recpid=""
+            sel=0; sta=0; mode=0; r1=0; l1=0; l3=0; r3=0; last=0; shot=0; clip=0; menu=0; recpid=""
             getevent -ql 2>/dev/null | while read dev type code value; do
               [ "${'$'}type" = "EV_KEY" ] || continue
               case "${'$'}value" in DOWN|00000001) v=1 ;; UP|00000000) v=0 ;; *) continue ;; esac
@@ -112,6 +113,8 @@ object Root {
                 BTN_MODE|KEY_HOMEPAGE) mode=${'$'}v ;;
                 BTN_TR|BTN_TR2) r1=${'$'}v ;;
                 BTN_TL|BTN_TL2) l1=${'$'}v ;;
+                BTN_THUMBL) l3=${'$'}v ;;
+                BTN_THUMBR) r3=${'$'}v ;;
                 *) continue ;;
               esac
               if $capture && [ ${'$'}sel = 1 ] && [ ${'$'}r1 = 1 ]; then
@@ -121,6 +124,14 @@ object Root {
                   mkdir -p $CAPTURES
                   f="$CAPTURES/Lumen_${'$'}(date +%Y%m%d_%H%M%S).png"
                   screencap -p "${'$'}f" && cmd vibrator_manager synced oneshot 60 >/dev/null 2>&1
+                fi
+                continue
+              fi
+              if $gameMenu && [ ${'$'}l3 = 1 ] && [ ${'$'}r3 = 1 ]; then
+                now=${'$'}(date +%s)
+                if [ ${'$'}((now - menu)) -ge 2 ]; then
+                  menu=${'$'}now
+                  am start -n $menuComponent -f 0x10000000 >/dev/null 2>&1
                 fi
                 continue
               fi
@@ -154,11 +165,11 @@ object Root {
     // The bracket in each pattern keeps pkill/pgrep from matching the shell that runs them.
     fun stopCombo() = run("pkill -f 'lumen-comb[o].sh'; pkill -f 'getevent -q[l]'; true")
 
-    fun startCombo(context: Context, combo: Combo, capture: Boolean = false): ShellResult {
+    fun startCombo(context: Context, combo: Combo, capture: Boolean = false, gameMenu: Boolean = false): ShellResult {
         stopCombo()
-        if (combo == Combo.Off && !capture) return ShellResult(true, "off")
+        if (combo == Combo.Off && !capture && !gameMenu) return ShellResult(true, "off")
         val component = "${context.packageName}/.MainActivity"
-        val local = File(context.filesDir, "lumen-combo.sh").apply { writeText(comboScript(combo, component, capture)) }
+        val local = File(context.filesDir, "lumen-combo.sh").apply { writeText(comboScript(combo, component, capture, gameMenu)) }
         val started = run("cp '${local.absolutePath}' $SCRIPT && chmod 755 $SCRIPT && (nohup sh $SCRIPT >/dev/null 2>&1 &)")
         if (!started.ok) return started
         Thread.sleep(400)

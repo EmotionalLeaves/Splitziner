@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.17.0
+- In-game menu (root): press L3 + R3 (both sticks in) while playing and a Lumen panel slides over the paused game. Also in the Quick menu as Game settings while a game is running.
+- In RetroArch games: save state, load state, fast-forward, show FPS, next screen filter, restart game. Lumen turns on RetroArch's built-in command feature for this.
+- In any game: performance mode, volume, brightness, screenshot, close game, go to Lumen. Back closes the panel and the game carries on.
+
 ## v3.16.1
 - Fixed Game Boy games opening to a black screen. When RetroArch is installed, Lumen now uses it first for older systems (Game Boy, NES, SNES, Genesis, PS1 and more) instead of small standalone apps that often can't open a game handed to them. Dedicated apps stay first where they're clearly better (GameCube, Wii, PS2, PSP, 3DS, Switch).
 - Better default RetroArch cores, such as mGBA for GBA and a PlayStation core that doesn't need a BIOS.

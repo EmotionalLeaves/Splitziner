@@ -74,6 +74,8 @@ class FakeFx : Effects {
     override fun resumeLast() { resumed++ }
     override fun pickRomFolder() {}
     override fun closeLast() {}
+    var gameMenus = 0
+    override fun openGameMenu() { gameMenus++ }
     override fun favoritesChanged(keys: Set<String>) {}
     override fun whatsNew(all: Boolean) = listOf("1.0.0" to "x")
     override fun startMonitor() {}
@@ -383,8 +385,11 @@ class NavTest {
     @Test fun returnToGameShowsAfterPlaying() {
         nav.nowPlaying = "Alpha"
         assertEquals(QuickCard.Resume, nav.quickCards()[0])
+        assertEquals(QuickCard.GameSettings, nav.quickCards()[1])
         keys(Pad.Menu, Pad.Confirm)
         assertEquals(1, fx.resumed)
+        keys(Pad.Menu, Pad.Right, Pad.Confirm)
+        assertEquals(1, fx.gameMenus)
     }
 
     @Test fun noEmulatorOffersSetup() {
@@ -582,6 +587,7 @@ MemAvailable:    3932160 kB"""
         listOf(
             Root.batteryScript(95), Root.batteryScript(80),
             Root.comboScript(Combo.SelectStart, "a/.B", capture = true), Root.comboScript(Combo.HomeButton, "a/.B", capture = false),
+            Root.comboScript(Combo.Off, "a/.B", capture = true, gameMenu = true),
         ).forEach { script ->
             val f = java.io.File.createTempFile("lumen", ".sh").apply { writeText(script) }
             val p = ProcessBuilder("sh", "-n", f.absolutePath).redirectErrorStream(true).start()
@@ -608,6 +614,8 @@ MemAvailable:    3932160 kB"""
         val cap = Root.comboScript(Combo.Off, "x", capture = true)
         assertTrue(cap.contains("BTN_TR")); assertTrue(cap.contains("screencap -p"))
         assertTrue(cap.contains("BTN_TL")); assertTrue(cap.contains("screenrecord --bit-rate")); assertTrue(cap.contains("kill -INT"))
+        val menu = Root.comboScript(Combo.Off, "pkg/.MainActivity", gameMenu = true)
+        assertTrue(menu.contains("BTN_THUMBL")); assertTrue(menu.contains("am start -n pkg/.GameMenuActivity"))
         assertTrue(cap.contains("if true && [ \$sel = 1 ] && [ \$r1 = 1 ]"))
         assertTrue(Root.comboScript(Combo.Off, "x", capture = false).contains("if false && [ \$sel = 1 ]"))
     }

@@ -170,6 +170,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.GameMenu -> Triple("In-game menu", if (nav.rootAvailable) (if (s.gameMenu) "L3 + R3" else "Off") else "Needs root", "Press both sticks in while playing: save and load states, fast-forward, performance, volume and more")
         SettingRow.ChargeLimit -> Triple(
             "Battery care", if (!nav.rootAvailable) "Needs root" else if (s.chargeLimit == 0) "Off" else "Stop at ${s.chargeLimit}%",
             when {

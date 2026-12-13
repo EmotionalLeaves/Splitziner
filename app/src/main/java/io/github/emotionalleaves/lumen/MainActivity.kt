@@ -297,7 +297,8 @@ class MainActivity : ComponentActivity(), Effects {
                     val how = Root.startBatteryCare(this@MainActivity, s.chargeLimit)
                     withContext(Dispatchers.Main) { nav.batteryCare = how }
                 } else if (s.chargeLimit > 0) withContext(Dispatchers.Main) { nav.batteryCare = Root.run("cat ${Root.BATTERY_STATE}").out.trim().ifEmpty { null } }
-                if ((s.combo != io.github.emotionalleaves.lumen.data.Combo.Off || s.captureButton) && !Root.comboRunning()) Root.startCombo(this@MainActivity, s.combo, s.captureButton)
+                // Restarted on every start so an older watcher (from before an update) is replaced by the current one.
+                if (s.combo != io.github.emotionalleaves.lumen.data.Combo.Off || s.captureButton || s.gameMenu) Root.startCombo(this@MainActivity, s.combo, s.captureButton, s.gameMenu)
                 if (s.hideBarsEverywhere && Root.globalImmersiveSupported) Root.setImmersiveEverywhere(true)
             }
             val g = if (ok) Root.currentGovernor() else null
@@ -465,7 +466,16 @@ class MainActivity : ComponentActivity(), Effects {
         return best?.take(200)
     }
 
+    override fun openGameMenu() {
+        resumeLast()
+        lifecycleScope.launch {
+            delay(700)
+            startActivity(Intent(this@MainActivity, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
     override fun closeLast() {
+        NowPlaying.clear(this)
         val pkg = session?.third?.component?.packageName ?: return
         session = null; sessionGame = null
         lifecycleScope.launch(Dispatchers.IO) { Root.forceStop(pkg) }
@@ -719,6 +729,7 @@ class MainActivity : ComponentActivity(), Effects {
                 lifecycleScope.launch { delay(1500); nav.launching = null }
                 startSession(game.key, game.title, intent)
                 sessionGame = game to player
+                NowPlaying.set(this@MainActivity, game.title, player.pkg, player.isRetroArch)
                 nav.lastLaunch = "${game.title} → ${player.name}" + (player.core?.let { " ($it core)" } ?: "")
             } catch (e: Exception) {
                 nav.launching = null
@@ -909,7 +920,10 @@ class MainActivity : ComponentActivity(), Effects {
         try {
             val intent = repo.launchIntent(app)
             startActivity(intent)
-            if (app.kind != io.github.emotionalleaves.lumen.data.Kind.App) startSession(app.key, app.label, intent)
+            if (app.kind != io.github.emotionalleaves.lumen.data.Kind.App) {
+                startSession(app.key, app.label, intent)
+                NowPlaying.set(this, app.label, app.pkg, app.pkg.startsWith("com.retroarch"))
+            }
         } catch (e: Exception) {
             nav.toast = "Couldn't open ${app.label}"
             reloadApps()
@@ -1006,11 +1020,12 @@ class MainActivity : ComponentActivity(), Effects {
                     withContext(Dispatchers.Main) { nav.toast = "Android 11+ removed this. Lumen itself stays full screen." }
                 } else Root.setImmersiveEverywhere(s.hideBarsEverywhere)
             }
-            if (s.combo != old.combo || s.captureButton != old.captureButton) {
-                val r = Root.startCombo(this@MainActivity, s.combo, s.captureButton)
+            if (s.combo != old.combo || s.captureButton != old.captureButton || s.gameMenu != old.gameMenu) {
+                val r = Root.startCombo(this@MainActivity, s.combo, s.captureButton, s.gameMenu)
                 withContext(Dispatchers.Main) {
                     nav.toast = when {
                         !r.ok -> "Couldn't start the button watcher: ${r.out.take(60)}"
+                        s.gameMenu != old.gameMenu -> if (s.gameMenu) "L3 + R3 opens the in-game menu" else "In-game menu button off"
                         s.captureButton != old.captureButton -> if (s.captureButton) "Select + R1 now saves a capture in any game" else "Capture button off"
                         s.combo == io.github.emotionalleaves.lumen.data.Combo.Off -> "Combo off"
                         else -> "${s.combo.label} now brings you back here"

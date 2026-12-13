@@ -34,7 +34,7 @@ enum class SortMode(val label: String) { Name("Name"), Recent("Recently played")
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
-    Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
+    Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.GameMenu, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds)),
     Screen("Screen", listOf(SettingRow.Brightness, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
@@ -89,12 +89,12 @@ sealed interface LibItem {
 enum class GameAction { Play, Emulator, Favorite, Hide }
 
 enum class QuickCard(val label: String) {
-    Resume("Return to game"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
+    Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
     Volume("Volume"), Brightness("Brightness"), LumenApps("Lumen apps"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -161,6 +161,7 @@ interface Effects {
     fun startMonitor()
     fun stopMonitor()
     fun closeLast()
+    fun openGameMenu()
     fun loadCaptures()
     fun deleteCapture(path: String)
     fun playClip(path: String)
@@ -387,11 +388,11 @@ class Nav(private val fx: Effects) {
     fun totalPlayTime() = playTime.values.sum()
 
     fun quickCards(): List<QuickCard> = buildList {
-        if (nowPlaying != null) { add(QuickCard.Resume); if (rootAvailable) add(QuickCard.CloseGame) }
+        if (nowPlaying != null) { add(QuickCard.Resume); add(QuickCard.GameSettings); if (rootAvailable) add(QuickCard.CloseGame) }
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
         if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
-        val special = setOf(QuickCard.LumenApps, QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        val special = setOf(QuickCard.GameSettings, QuickCard.LumenApps, QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
         addAll(QuickCard.entries.filter { it !in special })
         // Sound and screen right after Power, adjusted with up and down like a console's control center.
         add(indexOf(QuickCard.Power) + 1, QuickCard.Volume)
@@ -654,7 +655,7 @@ class Nav(private val fx: Effects) {
     }
 
     fun isAdjustable(item: SettingItem) = item is SettingItem.Emu ||
-        (item as SettingItem.Row).row in setOf(SettingRow.ChargeLimit, SettingRow.Capture, SettingRow.Quiet, SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds,
+        (item as SettingItem.Row).row in setOf(SettingRow.GameMenu, SettingRow.ChargeLimit, SettingRow.Capture, SettingRow.Quiet, SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds,
             SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf, SettingRow.AndroidTheme)
 
     fun changeItem(item: SettingItem, dir: Int, pressed: Boolean = false) = when (item) {
@@ -687,6 +688,7 @@ class Nav(private val fx: Effects) {
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
             SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
+            SettingRow.GameMenu -> if (rootAvailable) s.copy(gameMenu = !s.gameMenu) else { toast = "Needs root"; null }
             SettingRow.ChargeLimit -> if (rootAvailable) s.copy(chargeLimit = cycle(CHARGE_LIMITS, s.chargeLimit.takeIf { it in CHARGE_LIMITS } ?: 95, dir)) else { toast = "Needs root"; null }
             SettingRow.WhatsNew -> { if (pressed) showWhatsNew(fx.whatsNew(all = true)); null }
             SettingRow.Haptics -> s.copy(haptics = !s.haptics)
@@ -883,6 +885,7 @@ class Nav(private val fx: Effects) {
             QuickCard.Update -> { overlay = null; toast = "Downloading update…"; fx.installUpdate() }
             QuickCard.SetHome -> { overlay = null; fx.openHomeSettings() }
             QuickCard.Resume -> { overlay = null; fx.resumeLast() }
+            QuickCard.GameSettings -> { overlay = null; fx.openGameMenu() }
             QuickCard.CloseGame -> { overlay = null; toast = "Closed ${nowPlaying}"; fx.closeLast(); nowPlaying = null }
             QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
             QuickCard.Cleanup -> { overlay = null; openCleanup() }
