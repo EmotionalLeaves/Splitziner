@@ -378,6 +378,14 @@ Abort message: 'Scudo ERROR: corrupted chunk header'
         assertEquals(listOf("game:a" to 5_400_000L, "game:b" to 600_000L), pl.topThisWeek(log, today))
     }
 
+    @Test fun networkChecksHaveTheirPermission() {
+        // Without this permission Android refuses to say whether there's a connection, and every
+        // "online?" check quietly answers no (no box art, no backup cores).
+        val usesNetworkCheck = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.any { it.readText().contains("getNetworkCapabilities") }
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        if (usesNetworkCheck) assertTrue(manifest.contains("android.permission.ACCESS_NETWORK_STATE"))
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

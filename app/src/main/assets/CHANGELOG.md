@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.32.1
+- **Fixed: Lumen thought it was always offline.** Its network check needed an Android permission Lumen never asked for, so since v3.21.0 box art wasn't downloaded, backup cores weren't fetched, and switching cores after a crash couldn't download anything. All three work again on Wi-Fi.
+- The Profile week chart's day letters no longer get squeezed under a full bar.
+
 ## v3.32.0
 - **Home music:** soft, slowly shifting ambient music plays while you're in Lumen's menus, like a console's home screen. It fades in, and fades out the moment a game or any other app is in front. Switch it off in Settings → Sound → Home music. It's made by Lumen itself, so it works offline.
 - **Fixed: switching cores after a crash stopped after two tries** (the same core, then the same core with safe settings) instead of moving on. Lumen now always continues to the next core. Cores that aren't on the device yet are downloaded when tried, and a core that can't be had just counts as a failed try.

@@ -504,9 +504,12 @@ fun WeekChart(nav: Nav, dims: Dims) {
             week.forEach { (day, ms) ->
                 val isToday = day == today
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Box(Modifier.fillMaxWidth(0.62f).fillMaxHeight((ms.toFloat() / max).coerceIn(0.03f, 1f) * 0.78f)
-                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                        .background(if (isToday) Ink else Color(0x80FFFFFF)))
+                    // Bars only use the space above the day letter, so a full bar never squeezes it.
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                        Box(Modifier.fillMaxWidth(0.62f).fillMaxHeight((ms.toFloat() / max).coerceIn(0.03f, 1f))
+                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                            .background(if (isToday) Ink else Color(0x80FFFFFF)))
+                    }
                     Spacer(Modifier.height(4.dp))
                     Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
                         color = if (isToday) Ink else InkFaint, fontSize = dims.sp(0.026f))
