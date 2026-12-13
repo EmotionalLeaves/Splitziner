@@ -7,6 +7,7 @@ enum class Kind(val label: String) {
     Frontend("Game library"),
     Emulator("Emulator"),
     Game("Game"),
+    Cloud("Cloud gaming"),
     Media("Media"),
     App("App"),
 }
@@ -38,6 +39,8 @@ object Classifier {
         "com.explusalpha", "com.seleuco.mame4droid", "org.scummvm", "com.fms.", "com.virtualapplications.play",
         "info.cemu", "com.rpcs3", "skyline.emu", "org.strato", "com.panda3ds", "org.xemu",
     )
+    /** Cloud gaming: games streamed from a server (need internet). */
+    val cloud = listOf("com.nvidia.geforcenow", "com.boosteroid.streaming", "com.boosteroidtv.streaming")
     private val media = listOf(
         "com.google.android.youtube", "app.revanced.android.youtube", "com.netflix", "com.spotify",
         "com.plexapp", "org.jellyfin", "org.xbmc.kodi", "tv.twitch", "com.disney", "com.hbo", "com.amazon.avod",
@@ -46,6 +49,7 @@ object Classifier {
     )
 
     fun classify(pkg: String, label: String, isGame: Boolean, category: Int): Kind = when {
+        cloud.any { pkg == it } -> Kind.Cloud
         frontends.any { pkg.startsWith(it) } || label.contains("EmuDeck", ignoreCase = true) -> Kind.Frontend
         emulators.any { pkg.startsWith(it) } || label.contains("emulator", ignoreCase = true) -> Kind.Emulator
         isGame -> Kind.Game

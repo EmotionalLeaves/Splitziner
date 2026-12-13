@@ -347,6 +347,21 @@ Abort message: 'Scudo ERROR: corrupted chunk header'
         assertFalse(safe.contains("vulkan"))
     }
 
+    @Test fun gameNativeLibraryBecomesLumenGames() {
+        val pc = io.github.emotionalleaves.lumen.games.PcGames
+        val games = pc.toGames(listOf(
+            io.github.emotionalleaves.lumen.games.PcGames.Row("steam", "1145360", "Hades", true), io.github.emotionalleaves.lumen.games.PcGames.Row("steam", "413150", "Stardew Valley", false),
+            io.github.emotionalleaves.lumen.games.PcGames.Row("gog", "1207658924", "Cuphead", true), io.github.emotionalleaves.lumen.games.PcGames.Row("epic", "x", "Broken id", true), io.github.emotionalleaves.lumen.games.PcGames.Row("steam", "1", "", true),
+        ))
+        assertEquals(listOf("Cuphead", "Hades", "Stardew Valley"), games.map { it.title }) // installed first
+        val hades = games.first { it.title == "Hades" }
+        assertEquals("gamenative://run?appid=1145360&gamesource=STEAM", hades.path)
+        assertTrue(pc.isPc(hades)); assertNull(hades.region)
+        assertEquals("Not installed", games.first { it.title == "Stardew Valley" }.region)
+        assertTrue(pc.steamArtUrls("1145360").first().contains("/1145360/library_600x900"))
+        assertEquals(io.github.emotionalleaves.lumen.data.Kind.Cloud, io.github.emotionalleaves.lumen.data.Classifier.classify("com.nvidia.geforcenow", "GeForce NOW", true, 0))
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

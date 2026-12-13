@@ -23,6 +23,9 @@ enum class Tool(val label: String, val blurb: String) {
     Bios("BIOS check", "What your systems still need, found and put in place"),
     Backup("Save backup", "Every emulator's saves in one backup, and restore"),
     Files("Game files", "Sort loose ROMs, space per system, delete games"),
+    Steam("Steam & PC games", "Your Steam, Epic and GOG games, downloaded and run on this device by GameNative"),
+    GeForceNow("GeForce NOW", "NVIDIA's cloud gaming: PC games streamed over the internet"),
+    Boosteroid("Boosteroid", "Boosteroid cloud gaming: PC games streamed over the internet"),
 }
 
 enum class Screen { Monitor, Bios, Backup, Files, Captures, Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
@@ -59,7 +62,8 @@ enum class PowerAction(val label: String, val question: String) {
 
 enum class LibFilter(val label: String, val kinds: Set<Kind>) {
     All("All", Kind.entries.toSet()),
-    Games("Games", setOf(Kind.Frontend, Kind.Game)),
+    Games("Games", setOf(Kind.Frontend, Kind.Game, Kind.Cloud)),
+    Cloud("Cloud gaming", setOf(Kind.Cloud)),
     Emulators("Emulators", setOf(Kind.Emulator)),
     Media("Media", setOf(Kind.Media)),
     Apps("Apps", setOf(Kind.App)),
@@ -161,6 +165,8 @@ interface Effects {
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
+    fun openSteam()
+    fun openCloud(pkg: String)
     fun reinstallEmulators()
     fun loadFileStats()
     fun sortLooseGames()
@@ -331,12 +337,12 @@ class Nav(private val fx: Effects) {
         val haveGames = games.isNotEmpty()
         val chosenApps = when (t) {
             Tab.Games -> list.filter {
-                it.key !in unpinned && (it.key in pinned || it.kind == Kind.Frontend || it.kind == Kind.Game ||
+                it.key !in unpinned && (it.key in pinned || it.kind == Kind.Frontend || it.kind == Kind.Game || it.kind == Kind.Cloud ||
                     (it.kind == Kind.Emulator && (!haveGames || it.key in lastUsed)))
             }
             Tab.Media -> list.filter { it.kind == Kind.Media && it.key !in unpinned }
         }
-        val kindOrder = mapOf(Kind.Frontend to 0, Kind.Game to 1, Kind.Emulator to 2, Kind.Media to 3, Kind.App to 4)
+        val kindOrder = mapOf(Kind.Frontend to 0, Kind.Cloud to 1, Kind.Game to 1, Kind.Emulator to 2, Kind.Media to 3, Kind.App to 4)
         val appItems = chosenApps.sortedWith(
             compareByDescending<AppEntry> { lastUsed[it.key] ?: 0L }
                 .thenBy { kindOrder[it.kind] ?: 9 }
@@ -363,7 +369,8 @@ class Nav(private val fx: Effects) {
             .map { LibTab.Games(it, platformNames[it] ?: it) }
         val fav = if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()
         return listOf(LibTab.Games(null, "All games")) + fav + systems +
-            listOf(LibTab.Apps(LibFilter.All, "Apps"), LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media), LibTab.Tools)
+            listOf(LibTab.Apps(LibFilter.All, "Apps")) + (if (apps.any { it.kind == Kind.Cloud }) listOf(LibTab.Apps(LibFilter.Cloud)) else emptyList()) +
+            listOf(LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media), LibTab.Tools)
     }
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
@@ -423,7 +430,11 @@ class Nav(private val fx: Effects) {
 
     fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
 
-    fun gameActions(game: Game): List<GameAction> = GameAction.entries.filter { it != GameAction.Delete || fileAccess }
+    fun gameActions(game: Game): List<GameAction> = GameAction.entries.filter {
+        // Steam/Epic/GOG games belong to GameNative: no emulator choice, and GameNative uninstalls them.
+        if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator
+        else it != GameAction.Delete || fileAccess
+    }
 
     fun appActions(app: AppEntry): List<AppAction> = buildList {
         add(AppAction.Open); add(AppAction.TogglePin)
@@ -640,7 +651,12 @@ class Nav(private val fx: Effects) {
         }
     }
 
-    fun openTool(t: Tool) = openScreen(when (t) { Tool.Monitor -> Screen.Monitor; Tool.Bios -> Screen.Bios; Tool.Backup -> Screen.Backup; Tool.Files -> Screen.Files })
+    fun openTool(t: Tool) = when (t) {
+        Tool.Steam -> { fx.sound(Sfx.Select); fx.openSteam() }
+        Tool.GeForceNow -> { fx.sound(Sfx.Select); fx.openCloud("com.nvidia.geforcenow") }
+        Tool.Boosteroid -> { fx.sound(Sfx.Select); fx.openCloud("com.boosteroid.streaming") }
+        else -> openScreen(when (t) { Tool.Monitor -> Screen.Monitor; Tool.Bios -> Screen.Bios; Tool.Backup -> Screen.Backup; else -> Screen.Files })
+    }
 
     private fun activateLib(item: LibItem?) = when (item) {
         is LibItem.T -> openTool(item.tool)

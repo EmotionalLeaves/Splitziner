@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -401,9 +402,14 @@ fun toolIcon(t: Tool): ImageVector = when (t) {
     Tool.Bios -> Icons.Rounded.Memory
     Tool.Backup -> Icons.Rounded.Backup
     Tool.Files -> Icons.Rounded.FolderOpen
+    Tool.Steam -> Icons.Rounded.SportsEsports
+    Tool.GeForceNow, Tool.Boosteroid -> Icons.Rounded.Cloud
 }
 
-private fun toolTint(t: Tool) = when (t) { Tool.Monitor -> 0xFFC2453A; Tool.Bios -> 0xFF6A4BD0; Tool.Backup -> 0xFF1F8F6A; Tool.Files -> 0xFFC98A1E }.toInt()
+private fun toolTint(t: Tool) = when (t) {
+    Tool.Monitor -> 0xFFC2453A; Tool.Bios -> 0xFF6A4BD0; Tool.Backup -> 0xFF1F8F6A; Tool.Files -> 0xFFC98A1E
+    Tool.Steam -> 0xFF1B4F8A; Tool.GeForceNow -> 0xFF5E9E1A; Tool.Boosteroid -> 0xFF6B3FD1
+}.toInt()
 
 /** A built-in app's tile: its icon on its own color, same shape as every other tile. */
 @Composable

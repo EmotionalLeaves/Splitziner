@@ -85,6 +85,8 @@ class FakeFx : Effects {
     override fun loadFileStats() {}
     var reinstalls = 0
     override fun reinstallEmulators() { reinstalls++ }
+    override fun openSteam() {}
+    override fun openCloud(pkg: String) {}
     override fun sortLooseGames() {}
     override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
     override fun lastLaunchReport() = ""
@@ -457,7 +459,7 @@ class NavTest {
 
     @Test fun lumenAppsOpenFromTheLibrary() {
         nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Tools)
-        assertEquals(4, nav.libraryItems().size)
+        assertEquals(io.github.emotionalleaves.lumen.ui.Tool.entries.size, nav.libraryItems().size)
         keys(Pad.Confirm)
         assertEquals(Screen.Monitor, nav.screen)
         keys(Pad.Back)

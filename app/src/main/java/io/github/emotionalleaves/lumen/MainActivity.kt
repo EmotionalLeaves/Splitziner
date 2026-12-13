@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playTime = prefs.playTime()
         nav.favorites = prefs.favorites()
         nav.androidTheme = prefs.androidTheme
-        nav.platformNames = library.platforms.all.associate { it.id to it.shortName }
+        nav.platformNames = library.platforms.all.associate { it.id to it.shortName } + io.github.emotionalleaves.lumen.games.PcGames.PLATFORMS
         library.art.downloads = nav.settings.boxArt
         library.extraRoots = prefs.romFolders()
         nav.playerOptions = { g ->
@@ -400,6 +400,57 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
+
+    /** Steam/Epic/GOG games run in GameNative: Lumen hands it the game (GameNative downloads it first if needed). */
+    private fun launchPcGame(game: Game) {
+        prefs.markUsed(game.key)
+        if ("app.gamenative" !in installed()) { openSteam(); return }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(game.path)).setPackage("app.gamenative").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        nav.launching = game
+        lifecycleScope.launch {
+            delay(420)
+            try {
+                startActivity(intent)
+                startSession(game.key, game.title, intent)
+                nav.lastLaunch = "${game.title} → GameNative" + if (game.region != null) " (not installed yet: GameNative will download it)" else ""
+            } catch (e: Exception) { nav.toast = "GameNative couldn't open ${game.title}" }
+            delay(1500); nav.launching = null
+        }
+    }
+
+    override fun openSteam() {
+        if ("app.gamenative" in installed()) {
+            packageManager.getLaunchIntentForPackage("app.gamenative")?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            nav.toast = "Sign in to Steam (or Epic, GOG) in GameNative. Your games then show up in Lumen."
+            return
+        }
+        if (setupJob?.isActive == true) { nav.toast = nav.setupStatus ?: "Already working"; return }
+        setupJob = lifecycleScope.launch {
+            if (!withContext(Dispatchers.IO) { Root.available() }) {
+                nav.toast = "Opening GameNative's download page"
+                open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/utkarshdalal/GameNative/releases/latest")))
+                return@launch
+            }
+            nav.toast = "Getting GameNative (plays your Steam, Epic and GOG games)…"
+            val ok = withContext(Dispatchers.IO) {
+                io.github.emotionalleaves.lumen.games.PcGames.install(this@MainActivity) { p -> lifecycleScope.launch(Dispatchers.Main) { nav.toast = "Getting GameNative… $p%" } }
+            }
+            installedPkgs = emptySet()
+            if (ok) {
+                nav.toast = "GameNative is installed. Sign in to Steam there; your games then show up in Lumen."
+                delay(1500)
+                packageManager.getLaunchIntentForPackage("app.gamenative")?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            } else nav.toast = "Couldn't get GameNative. Check the internet connection and try again."
+        }
+    }
+
+    override fun openCloud(pkg: String) {
+        packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
+        // Not installed: they come from the Play Store.
+        nav.toast = "Opening the Play Store to install it"
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (e: Exception) { open(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))) }
+    }
 
     override fun reinstallEmulators() {
         if (setupJob?.isActive == true) { nav.toast = nav.setupStatus ?: "Already working"; return }
@@ -806,7 +857,11 @@ class MainActivity : ComponentActivity(), Effects {
         if (scanJob?.isActive == true) return
         scanJob = lifecycleScope.launch {
             nav.gamesScanning = true
-            val found = withContext(Dispatchers.IO) { runCatching { library.scan() }.getOrDefault(emptyList()) }
+            val found = withContext(Dispatchers.IO) {
+                runCatching { library.scan() }.getOrDefault(emptyList()) +
+                    // Steam, Epic and GOG games from GameNative (with root).
+                    (if ("app.gamenative" in installed()) runCatching { io.github.emotionalleaves.lumen.games.PcGames.read(this@MainActivity) }.getOrDefault(emptyList()) else emptyList())
+            }
             lastScanAt = System.currentTimeMillis()
             nav.games = found
             nav.searchedPlaces = library.searched
@@ -905,6 +960,7 @@ class MainActivity : ComponentActivity(), Effects {
     override fun setPreferredPlayer(game: Game, playerId: String) = prefs.setPlayer(game.platform, playerId)
 
     override fun launchGame(game: Game) {
+        if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) { launchPcGame(game); return }
         prefs.markUsed(game.key)
         val platform = library.platforms[game.platform]
         lifecycleScope.launch {

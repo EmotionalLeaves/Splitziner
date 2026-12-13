@@ -67,6 +67,11 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         if (hit.isFile && hit.length() > 0) return hit
         val miss = File(dir, safe(game.setName) + ".miss2") // ".miss" files from before the GitHub mirror are ignored
         if (miss.isFile && System.currentTimeMillis() - miss.lastModified() < WEEK) return null
+        // Steam games (through GameNative): Steam's own library art.
+        if (game.platform == "steam" && downloads && online()) {
+            for (url in PcGames.steamArtUrls(game.fileName)) if (download(url, hit) == Fetch.Got) return hit
+            return null
+        }
         val system = platform?.libretro ?: return null
         if (!downloads || !online()) return null
         var definite = true
