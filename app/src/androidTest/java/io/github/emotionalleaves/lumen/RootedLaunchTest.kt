@@ -100,6 +100,16 @@ class RootedLaunchTest {
             for (i in 0 until 10) { Thread.sleep(1000); saved = sh("logcat -d -s RetroArch:*"); if (saved.contains("Saving state", true)) break }
             log("save state: " + saved.lines().filter { it.contains("tate") }.takeLast(3).joinToString(" | "))
             assertTrue("Save state from the in-game menu didn't reach RetroArch", saved.contains("Saving state", true))
+
+            // Continue from your save: close the game, start it with Continue, and RetroArch loads the state.
+            sh("am force-stop $pkg")
+            Thread.sleep(1500)
+            sh("logcat -c")
+            inst.runOnMainSync { act.continueGame(game) }
+            var loaded = ""
+            for (i in 0 until 40) { Thread.sleep(1000); loaded = sh("logcat -d -s RetroArch:*"); if (Regex("(?i)loading state|loaded state").containsMatchIn(loaded)) break }
+            log("continue: " + loaded.lines().filter { it.contains("tate") }.takeLast(3).joinToString(" | "))
+            assertTrue("Continue didn't load the save state", Regex("(?i)loading state|loaded state").containsMatchIn(loaded))
         } finally {
             Root.su = "su"
         }

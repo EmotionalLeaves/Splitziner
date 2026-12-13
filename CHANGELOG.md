@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.35.0
+- **Continue from your save:** when a game has a save state (like one made with Save state in the in-game menu), its options (X) and its Hub show "Continue from your save" with when you saved. Lumen starts the game, waits for RetroArch to load it, then loads your save, so you're right back where you were. Needs root, like the in-game menu.
+- The Hub's cards now act on what they say even when a Continue card is added first.
+
 ## v3.34.0
 - **Emulator choice per game:** in a game's options (X), ← → on Emulator now changes it for that game only, since some games run better on a different core. "Use it for every <system> game" appears when you want that choice everywhere.
 - When Lumen finds a working setup after a crash, it's saved for that game (and becomes the system's choice only if you hadn't picked one).

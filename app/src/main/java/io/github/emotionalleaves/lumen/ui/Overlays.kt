@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Wifi
@@ -479,6 +480,8 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
             val click = { nav.menuIndex = i; nav.tap(Pad.Confirm) }
             when (a) {
                 GameAction.Play -> MenuRow(Icons.Rounded.PlayArrow, "Play", f, dims, onClick = click)
+                GameAction.Continue -> MenuRow(Icons.Rounded.History, "Continue from your save", f, dims,
+                    sub = nav.saveStates[game.key]?.let { "Saved " + android.text.format.DateUtils.getRelativeTimeSpanString(it).toString().lowercase() } ?: "", onClick = click)
                 GameAction.Emulator -> MenuRow(
                     Icons.Rounded.VideogameAsset, "Emulator", f, dims,
                     value = nav.chosenPlayer(game)?.second ?: "None installed",

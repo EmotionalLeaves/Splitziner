@@ -390,6 +390,20 @@ Abort message: 'Scudo ERROR: corrupted chunk header'
         if (usesNetworkCheck) assertTrue(manifest.contains("android.permission.ACCESS_NETWORK_STATE"))
     }
 
+    @Test fun saveStatePicksThisGamesNewestSlotZero() {
+        val ss = io.github.emotionalleaves.lumen.games.SaveStates
+        val g = Game("/x/gba/Pokemon Unbound (World).gba", "gba", "Pokemon Unbound", "World", "Pokemon Unbound (World).gba", 0)
+        assertEquals("Pokemon Unbound (World).state", ss.fileName(g))
+        val f = ss.newest(g, listOf(
+            "/x/gba/mGBA/Pokemon Unbound (World).state" to 100L,
+            "/data/media/0/RetroArch/states/mGBA/Pokemon Unbound (World).state" to 200L,
+            "/x/gba/mGBA/Pokemon Unbound (World).state1" to 999L,   // another slot: not what Continue loads
+            "/x/gba/mGBA/Other Game.state" to 500L,
+        ))
+        assertEquals(200L, f?.time)
+        assertNull(ss.newest(g, emptyList()))
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

@@ -360,10 +360,11 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
         cards.forEachIndexed { i, label ->
             val f = nav.zone == Zone.Hub && nav.hubIndex == i && nav.overlay == null
             val value = when (item) {
-                is HomeItem.GameTile -> when (i) {
-                    0 -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
-                    1 -> nav.chosenPlayer(item.game)?.second ?: "None installed"
-                    else -> nav.playTime[item.game.key]?.let { hours(it) } ?: "Not played yet"
+                is HomeItem.GameTile -> when (label) {
+                    "Continue" -> nav.saveStates[item.game.key]?.let { "Saved " + android.text.format.DateUtils.getRelativeTimeSpanString(it).toString().lowercase() } ?: ""
+                    "Emulator" -> nav.chosenPlayer(item.game)?.second ?: "None installed"
+                    "Play time" -> nav.playTime[item.game.key]?.let { hours(it) } ?: "Not played yet"
+                    else -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
                 }
                 is HomeItem.AppTile -> when (label) {
                     "Performance" -> (nav.perfModes[item.app.key] ?: PerfMode.Default).label

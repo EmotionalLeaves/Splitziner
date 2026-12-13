@@ -87,6 +87,9 @@ class FakeFx : Effects {
     override fun reinstallEmulators() { reinstalls++ }
     override fun openSteam() {}
     override fun usePlayerForSystem(game: io.github.emotionalleaves.lumen.games.Game) {}
+    override fun findSaveState(game: io.github.emotionalleaves.lumen.games.Game) {}
+    val continued = mutableListOf<String>()
+    override fun continueGame(game: io.github.emotionalleaves.lumen.games.Game) { continued += game.title }
     override fun openCloud(pkg: String) {}
     override fun sortLooseGames() {}
     override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
@@ -369,6 +372,16 @@ class NavTest {
         assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.EmulatorForAll in nav.gameActions(a))
         own += a.key
         assertTrue(io.github.emotionalleaves.lumen.ui.GameAction.EmulatorForAll in nav.gameActions(a))
+    }
+
+    @Test fun continueAppearsWhenThereIsASaveState() {
+        val a = g("Alpha", "gba")
+        nav.games = listOf(a)
+        nav.rootAvailable = true
+        assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.Continue in nav.gameActions(a))
+        nav.saveStates = mapOf(a.key to 1L)
+        assertEquals(io.github.emotionalleaves.lumen.ui.GameAction.Continue, nav.gameActions(a)[1])
+        assertEquals("Continue", nav.hubCards(HomeItem.GameTile(a)).first())
     }
 
     @Test fun emulatorChoiceCycles() {

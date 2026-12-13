@@ -1025,6 +1025,37 @@ class MainActivity : ComponentActivity(), Effects {
     /** Picking an emulator in a game's options applies to that game only. */
     override fun setPreferredPlayer(game: Game, playerId: String) = prefs.setGamePlayer(game.key, playerId)
 
+    override fun findSaveState(game: Game) {
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.SaveStates.find(game) }
+            nav.saveStates = if (found != null) nav.saveStates + (game.key to found.time) else nav.saveStates - game.key
+        }
+    }
+
+    /** Games to load the save state of once they've started (see [continueGame]). */
+    private val resumeNext = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Starts the game, then (once RetroArch has loaded it) loads its save state with RetroArch's hotkey. */
+    override fun continueGame(game: Game) {
+        resumeNext += game.key
+        launchGame(game)
+    }
+
+    private fun loadStateWhenReady(game: Game) {
+        lifecycleScope.launch {
+            // Wait for RetroArch to report the game running (its log is on; Lumen cleared the log before launch).
+            var ready = false
+            for (i in 0 until 25) {
+                delay(1000)
+                val log = withContext(Dispatchers.IO) { Root.run("logcat -d -s RetroArch:* 2>/dev/null | tail -60", 8).out }
+                if (Regex("(?i)\\[Core\\] Geometry|Set video size|Loading content file").containsMatchIn(log)) { ready = true; break }
+            }
+            delay(if (ready) 1500 else 0)
+            val ok = withContext(Dispatchers.IO) { RetroArchKeys.press(this@MainActivity, "LOAD_STATE") }
+            if (!ok) nav.toast = "Couldn't load the save state (needs root)"
+        }
+    }
+
     /** Makes this game's emulator the one for every game of its system (and drops other games' own picks). */
     override fun usePlayerForSystem(game: Game) {
         val id = playerFor(game, consume = false)?.id ?: return
@@ -1132,6 +1163,7 @@ class MainActivity : ComponentActivity(), Effects {
                 startSession(game.key, game.title, intent)
                 sessionGame = game to player
                 if (player.isRetroArch) watchRetroArch(game, player)
+                if (resumeNext.remove(game.key) && player.isRetroArch && nav.rootAvailable) loadStateWhenReady(game)
                 NowPlaying.set(this@MainActivity, game.title, player.pkg, player.isRetroArch)
                 nav.lastLaunch = "${game.title} → ${player.name}" + (player.core?.let { " ($it core)" } ?: "")
             } catch (e: Exception) {

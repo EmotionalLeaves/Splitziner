@@ -98,7 +98,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Emulator, EmulatorForAll, Favorite, Hide, Delete }
+enum class GameAction { Play, Continue, Emulator, EmulatorForAll, Favorite, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -174,6 +174,8 @@ interface Effects {
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
     fun usePlayerForSystem(game: Game)
+    fun findSaveState(game: Game)
+    fun continueGame(game: Game)
     fun openSteam()
     fun openCloud(pkg: String)
     fun reinstallEmulators()
@@ -285,6 +287,8 @@ class Nav(private val fx: Effects) {
     var playerOptions: (Game) -> List<Pair<String, String>> = { emptyList() }
     var chosenPlayer: (Game) -> Pair<String, String>? = { null }
     var gameHasOwnPlayer: (Game) -> Boolean = { false }
+    /** Games that have a save state to continue from (game key -> when it was saved). */
+    var saveStates by mutableStateOf<Map<String, Long>>(emptyMap())
 
     var screen by mutableStateOf(Screen.Home)
     var overlay by mutableStateOf<Overlay?>(null)
@@ -501,6 +505,7 @@ class Nav(private val fx: Effects) {
         // Steam/Epic/GOG games belong to GameNative: no emulator choice, and GameNative uninstalls them.
         if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator && it != GameAction.EmulatorForAll
         else if (it == GameAction.EmulatorForAll) gameHasOwnPlayer(game)
+        else if (it == GameAction.Continue) rootAvailable && game.key in saveStates
         else it != GameAction.Delete || fileAccess
     }
 
@@ -621,7 +626,10 @@ class Nav(private val fx: Effects) {
                     val isApp = items.getOrNull(homeIndex).let { it is HomeItem.AppTile || it is HomeItem.GameTile }
                     when (p) {
                         Pad.Up, Pad.Back -> { zone = Zone.Row; fx.sound(Sfx.Move) }
-                        Pad.Down -> if (hubCards(items.getOrNull(homeIndex)).isNotEmpty()) { zone = Zone.Hub; hubIndex = 0; fx.sound(Sfx.Move) }
+                        Pad.Down -> if (hubCards(items.getOrNull(homeIndex)).isNotEmpty()) {
+                            zone = Zone.Hub; hubIndex = 0; fx.sound(Sfx.Move)
+                            (items.getOrNull(homeIndex) as? HomeItem.GameTile)?.let { fx.findSaveState(it.game) }
+                        }
                         Pad.Left -> { move(actionIndex != 0); actionIndex = 0 }
                         Pad.Right -> if (isApp) { move(actionIndex != 1); actionIndex = 1 }
                         Pad.Confirm -> if (actionIndex == 1 && isApp) optionsFor(items[homeIndex]) else activateHome(items.getOrNull(homeIndex))
@@ -635,17 +643,19 @@ class Nav(private val fx: Effects) {
 
     /** The cards under Play: quick ways into things about the focused game or app. */
     fun hubCards(item: HomeItem?): List<String> = when (item) {
-        is HomeItem.GameTile -> listOf("More ${systemName(item.game)} games", "Emulator", "Play time")
+        is HomeItem.GameTile -> (if (rootAvailable && item.game.key in saveStates) listOf("Continue") else emptyList()) +
+            listOf("More ${systemName(item.game)} games", "Emulator", "Play time")
         is HomeItem.AppTile -> buildList { add("App info"); if (rootAvailable) add("Performance"); add(if (isOnHome(item.app)) "Remove from Home" else "Add to Home") }
         else -> emptyList()
     }
 
     private fun activateHub(item: HomeItem?, i: Int) {
         when (item) {
-            is HomeItem.GameTile -> when (i) {
-                0 -> openLibrary(LibTab.Games(item.game.platform, systemName(item.game)))
-                1 -> { openOverlay(Overlay.GameMenu(item.game)); menuIndex = 1 }
-                else -> openScreen(Screen.Profile)
+            is HomeItem.GameTile -> when (hubCards(item).getOrNull(i)) {
+                "Continue" -> { fx.sound(Sfx.Select); fx.continueGame(item.game) }
+                "Emulator" -> { openOverlay(Overlay.GameMenu(item.game)); menuIndex = gameActions(item.game).indexOf(GameAction.Emulator).coerceAtLeast(0) }
+                "Play time" -> openScreen(Screen.Profile)
+                else -> openLibrary(LibTab.Games(item.game.platform, systemName(item.game)))
             }
             is HomeItem.AppTile -> {
                 val label = hubCards(item).getOrNull(i)
@@ -844,7 +854,7 @@ class Nav(private val fx: Effects) {
             Overlay.Power -> powerIndex = 0
             Overlay.Perf -> perfIndex = 0
             is Overlay.AppMenu -> menuIndex = 0
-            is Overlay.GameMenu -> menuIndex = 0
+            is Overlay.GameMenu -> { menuIndex = 0; fx.findSaveState(o.game) }
             is Overlay.CleanConfirm -> confirmIndex = 1
             is Overlay.GetEmulator -> confirmIndex = 0
             is Overlay.RestoreConfirm -> confirmIndex = 1
@@ -994,6 +1004,7 @@ class Nav(private val fx: Effects) {
                     Pad.Left, Pad.Right -> if (actions[menuIndex] == GameAction.Emulator) cyclePlayer(o.game, if (p == Pad.Right) 1 else -1)
                     Pad.Confirm -> when (actions[menuIndex]) {
                         GameAction.Play -> { overlay = null; launchGame(o.game) }
+                        GameAction.Continue -> { overlay = null; fx.sound(Sfx.Select); fx.continueGame(o.game) }
                         GameAction.Emulator -> cyclePlayer(o.game, 1)
                         GameAction.EmulatorForAll -> { fx.sound(Sfx.Select); fx.usePlayerForSystem(o.game); artVersion++; menuIndex = menuIndex.coerceAtMost(gameActions(o.game).lastIndex) }
                         GameAction.Favorite -> {
