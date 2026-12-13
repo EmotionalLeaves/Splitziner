@@ -368,9 +368,10 @@ class MainActivity : ComponentActivity(), Effects {
                 return
             }
             if (player.isRetroArch && nav.rootAvailable) {
+                // Leaving a game quickly on purpose isn't a failure: only a real crash starts the retries.
                 lifecycleScope.launch {
                     val crash = withContext(Dispatchers.IO) { setup.recentCrash(player.pkg) }
-                    tryNext(game, player, crash ?: "RetroArch closed after ${ms / 1000}s")
+                    if (crash != null) tryNext(game, player, crash)
                 }
                 if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog() }
                 session = session?.copy(second = System.currentTimeMillis())
@@ -431,8 +432,12 @@ class MainActivity : ComponentActivity(), Effects {
      * Back from GameNative (signed in, installed or removed a game): re-read its library, which is quick,
      * and swap Lumen's Steam/Epic/GOG entries without rescanning every ROM folder.
      */
+    @Volatile private var pcRefreshedAt = 0L
+
     private fun refreshPcGames() {
         if ("app.gamenative" !in installed() || !nav.rootAvailable) return
+        if (System.currentTimeMillis() - pcRefreshedAt < 30_000) return
+        pcRefreshedAt = System.currentTimeMillis()
         lifecycleScope.launch {
             val pc = withContext(Dispatchers.IO) { runCatching { io.github.emotionalleaves.lumen.games.PcGames.read(this@MainActivity) }.getOrNull() } ?: return@launch
             val others = nav.games.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }
@@ -458,6 +463,8 @@ class MainActivity : ComponentActivity(), Effects {
             try {
                 startActivity(intent)
                 startSession(game.key, game.title, intent)
+                // The in-game menu and "Close game" act on GameNative now, not on an earlier game's emulator.
+                NowPlaying.set(this@MainActivity, game.title, "app.gamenative", false)
                 nav.lastLaunch = "${game.title} → GameNative" + if (game.region != null) " (not installed yet: GameNative will download it)" else ""
             } catch (e: Exception) { nav.toast = "GameNative couldn't open ${game.title}" }
             delay(1500); nav.launching = null
@@ -506,8 +513,8 @@ class MainActivity : ComponentActivity(), Effects {
             val summary = withContext(Dispatchers.IO) {
                 setup.reinstallAll(found, prefs.players(), romDirs()) { st -> lifecycleScope.launch(Dispatchers.Main) { nav.setupStatus = st; nav.toast = st } }
             }
-            // Fresh installs: forget what Lumen knew about the old ones.
-            listOf("com.retroarch.aarch64", "com.retroarch").forEach { prefs.clearWarmedUp(it) }
+            // Fresh installs: forget what Lumen knew about the old ones, safe settings included.
+            listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32").forEach { prefs.clearWarmedUp(it); prefs.clearFlag("safe_$it") }
             installedPkgs = emptySet()
             library.forgetCores()
             nav.setupStatus = null
@@ -518,7 +525,7 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun loadFileStats() {
         lifecycleScope.launch {
-            val games = nav.games
+            val games = nav.games.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }
             val stats = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.GameFiles.stats(games) { id -> nav.platformNames[id] ?: library.platforms[id]?.name ?: id } }
             nav.fileStats = stats
             nav.looseGames = library.loose.size
@@ -799,7 +806,7 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun closeLast() {
         NowPlaying.clear(this)
-        val pkg = session?.third?.component?.packageName ?: return
+        val pkg = session?.third?.let { it.component?.packageName ?: it.`package` } ?: return
         session = null; sessionGame = null
         lifecycleScope.launch(Dispatchers.IO) { Root.forceStop(pkg) }
     }
@@ -1012,6 +1019,8 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun launchGame(game: Game) {
         if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) { launchPcGame(game); return }
+        // A launch the person started (not one of Lumen's own retries) begins a fresh round of tries.
+        if (!nextTry.containsKey(game.key)) attempts.remove(game.key)
         prefs.markUsed(game.key)
         val platform = library.platforms[game.platform]
         lifecycleScope.launch {
@@ -1111,6 +1120,7 @@ class MainActivity : ComponentActivity(), Effects {
             } catch (e: Exception) {
                 nav.launching = null
                 nav.toast = "${player.name} couldn't open ${game.title}"
+                updateMusic()
             }
         }
     }

@@ -2,6 +2,15 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.32.2
+- Fixed: leaving a RetroArch game within a few seconds on purpose counted as a crash. Lumen would relaunch it and switch RetroArch to safe settings for good. Now only a real crash starts the retries.
+- Fixed: RetroArch's safe settings stayed on forever. Reinstall emulators now resets them.
+- Fixed: an unfinished round of core retries could cut a later launch of the same game short. A launch you start yourself now begins fresh.
+- Fixed: during a Steam/PC game, the in-game menu (L3 + R3) showed the previous RetroArch game, and its Close game closed RetroArch instead of GameNative. The Quick menu's Close game also did nothing for PC games. Both now act on GameNative.
+- Fixed: Game files listed Steam, Epic and GOG as systems using 0 KB (those games belong to GameNative).
+- Fixed: coming back to Lumen copied GameNative's library every time (extra root calls, sometimes a Superuser popup). Now it's at most every 30 seconds.
+- Fixed: Home music stayed off after an emulator failed to open.
+
 ## v3.32.1
 - **Fixed: Lumen thought it was always offline.** Its network check needed an Android permission Lumen never asked for, so since v3.21.0 box art wasn't downloaded, backup cores weren't fetched, and switching cores after a crash couldn't download anything. All three work again on Wi-Fi.
 - The Profile week chart's day letters no longer get squeezed under a full bar.
