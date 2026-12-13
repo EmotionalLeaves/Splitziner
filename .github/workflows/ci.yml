@@ -12,13 +12,15 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: false
+# Builds and releases queue one after another; the (slow) emulator test has its own queue, where a newer
+# run replaces an older one, so a release never waits for the previous release's device test.
 
 jobs:
   build:
     name: Tests, APK, release
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -136,6 +138,9 @@ jobs:
     name: Run on an emulated phone
     needs: build
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !contains(github.event.head_commit.message, '[quick]')
+    concurrency:
+      group: device-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
