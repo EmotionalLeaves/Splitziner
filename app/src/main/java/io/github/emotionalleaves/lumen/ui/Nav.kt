@@ -90,7 +90,23 @@ sealed interface SearchHit {
     data class Setting(val row: SettingRow, val cat: SettingsCat, val label: String, val detail: String) : SearchHit
     data class System(val platform: String, val name: String, val count: Int) : SearchHit
     data class Action(val card: QuickCard) : SearchHit
+    /** "Surprise me": jump to a random game you haven't played lately. */
+    data object Surprise : SearchHit
 }
+
+/**
+ * Picks a game for "Surprise me". Games not played in the last [SURPRISE_REST_MS] are preferred (never-played
+ * ones count), so the pick is something you've forgotten about rather than what you played last night; the
+ * previous surprise is skipped so pressing it again always shows something different.
+ */
+fun surprisePick(games: List<Game>, lastUsed: Map<String, Long>, now: Long, previous: String?, rnd: kotlin.random.Random): Game? {
+    val pool = games.filter { it.key != previous }.ifEmpty { games }
+    val rested = pool.filter { (lastUsed[it.key] ?: 0L) < now - SURPRISE_REST_MS }
+    return rested.ifEmpty { pool }.randomOrNull(rnd)
+}
+
+/** Two weeks: long enough that a surprise feels like a rediscovery, short enough that small libraries still qualify. */
+const val SURPRISE_REST_MS = 14L * 24 * 3600 * 1000
 
 sealed interface LibItem {
     data class G(val game: Game) : LibItem
@@ -449,7 +465,8 @@ class Nav(private val fx: Effects) {
     fun searchResults(): List<SearchHit> {
         val q = keyboard.text.trim()
         if (q.isEmpty()) {
-            return visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(8).map { SearchHit.Lib(LibItem.G(it)) }
+            val recent: List<SearchHit> = visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(8).map { SearchHit.Lib(LibItem.G(it)) }
+            return if (visibleGames().size > 1) recent + SearchHit.Surprise else recent
         }
         val scored = ArrayList<Pair<Int, SearchHit>>()
         fun add(score: Int, hit: SearchHit, bias: Int = 0) { if (score > 0) scored += (score + bias) to hit }
@@ -467,6 +484,7 @@ class Nav(private val fx: Effects) {
             }
         }
         quickCards().forEach { c -> add(SearchMatch.score(q, c.label, actionWords[c] ?: ""), SearchHit.Action(c), 5) }
+        if (visibleGames().size > 1) add(SearchMatch.score(q, "Surprise me", "random game pick shuffle anything"), SearchHit.Surprise, 5)
         return scored.sortedByDescending { it.first }.map { it.second }.distinct().take(40)
     }
 
@@ -483,6 +501,7 @@ class Nav(private val fx: Effects) {
                 settingsIndex = settingItems(h.cat).indexOfFirst { it is SettingItem.Row && it.row == h.row }.coerceAtLeast(0)
             }
             is SearchHit.Action -> activateQuick(h.card)
+            SearchHit.Surprise -> surprise()
             null -> {}
         }
     }
@@ -663,7 +682,7 @@ class Nav(private val fx: Effects) {
     /** The cards under Play: quick ways into things about the focused game or app. */
     fun hubCards(item: HomeItem?): List<String> = when (item) {
         is HomeItem.GameTile -> (if (rootAvailable && item.game.key in saveStates) listOf("Continue") else emptyList()) +
-            listOf("More ${systemName(item.game)} games", "Emulator", "Play time")
+            listOf("More ${systemName(item.game)} games", "Surprise me", "Emulator", "Play time")
         is HomeItem.AppTile -> buildList { add("App info"); if (rootAvailable) add("Performance"); add(if (isOnHome(item.app)) "Remove from Home" else "Add to Home") }
         else -> emptyList()
     }
@@ -674,6 +693,7 @@ class Nav(private val fx: Effects) {
                 "Continue" -> { fx.sound(Sfx.Select); fx.continueGame(item.game) }
                 "Emulator" -> { openOverlay(Overlay.GameMenu(item.game)); menuIndex = gameActions(item.game).indexOf(GameAction.Emulator).coerceAtLeast(0) }
                 "Play time" -> openScreen(Screen.Profile)
+                "Surprise me" -> surprise()
                 else -> openLibrary(LibTab.Games(item.game.platform, systemName(item.game)))
             }
             is HomeItem.AppTile -> {
@@ -694,6 +714,18 @@ class Nav(private val fx: Effects) {
             HomeItem.LibraryTile -> openLibrary(if (tab == Tab.Media) LibTab.Apps(LibFilter.Media) else libTabs().first())
             null -> {}
         }
+    }
+
+    private var lastSurprise: String? = null
+
+    /** Opens the library on a random game (see [surprisePick]) with it focused, so A plays it or Y rolls again. */
+    fun surprise() {
+        val g = surprisePick(visibleGames(), lastUsed, System.currentTimeMillis(), lastSurprise, kotlin.random.Random.Default)
+            ?: run { toast = "No games yet"; return }
+        lastSurprise = g.key
+        openLibrary(LibTab.Games(g.platform, systemName(g)))
+        libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == g.key }.coerceAtLeast(0)
+        toast = "How about ${g.title}?"
     }
 
     fun openLibrary(t: LibTab) {

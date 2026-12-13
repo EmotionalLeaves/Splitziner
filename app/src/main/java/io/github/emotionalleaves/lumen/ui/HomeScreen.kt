@@ -349,13 +349,15 @@ private fun TopButton(icon: androidx.compose.ui.graphics.vector.ImageVector, foc
     ) { Icon(icon, null, tint = if (focused) Night else InkSoft, modifier = Modifier.size(dims.h * 0.05f)) }
 }
 
-/** Cards under the Play button: more of the same system, the emulator, play time; or app shortcuts. */
+/** Cards under the Play button: continue, more of the same system, surprise me, the emulator, play time; or app shortcuts. */
 @Composable
 private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
     val cards = nav.hubCards(item)
     if (cards.isEmpty()) return
     // Only shown once you move down into it, so it never sits under the button hints.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (nav.zone == Zone.Hub) 1f else 0f, androidx.compose.animation.core.tween(250), label = "hub")
+    // Cards share the screen width so all of them fit, up to a comfortable maximum.
+    val cardW = minOf(dims.w * 0.26f, (dims.w - dims.pad * 2 - dims.gap * (cards.size - 1)) / cards.size)
     Row(Modifier.padding(horizontal = dims.pad).alpha(shown), horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
         cards.forEachIndexed { i, label ->
             val f = nav.zone == Zone.Hub && nav.hubIndex == i && nav.overlay == null
@@ -367,6 +369,7 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                         nav.playTime[item.game.key]?.let { hours(it) },
                         nav.lastUsed[item.game.key]?.let { android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS).toString().lowercase() },
                     ).joinToString("  ·  ").ifEmpty { "Not played yet" }
+                    "Surprise me" -> "Random game"
                     else -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
                 }
                 is HomeItem.AppTile -> when (label) {
@@ -377,7 +380,7 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                 else -> ""
             }
             Column(
-                Modifier.width(dims.w * 0.26f).height(dims.h * 0.24f).clip(RoundedCornerShape(dims.corner))
+                Modifier.width(cardW).height(dims.h * 0.24f).clip(RoundedCornerShape(dims.corner))
                     .background(if (f) Ink else Glass)
                     .border(1.dp, if (f) Ink else Color(0x22FFFFFF), RoundedCornerShape(dims.corner))
                     .clickable { nav.zone = Zone.Hub; nav.hubIndex = i; nav.tap(Pad.Confirm) }

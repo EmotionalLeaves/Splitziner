@@ -473,6 +473,35 @@ class NavTest {
         assertEquals(Screen.Home, nav.screen)
     }
 
+    @Test fun surprisePrefersRestedGamesAndNeverRepeats() {
+        val now = 100L * 24 * 3600 * 1000
+        val fresh = g("Played yesterday", "snes"); val a = g("Forgotten A", "snes"); val b = g("Forgotten B", "gba")
+        val used = mapOf(fresh.key to now - 24 * 3600_000L, a.key to now - 30L * 24 * 3600_000)
+        repeat(50) { seed ->
+            val pick = io.github.emotionalleaves.lumen.ui.surprisePick(listOf(fresh, a, b), used, now, a.key, kotlin.random.Random(seed))
+            assertEquals(b, pick) // fresh was played lately, a was the last surprise
+        }
+        // Everything played lately: still picks something rather than nothing.
+        assertEquals(fresh, io.github.emotionalleaves.lumen.ui.surprisePick(listOf(fresh), used, now, fresh.key, kotlin.random.Random(1)))
+        assertNull(io.github.emotionalleaves.lumen.ui.surprisePick(emptyList(), used, now, null, kotlin.random.Random(1)))
+    }
+
+    @Test fun surpriseFromSearchFocusesARandomGameInTheLibrary() {
+        nav.games = listOf(g("Metroid Fusion", "gba"), g("Super Mario World", "snes"), g("Mario Kart", "gba"))
+        nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
+        nav.openScreen(Screen.Search)
+        val hits = nav.searchResults()
+        assertEquals(io.github.emotionalleaves.lumen.ui.SearchHit.Surprise, hits.last()) // offered on an empty search
+        nav.keyboard.reset("random")
+        assertEquals(io.github.emotionalleaves.lumen.ui.SearchHit.Surprise, nav.searchResults().first())
+        nav.searchInResults = true; nav.searchIndex = 0
+        keys(Pad.Confirm)
+        assertEquals(Screen.Library, nav.screen)
+        val focused = (nav.libraryItems()[nav.libIndex] as io.github.emotionalleaves.lumen.ui.LibItem.G).game
+        assertTrue(focused in nav.games)
+        assertTrue(nav.toast!!.contains(focused.title))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

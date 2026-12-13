@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material3.Icon
@@ -227,6 +228,7 @@ fun SearchScreen(nav: Nav, dims: Dims) {
                             is SearchHit.System -> { SearchIcon(Icons.Rounded.SportsEsports, systemTint(hit.platform), tile, dims); hit.name to "${hit.count} game${if (hit.count == 1) "" else "s"}  ·  System" }
                             is SearchHit.Setting -> { SearchIcon(Icons.Rounded.Settings, 0xFF4A5568.toInt(), tile, dims); hit.label to "Setting  ·  ${hit.cat.label}" + (hit.detail.takeIf { it.isNotBlank() }?.let { "  ·  $it" } ?: "") }
                             is SearchHit.Action -> { SearchIcon(Icons.Rounded.Bolt, 0xFF2F5BD3.toInt(), tile, dims); hit.card.label to "Quick action" }
+                            SearchHit.Surprise -> { SearchIcon(Icons.Rounded.Shuffle, 0xFF7A4FD3.toInt(), tile, dims); "Surprise me" to "A random game you haven't played lately" }
                         }
                         Spacer(Modifier.width(dims.gap))
                         Column {

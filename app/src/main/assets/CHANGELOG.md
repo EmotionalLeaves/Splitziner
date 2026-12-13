@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.39.0
+- **Surprise me:** can't decide what to play? Press Y and pick **Surprise me** (it's at the bottom of the list, or type "random"), or use the new card under a game on Home. Lumen opens the Library on a random game you haven't played in the last two weeks, with it selected. Press A to play it, or roll again for a different one.
+- The cards under a game on Home now always fit on screen, however many there are.
+
 ## v3.38.0
 - **"New" badges:** games added in the last 3 days that you haven't played yet get a small blue "New" tag on their tiles, on Home, in the Library and in Search. Lumen remembers when it first found each game (copied ROMs often keep old file dates), and games already there when Lumen first looked never count as new.
 
