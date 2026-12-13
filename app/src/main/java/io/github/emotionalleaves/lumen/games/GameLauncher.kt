@@ -111,6 +111,11 @@ object GameLauncher {
             }
         }
         i.addFlags(spec.flags or Intent.FLAG_ACTIVITY_NEW_TASK)
+        // A RetroArch already open (an earlier game, its menu) ignores a new game and stays on a black
+        // screen. ES-DE and Daijishou always start it in a fresh task; so does Lumen.
+        if (spec.component?.second?.endsWith("RetroActivityFuture") == true) {
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
         if (contentUri != null) {
             // Lets the emulator read (and save next to) the game, whether the link is the data or an extra.
             i.clipData = ClipData.newRawUri("game", contentUri)

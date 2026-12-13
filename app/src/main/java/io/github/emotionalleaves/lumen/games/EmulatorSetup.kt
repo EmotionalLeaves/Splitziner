@@ -26,22 +26,30 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             "video_fullscreen" to "true",
             "input_autodetect_enable" to "true",
             "input_menu_toggle_gamepad_combo" to "4", // Start + Select opens RetroArch's menu
-            "savestate_auto_save" to "true", // leaving a game saves where you were...
-            "savestate_auto_load" to "true", // ...and starting it again picks up there
             "config_save_on_exit" to "true",
-            "pause_nonactive" to "true",
             "notification_show_autoconfig" to "false",
             "network_cmd_enable" to "true", // lets Lumen's in-game menu save, load and fast-forward
             "network_cmd_port" to "55355",
         )
 
         /** Settings earlier versions preset that can hang RetroArch on some devices; removed if Lumen put them there. */
+        /**
+         * Values Lumen sets even if the file already has the key. Auto-loading a save state was preset by
+         * earlier versions; a bad automatic state makes the same game open to a black screen every time.
+         */
+        val FORCED = linkedMapOf("savestate_auto_load" to "false", "savestate_auto_save" to "false")
+
         val RETIRED = listOf("video_driver = \"vulkan\"", "audio_latency = \"64\"", "menu_driver = \"ozone\"", "system_directory = \"${Bios.SYSTEM_DIR}\"")
 
+        /** /storage/emulated/0/… as root can always reach it (the real folder behind shared storage). */
+        fun rootPath(p: String) = if (p.startsWith("/storage/emulated/0/")) "/data/media/0/" + p.removePrefix("/storage/emulated/0/") else p
+
         fun configText(existing: String?): String {
-            val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }?.toMutableList() ?: mutableListOf()
+            val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }
+                ?.filter { l -> FORCED.keys.none { k -> l.substringBefore('=').trim() == k } }?.toMutableList() ?: mutableListOf()
             val have = lines.mapNotNull { it.substringBefore('=').trim().takeIf { k -> k.isNotEmpty() } }.toSet()
             DEFAULTS.forEach { (k, v) -> if (k !in have) lines += "$k = \"$v\"" }
+            FORCED.forEach { (k, v) -> lines += "$k = \"$v\"" }
             return lines.joinToString("\n") + "\n"
         }
     }
@@ -50,7 +58,11 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
     fun onWifi(): Boolean = runCatching { !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)
 
     /** RetroArch's own settings file, the one every frontend (and RetroArch itself) uses. */
+    /** The path RetroArch itself uses (what goes in the CONFIGFILE extra). */
     fun raConfigPath(pkg: String = RA) = "/storage/emulated/0/Android/data/$pkg/files/retroarch.cfg"
+
+    /** The same file as root sees it. Android 11+ hides other apps' Android/data under /storage, even from root. */
+    fun raConfigRootPath(pkg: String = RA) = rootPath(raConfigPath(pkg))
 
     /**
      * Adds Lumen's settings to RetroArch's own settings file (root), keeping everything already there.
@@ -58,9 +70,10 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
      */
     fun writeConfig(pkg: String = RA): Boolean {
         if (!Root.available()) return false
-        val path = raConfigPath(pkg)
+        val path = raConfigRootPath(pkg)
         val existing = Root.run("cat '$path'").takeIf { it.ok }?.out ?: return false
-        if (DEFAULTS.keys.all { existing.contains(it) } && RETIRED.none { existing.contains(it) }) return true
+        // RetroArch re-sorts the file when it saves, so compare the settings, not their order.
+        if (configText(existing).lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) return true
         val tmp = File(context.cacheDir, "retroarch.cfg").apply { writeText(configText(existing)) }
         val ok = Root.run("cat '${tmp.absolutePath}' > '$path'").ok
         tmp.delete()
@@ -69,16 +82,18 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
 
     /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */
     fun raSystemDir(pkg: String = RA): String {
-        val cfg = Root.run("cat '${raConfigPath(pkg)}' 2>/dev/null").out
+        val cfg = Root.run("cat '${raConfigRootPath(pkg)}' 2>/dev/null").out
         val set = Regex("""(?m)^system_directory\s*=\s*"([^"]*)"""").find(cfg)?.groupValues?.get(1)
-        return set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") } ?: "/storage/emulated/0/Android/data/$pkg/files/system"
+        return rootPath(set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") } ?: "/storage/emulated/0/Android/data/$pkg/files/system")
     }
 
     /** Copies everything in Lumen's BIOS folder into RetroArch's own BIOS folder (root). */
     fun mirrorBios(pkg: String = RA): Boolean {
-        val src = Bios.SYSTEM_DIR
+        val src = rootPath(Bios.SYSTEM_DIR)
         val dst = raSystemDir(pkg)
-        return Root.run("[ -d '$src' ] || exit 0; mkdir -p '$dst' && cp -rn '$src'/. '$dst'/ 2>/dev/null; true").ok
+        // Copied files must belong to RetroArch, or it can't read them.
+        return Root.run("[ -d '$src' ] || exit 0; mkdir -p '$dst' && cp -rn '$src'/. '$dst'/ 2>/dev/null; " +
+            "o=\$(stat -c %u:%g '${rootPath("/storage/emulated/0/Android/data/$pkg")}' 2>/dev/null) && chown -R \$o '$dst' 2>/dev/null; true").ok
     }
 
     /**
@@ -87,7 +102,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
      * menu briefly in the background, waits for it to finish, then closes it again.
      */
     fun retroArchReady(pkg: String = RA): Boolean =
-        Root.run("ls -d /data/data/$pkg/assets /storage/emulated/0/Android/data/$pkg/files/assets /storage/emulated/0/Android/data/$pkg/files/retroarch.cfg /data/data/$pkg/retroarch.cfg 2>/dev/null | head -1").out.isNotBlank()
+        Root.run("ls -d '${raConfigRootPath(pkg)}' /data/data/$pkg/retroarch.cfg 2>/dev/null | head -1").out.isNotBlank()
 
     fun warmUpRetroArch(pkg: String = RA, status: (String) -> Unit = {}): Boolean {
         if (!Root.available()) return false
@@ -95,8 +110,8 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         status("Preparing RetroArch for its first run…")
         Root.run("am start -n $pkg/com.retroarch.browser.mainmenu.MainMenuActivity >/dev/null 2>&1")
         var ok = false
-        for (i in 0 until 45) { Thread.sleep(1000); if (retroArchReady(pkg)) { ok = true; break } }
-        Thread.sleep(2500) // let it finish writing
+        for (i in 0 until 15) { Thread.sleep(1000); if (retroArchReady(pkg)) { ok = true; break } }
+        if (ok) Thread.sleep(2000) // let it finish writing
         Root.forceStop(pkg)
         Root.run("am start -n ${context.packageName}/.MainActivity >/dev/null 2>&1")
         return ok

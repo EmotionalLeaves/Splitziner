@@ -2,6 +2,13 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.18.1
+- **Fixed: games opening to a black screen in RetroArch.** A RetroArch that was already open (from an earlier game, or Lumen's own preparation step) ignored the new game. Lumen now closes RetroArch and starts it fresh for every game, the way ES-DE and Daijishou do.
+- **Fixed: the 40-second wait before a game.** Lumen looked for RetroArch's files in a place Android 13 hides even from root, decided RetroArch wasn't set up, and ran a 45-second preparation every time. It now looks in the right place and only ever prepares once.
+- Lumen's RetroArch settings now actually get applied (same hidden-folder problem). Automatic save-state loading is switched off: one bad automatic save could make a game open black every time.
+- 12 seconds into a game Lumen reads RetroArch's own log. If RetroArch reported an error, Lumen comes back and says what went wrong instead of leaving a black screen. Settings → Games → Last launch shows the full report.
+- Behind the scenes: every build now installs RetroArch on a test device and starts a Game Boy game through Lumen twice in a row; the build fails if RetroArch doesn't load it.
+
 ## v3.18.0
 - **New Lumen app: Save backup.** One tap backs up saves and save states from RetroArch (including saves next to your ROMs), Dolphin, PPSSPP, DuckStation, NetherSX2, Azahar and Eden into Lumen/Backups.
 - Backs up on its own once a day (with root) and keeps the last 5. Turn it off in Settings or in the app.

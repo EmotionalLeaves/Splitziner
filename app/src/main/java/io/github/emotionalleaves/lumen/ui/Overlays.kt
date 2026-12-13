@@ -146,6 +146,15 @@ fun LumenApp(nav: Nav) {
             Overlay.Perf -> CenterPanel(dims) { PerfPanel(nav, dims) }
             is Overlay.Confirm -> CenterPanel(dims) { ConfirmPanel(nav, o, dims) }
             is Overlay.CleanConfirm -> CenterPanel(dims) { CleanConfirmPanel(nav, o, dims) }
+            is Overlay.Report -> CenterPanel(dims) {
+                Text("Last game launch", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Column(Modifier.heightIn(max = dims.h * 0.62f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    Text(o.text, color = InkSoft, fontSize = dims.sp(0.026f), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Text("Also saved as Lumen/last-launch.txt  ·  any button closes", color = InkFaint, fontSize = dims.sp(0.03f))
+            }
             is Overlay.WhatsNew -> CenterPanel(dims) {
                 Text("What's new in Lumen", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(dims.gap * 0.6f))

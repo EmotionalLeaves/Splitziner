@@ -153,7 +153,7 @@ jobs:
         run: |
           set -o pipefail
           for attempt in 1 2 3 4; do
-            if ./gradlew --no-daemon -PnoUpdates=true :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee build-output.txt; then exit 0; fi
+            if ./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee build-output.txt; then exit 0; fi
             if ! grep -qE "HTTP 429|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
             sleep 30
           done
@@ -169,13 +169,26 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 3072
           script: |
             adb logcat -c
-            ./gradlew --no-daemon -PnoUpdates=true :app:connectedReleaseAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output.txt 2>&1; echo $? > device-exit.txt
-            # Gradle can report success when the test process crashes, so check the results ourselves.
-            R=$(cat app/build/outputs/androidTest-results/connected/release/*.xml 2>/dev/null)
-            if [ -z "$R" ] || echo "$R" | grep -qE 'failures="[1-9]|testRunFailed' || ! echo "$R" | grep -q 'walkThroughEveryScreen'; then echo "Device tests did not really pass:"; echo "$R" | head -30; echo 1 > device-exit.txt; fi
-            tail -60 device-output.txt
+            RES=app/build/outputs/androidTest-results/connected/release
+            ./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.ScreensTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output.txt 2>&1; echo $? > device-exit.txt
+            tail -40 device-output.txt
+            mkdir -p results; cp $RES/*.xml results/screens.xml 2>/dev/null || true
+            mkdir -p shots; adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shots/ || true
             adb logcat -d > logcat.txt || true
-            mkdir -p shots; adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots shots/ || true
+            # Install RetroArch and its Game Boy core, then start a real game through Lumen.
+            sh tools/ci-retroarch.sh > retroarch-setup.txt 2>&1 || true
+            cat retroarch-setup.txt
+            adb logcat -c
+            ./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.RetroArchLaunchTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output-ra.txt 2>&1; echo $? > device-exit-ra.txt
+            tail -40 device-output-ra.txt
+            cp $RES/*.xml results/retroarch.xml 2>/dev/null || true
+            adb logcat -d > logcat-retroarch.txt || true
+            grep -E "RALAUNCH" logcat-retroarch.txt | cut -c1-400 | head -120 || true
+            adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shots/ || true
+            # Gradle can report success when the test process crashes, so check the results ourselves.
+            S=$(cat results/screens.xml 2>/dev/null); R=$(cat results/retroarch.xml 2>/dev/null)
+            if [ -z "$S" ] || echo "$S" | grep -qE 'failures="[1-9]|testRunFailed' || ! echo "$S" | grep -q 'walkThroughEveryScreen'; then echo "Screen tests did not really pass:"; echo "$S" | head -30; echo 1 > device-exit.txt; fi
+            if [ -z "$R" ] || echo "$R" | grep -qE 'failures="[1-9]|testRunFailed|<skipped' || ! echo "$R" | grep -q 'retroArchStartsAGameBoyGameTwice'; then echo "RetroArch launch test did not really pass:"; echo "$R" | head -40; echo 1 > device-exit.txt; fi
             exit $(cat device-exit.txt)
       - name: Report the result on the commit
         if: always() && github.event_name == 'push'
@@ -216,6 +229,9 @@ jobs:
             app/build/reports/androidTests
             app/build/outputs/androidTest-results
             logcat.txt
+            logcat-retroarch.txt
+            retroarch-setup.txt
+            results
             shots
           if-no-files-found: ignore
 

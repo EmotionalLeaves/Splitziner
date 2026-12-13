@@ -488,6 +488,44 @@ class MainActivity : ComponentActivity(), Effects {
      * After a launch that failed: reads the system log (root) for the emulator's own error, keeps the most
      * telling line for the person, and saves the whole report to Lumen/last-launch.txt for troubleshooting.
      */
+    /**
+     * 12 seconds into a RetroArch game, read what RetroArch itself logged (root). Always saved to
+     * Lumen/last-launch.txt and Settings → Last launch; if RetroArch reported an error, come back and say so
+     * instead of leaving a black screen.
+     */
+    private fun watchRetroArch(game: Game, player: io.github.emotionalleaves.lumen.games.Player) {
+        if (!nav.rootAvailable) return
+        val started = session?.second
+        lifecycleScope.launch {
+            delay(12_000)
+            if (session?.second != started) return@launch
+            val log = withContext(Dispatchers.IO) {
+                Root.run("logcat -d -v brief 2>/dev/null | grep -iE 'RetroArch|libretro|RetroActivity|dlopen|${player.pkg}' | tail -80", 15).out
+            }
+            val verdict = io.github.emotionalleaves.lumen.games.LaunchCheck.read(log)
+            saveLaunchReport(game, player, log, verdict.summary)
+            nav.lastLaunch = "${game.title} → ${player.name}  ·  ${verdict.summary}"
+            if (verdict.failed && session?.second == started) {
+                withContext(Dispatchers.IO) { Root.forceStop(player.pkg) }
+                session = null; sessionGame = null
+                startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                delay(400)
+                nav.launchFailed(game, player.name, verdict.summary)
+            }
+        }
+    }
+
+    private fun saveLaunchReport(game: Game, player: io.github.emotionalleaves.lumen.games.Player, log: String, summary: String) = runCatching {
+        File(Environment.getExternalStorageDirectory(), "Lumen").mkdirs()
+        File(Environment.getExternalStorageDirectory(), "Lumen/last-launch.txt").writeText(
+            "Lumen ${BuildConfig.VERSION_NAME}\nGame: ${game.path}\nEmulator: ${player.name} (${player.id})\nResult: $summary\n\nStarted:\n$launchDescription\n\nLog:\n$log\n",
+        )
+        prefs.lastReport = "Lumen ${BuildConfig.VERSION_NAME}  ·  ${game.title} → ${player.name}\nResult: $summary\n\nStarted: $launchDescription\n\n" +
+            log.lines().map { it.substringAfter("): ").trim() }.filter { it.isNotBlank() }.takeLast(18).joinToString("\n")
+    }
+
+    override fun lastLaunchReport(): String = prefs.lastReport
+
     private fun captureLaunchLog(game: Game, player: io.github.emotionalleaves.lumen.games.Player): String? {
         if (!Root.available()) return null
         val log = Root.run("logcat -d -v brief -t 600 2>/dev/null | grep -iE 'retroarch|libretro|RetroActivity|AndroidRuntime|FATAL|dlopen|${player.pkg}|ActivityManager: (Start|Process|Force)' | tail -40", 15).out
@@ -712,11 +750,13 @@ class MainActivity : ComponentActivity(), Effects {
                 else nav.toast = "No ${nav.systemName(game)} emulator installed yet. ${platform?.players?.firstOrNull()?.name ?: "One"} works well."
                 return@launch
             }
-            // RetroArch must have run its own first-time setup, or starting it into a game can hang.
-            if (player.isRetroArch && nav.rootAvailable && !withContext(Dispatchers.IO) { setup.retroArchReady(player.pkg) }) {
+            // RetroArch must have run its own first-time setup, or starting it into a game can hang. This
+            // happens at most once per RetroArch install, never on every launch.
+            if (player.isRetroArch && nav.rootAvailable && !prefs.warmedUp(player.pkg) && !withContext(Dispatchers.IO) { setup.retroArchReady(player.pkg) }) {
                 nav.toast = "Preparing RetroArch for its first run…"
                 withContext(Dispatchers.IO) { Root.grantAllFiles(player.pkg); setup.warmUpRetroArch(player.pkg) }
             }
+            if (player.isRetroArch) prefs.setWarmedUp(player.pkg)
             // RetroArch without the needed core would just show an error: fetch the core first.
             val core = player.core
             if (player.isRetroArch && core != null) {
@@ -741,8 +781,9 @@ class MainActivity : ComponentActivity(), Effects {
                         Root.grantAllFiles(player.pkg)
                         Root.run("pm grant ${player.pkg} android.permission.READ_EXTERNAL_STORAGE 2>/dev/null; pm grant ${player.pkg} android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null; true")
                     }
-                    if (player.kill) Root.forceStop(player.pkg)
-                } else if (player.kill) {
+                    // RetroArch is always closed first: a running copy ignores the new game (black screen).
+                    if (player.kill || player.isRetroArch) Root.forceStop(player.pkg)
+                } else if (player.kill || player.isRetroArch) {
                     runCatching { getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(player.pkg) }
                 }
                 val mode = nav.perfModes.entries.firstOrNull { it.key.startsWith("${player.pkg}/") }?.value
@@ -767,6 +808,7 @@ class MainActivity : ComponentActivity(), Effects {
                 lifecycleScope.launch { delay(1500); nav.launching = null }
                 startSession(game.key, game.title, intent)
                 sessionGame = game to player
+                if (player.isRetroArch) watchRetroArch(game, player)
                 NowPlaying.set(this@MainActivity, game.title, player.pkg, player.isRetroArch)
                 nav.lastLaunch = "${game.title} → ${player.name}" + (player.core?.let { " ($it core)" } ?: "")
             } catch (e: Exception) {

@@ -7,7 +7,10 @@ import io.github.emotionalleaves.lumen.games.GameLauncher
 import io.github.emotionalleaves.lumen.games.GameScanner
 import io.github.emotionalleaves.lumen.games.Platforms
 import io.github.emotionalleaves.lumen.games.StartSpec
+import io.github.emotionalleaves.lumen.games.EmulatorSetup
+import io.github.emotionalleaves.lumen.games.LaunchCheck
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -126,7 +129,7 @@ class GamesTest {
         assertEquals("1.21.0", io.github.emotionalleaves.lumen.games.EmulatorSetup.newestVersion(listing))
         val cfg = io.github.emotionalleaves.lumen.games.EmulatorSetup.configText("video_fullscreen = \"false\"\n")
         assertTrue(cfg.contains("video_fullscreen = \"false\"")) // the person's own choice is kept
-        assertTrue(cfg.contains("savestate_auto_save = \"true\""))
+        assertTrue(cfg.contains("savestate_auto_save = \"false\""))
         assertTrue(cfg.contains("input_menu_toggle_gamepad_combo = \"4\""))
         // Settings an earlier version preset that could hang RetroArch are taken out again.
         val fixed = io.github.emotionalleaves.lumen.games.EmulatorSetup.configText("video_driver = \"vulkan\"\nvideo_fullscreen = \"true\"\n")
@@ -169,6 +172,36 @@ class GamesTest {
         assertEquals("save1", File(base, "Android/data/com.retroarch.aarch64/files/saves/Metroid.srm").readText())
         assertEquals("save2", File(base, "ROMs/snes/Zelda.srm").readText())
         assertEquals("rom", File(base, "ROMs/snes/Zelda.sfc").readText()) // ROMs themselves aren't in backups
+    }
+
+    @Test fun retroArchAlwaysStartsFresh() {
+        val spec = GameLauncher.expandCore(GameLauncher.parse("-n com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture -e ROM {file.path} -e LIBRETRO gambatte -e CONFIGFILE /storage/emulated/0/Android/data/com.retroarch.aarch64/files/retroarch.cfg", "/storage/emulated/0/ROMs/gb/T.gb", "content://x"))
+        assertTrue(spec.extras.any { it is StartSpec.Str && it.key == "LIBRETRO" && it.value == "/data/data/com.retroarch.aarch64/cores/gambatte_libretro_android.so" })
+        assertEquals("com.retroarch.browser.retroactivity.RetroActivityFuture", spec.component?.second)
+    }
+
+    @Test fun rootSeesAndroidDataThroughDataMedia() {
+        assertEquals("/data/media/0/Android/data/com.retroarch.aarch64/files/retroarch.cfg", EmulatorSetup.rootPath("/storage/emulated/0/Android/data/com.retroarch.aarch64/files/retroarch.cfg"))
+        assertEquals("/data/data/x", EmulatorSetup.rootPath("/data/data/x"))
+    }
+
+    @Test fun retroArchConfigNeverAutoLoadsStatesAndSettles() {
+        val user = "savestate_auto_load = \"true\"\nvideo_driver = \"vulkan\"\nvideo_smooth = \"true\"\n"
+        val once = EmulatorSetup.configText(user)
+        assertTrue(once.contains("savestate_auto_load = \"false\""))
+        assertFalse(once.contains("savestate_auto_load = \"true\""))
+        assertFalse(once.contains("vulkan"))
+        assertTrue(once.contains("video_smooth = \"true\""))
+        // Re-sorted by RetroArch, it's still recognised as already done.
+        val resorted = once.lines().filter { it.isNotBlank() }.sorted().joinToString("\n")
+        assertEquals(once.lines().filter { it.isNotBlank() }.toSet(), EmulatorSetup.configText(resorted).lines().filter { it.isNotBlank() }.toSet())
+    }
+
+    @Test fun launchCheckReadsRetroArchLog() {
+        assertTrue(LaunchCheck.read("I/RetroArch( 123): [ERROR] dlopen failed: library \"x.so\" not found").failed)
+        assertTrue(LaunchCheck.read("I/RetroArch( 123): [ERROR] [Content]: Failed to load content.").failed)
+        assertEquals("Game running", LaunchCheck.read("I/RetroArch( 1): [INFO] [Content]: Loading content file: /x/T.gb").summary)
+        assertFalse(LaunchCheck.read("I/RetroArch( 1): [INFO] [Config]: Loading config").failed)
     }
 
     @Test fun wifiOutputParsing() {

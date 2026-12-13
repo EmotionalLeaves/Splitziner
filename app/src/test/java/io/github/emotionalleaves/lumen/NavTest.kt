@@ -81,6 +81,7 @@ class FakeFx : Effects {
     override fun startMonitor() {}
     override fun loadBios() {}
     override fun loadBackups() {}
+    override fun lastLaunchReport() = ""
     var backedUp = 0
     val restored = mutableListOf<String>()
     override fun backupNow() { backedUp++ }

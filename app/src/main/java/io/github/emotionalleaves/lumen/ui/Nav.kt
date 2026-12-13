@@ -108,6 +108,7 @@ sealed interface Overlay {
     data class GetEmulator(val game: Game) : Overlay
     data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
+    data class Report(val text: String) : Overlay
     data class LaunchFailed(val game: Game, val player: String, val hint: String) : Overlay
     data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null) : Overlay
     data class Confirm(val action: PowerAction) : Overlay
@@ -157,6 +158,7 @@ interface Effects {
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
+    fun lastLaunchReport(): String
     fun loadBackups()
     fun backupNow()
     fun restoreBackup(path: String)
@@ -707,7 +709,7 @@ class Nav(private val fx: Effects) {
             SettingRow.Snappy -> if (rootAvailable) s.copy(snappy = !s.snappy) else { toast = "Needs root"; null }
             SettingRow.GameBoost -> if (rootAvailable) s.copy(gameBoost = !s.gameBoost) else { toast = "Needs root"; null }
             SettingRow.SetupEmus -> { if (pressed) { if (setupStatus != null) toast = setupStatus else { fx.sound(Sfx.Select); fx.setUpEmulators(null) } }; null }
-            SettingRow.LastLaunch -> null
+            SettingRow.LastLaunch -> { if (pressed) fx.lastLaunchReport().takeIf { it.isNotBlank() }?.let { openOverlay(Overlay.Report(it)) } ?: run { toast = "No launch report yet" }; null }
             SettingRow.AddFolder -> { if (pressed) { fx.sound(Sfx.Select); fx.pickRomFolder() }; null }
             SettingRow.Games -> { if (pressed) { fx.sound(Sfx.Select); toast = "Looking for games…"; fx.rescanGames() }; null }
             SettingRow.BoxArt -> s.copy(boxArt = !s.boxArt)
@@ -741,6 +743,7 @@ class Nav(private val fx: Effects) {
             is Overlay.GetEmulator -> confirmIndex = 0
             is Overlay.RestoreConfirm -> confirmIndex = 1
             is Overlay.WhatsNew -> {}
+            is Overlay.Report -> {}
             is Overlay.LaunchFailed -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(if (o.purpose == KbPurpose.ProfileName) settings.profileName else "")
             is Overlay.Confirm -> confirmIndex = 1
@@ -805,6 +808,7 @@ class Nav(private val fx: Effects) {
                 }
             }
             is Overlay.WhatsNew -> { overlay = null; fx.sound(Sfx.Back) }
+            is Overlay.Report -> { overlay = null; fx.sound(Sfx.Back) }
             is Overlay.RestoreConfirm -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }

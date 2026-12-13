@@ -39,7 +39,7 @@ android {
     buildTypes {
         release {
             // Optimized code makes Compose noticeably smoother. Lumen's own classes are kept as they are.
-            isMinifyEnabled = true
+            isMinifyEnabled = !project.hasProperty("deviceTest")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("public")
         }
