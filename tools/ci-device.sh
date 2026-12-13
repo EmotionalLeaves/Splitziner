@@ -1,0 +1,25 @@
+#!/bin/bash
+# Everything run on the CI emulator, in one shell (the emulator step runs each workflow line on its own).
+adb logcat -c
+RES=app/build/outputs/androidTest-results/connected/release
+./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.ScreensTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output.txt 2>&1; echo $? > device-exit.txt
+tail -40 device-output.txt
+mkdir -p results; cp $RES/*.xml results/screens.xml 2>/dev/null || true
+mkdir -p shots; adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shots/ || true
+adb logcat -d > logcat.txt || true
+# Install RetroArch and its Game Boy core, then start a real game through Lumen.
+sh tools/ci-retroarch.sh > retroarch-setup.txt 2>&1 || true
+cat retroarch-setup.txt
+adb logcat -c
+./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.RetroArchLaunchTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output-ra.txt 2>&1; echo $? > device-exit-ra.txt
+tail -40 device-output-ra.txt
+cp $RES/*.xml results/retroarch.xml 2>/dev/null || true
+adb logcat -d > logcat-retroarch.txt || true
+sh tools/ci-retroarch-after.sh > retroarch-after.txt 2>&1 || true
+head -c 60000 retroarch-after.txt
+grep -E "RALAUNCH" logcat-retroarch.txt | cut -c1-400 | head -120 || true
+adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shots/ || true
+# Gradle can report success when the test process crashes, so check the results ourselves.
+S=$(cat results/screens.xml 2>/dev/null); R=$(cat results/retroarch.xml 2>/dev/null)
+if [ -z "$S" ] || echo "$S" | grep -qE 'failures="[1-9]|testRunFailed' || ! echo "$S" | grep -q 'walkThroughEveryScreen'; then echo "Screen tests did not really pass:"; echo "$S" | head -30; echo 1 > device-exit.txt; fi
+if [ -z "$R" ] || echo "$R" | grep -qE 'failures="[1-9]|testRunFailed|<skipped' || ! echo "$R" | grep -q 'retroArchStartsAGameBoyGameTwice'; then echo "RetroArch launch test did not really pass:"; echo "$R" | head -40; echo 1 > device-exit.txt; fi
