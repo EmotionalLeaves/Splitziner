@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.27.0
+- **Fixed: GBA games (like Pokémon Unbound) crashing.** Lumen was using 32-bit RetroArch with the gpSP core, which crashes on new Android. On a 64-bit handheld, Lumen now installs 64-bit RetroArch the first time you start a game (one time, needs Wi-Fi or RetroArch_aarch64.apk in Download), adds all its built-in cores, and uses mGBA for GBA.
+- Lumen now prefers cores it can install from its own copy over weaker ones that happen to be installed already, and only uses gpSP as a last resort.
+- A choice made earlier for 32-bit RetroArch no longer sticks once 64-bit RetroArch is installed.
+- Set up emulators and Reinstall emulators also add 64-bit RetroArch on a 64-bit handheld.
+
 ## v3.26.1
 - A crash of some other program (like the "Fatal signal 6 … (main)" message, which comes from one of Android's command-line tools, not RetroArch) is never blamed on your game any more, so Lumen won't close a game because of it.
 - If RetroArch itself does crash, the report says so and includes RetroArch's own reason.

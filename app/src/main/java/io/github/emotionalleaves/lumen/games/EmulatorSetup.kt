@@ -168,6 +168,28 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         total <= 0 || done == total
     }.getOrDefault(false)
 
+    /**
+     * Installs 64-bit RetroArch next to a 32-bit one (root): from a RetroArch APK on the device, or the newest
+     * download. Then runs its first-time setup, storage access, Lumen's settings, every built-in core and BIOS.
+     */
+    fun ensure64BitRetroArch(status: (String) -> Unit): Boolean {
+        if (!Root.available()) return false
+        if (RA !in library.installedPackages()) {
+            status("Getting 64-bit RetroArch…")
+            if (!installRetroArch { status("Getting 64-bit RetroArch… $it%") }) return false
+        }
+        Root.run(prepareCommand(RA), 30)
+        warmUpRetroArch(RA, status)
+        writeConfig(RA)
+        status("Adding emulator cores…")
+        library.forgetCores()
+        val have = library.cores(RA).orEmpty()
+        library.bundledCores.filter { "${it}_libretro_android.so" !in have }.forEach { library.installCore(RA, it) }
+        mirrorBios(RA)
+        library.forgetCores()
+        return RA in library.installedPackages()
+    }
+
     /** Every installed app that Lumen knows as an emulator for some system. */
     fun installedEmulators(): List<String> {
         val installed = library.installedPackages()
@@ -201,6 +223,8 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             if (ok) { Root.run(prepareCommand(pkg), 30); done += label } else failed += label
         }
         library.forgetCores()
+        // A 64-bit handheld gets 64-bit RetroArch (Lumen's built-in cores are 64-bit).
+        if (android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() && RA !in library.installedPackages()) ensure64BitRetroArch(status)
         // RetroArch's first run, settings, cores and BIOS, before saves go back.
         val installed = library.installedPackages()
         for (pkg in listOf(RA, "com.retroarch").filter { it in installed }) {
@@ -253,7 +277,8 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             val p = library.platforms[id] ?: return@filter false
             p.players.none { it.pkg in installed }
         }
-        val raCan = uncovered.any { id -> library.platforms[id]?.players?.any { it.pkg == RA } == true }
+        val raCan = uncovered.any { id -> library.platforms[id]?.players?.any { it.pkg == RA } == true } ||
+            ("com.retroarch.ra32" in installed && android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty())
         if (raCan && RA !in installed) {
             status("Downloading RetroArch… 0%")
             if (!installRetroArch { status("Installing RetroArch… $it%") }) return "Couldn't install RetroArch. Connect to Wi-Fi once, or copy RetroArch_aarch64.apk into Download and try again."
@@ -268,7 +293,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         for (id in systems) {
             val p = library.platforms[id] ?: continue
             val sample = games.first { it.platform == id }
-            val player = GameLauncher.choose(p, sample.fileName, installed, preferred[id]) { library.cores(it) } ?: continue
+            val player = GameLauncher.choose(p, sample.fileName, installed, preferred[id], { library.cores(it) }) { pkg, core -> pkg != "com.retroarch.ra32" && core in library.bundledCores } ?: continue
             val core = player.core ?: continue
             if (!player.isRetroArch) continue
             val have = library.cores(player.pkg)

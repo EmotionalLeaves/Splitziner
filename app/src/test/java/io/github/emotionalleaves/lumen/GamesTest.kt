@@ -102,27 +102,27 @@ class GamesTest {
     @Test fun retroArchBeatsSmallAppsButNotDolphin() {
         val gb = platforms["gb"]!!
         // Pizza Boy installed alongside RetroArch: RetroArch (Gambatte) wins for Game Boy.
-        val p = GameLauncher.choose(gb, "a.gb", setOf("it.dbtecno.pizzaboy", "com.retroarch.aarch64"), null) { null }!!
+        val p = GameLauncher.choose(gb, "a.gb", setOf("it.dbtecno.pizzaboy", "com.retroarch.aarch64"), null, { null })!!
         assertEquals("com.retroarch.aarch64", p.pkg); assertEquals("gambatte", p.core)
         // Only Pizza Boy: it's still used.
-        assertEquals("it.dbtecno.pizzaboy", GameLauncher.choose(gb, "a.gb", setOf("it.dbtecno.pizzaboy"), null) { null }!!.pkg)
+        assertEquals("it.dbtecno.pizzaboy", GameLauncher.choose(gb, "a.gb", setOf("it.dbtecno.pizzaboy"), null, { null })!!.pkg)
         // GameCube keeps Dolphin first even with RetroArch installed.
-        assertEquals("org.dolphinemu.dolphinemu", GameLauncher.choose(platforms["gc"]!!, "a.rvz", setOf("org.dolphinemu.dolphinemu", "com.retroarch.aarch64"), null) { null }!!.pkg)
+        assertEquals("org.dolphinemu.dolphinemu", GameLauncher.choose(platforms["gc"]!!, "a.rvz", setOf("org.dolphinemu.dolphinemu", "com.retroarch.aarch64"), null, { null })!!.pkg)
         // Best cores: mGBA for GBA, a PS1 core that needs no BIOS.
-        assertEquals("mgba", GameLauncher.choose(platforms["gba"]!!, "a.gba", setOf("com.retroarch.aarch64"), null) { null }!!.core)
-        assertEquals("pcsx_rearmed", GameLauncher.choose(platforms["psx"]!!, "a.cue", setOf("com.retroarch.aarch64"), null) { null }!!.core)
+        assertEquals("mgba", GameLauncher.choose(platforms["gba"]!!, "a.gba", setOf("com.retroarch.aarch64"), null, { null })!!.core)
+        assertEquals("pcsx_rearmed", GameLauncher.choose(platforms["psx"]!!, "a.cue", setOf("com.retroarch.aarch64"), null, { null })!!.core)
     }
 
     @Test fun picksAnInstalledEmulatorWithNoSetup() {
         val gc = platforms["gc"]!!
-        assertEquals("gc.org.dolphinemu.dolphinemu", GameLauncher.choose(gc, "a.rvz", setOf("org.dolphinemu.dolphinemu", "com.retroarch.aarch64"), null) { null }!!.id)
+        assertEquals("gc.org.dolphinemu.dolphinemu", GameLauncher.choose(gc, "a.rvz", setOf("org.dolphinemu.dolphinemu", "com.retroarch.aarch64"), null, { null })!!.id)
         val snes = platforms["snes"]!!
-        val ra = GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), null) { setOf("bsnes_libretro_android.so", "snes9x_libretro_android.so") }!!
+        val ra = GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), null, { setOf("bsnes_libretro_android.so", "snes9x_libretro_android.so") })!!
         assertEquals("com.retroarch.aarch64", ra.pkg)
         assertEquals("snes9x", ra.core)
         // The person's own choice wins.
-        assertEquals("snes.ra64.higan_sfc", GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), "snes.ra64.higan_sfc") { null }!!.id)
-        assertNull(GameLauncher.choose(gc, "a.rvz", setOf("com.whatever"), null) { null })
+        assertEquals("snes.ra64.higan_sfc", GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), "snes.ra64.higan_sfc", { null })!!.id)
+        assertNull(GameLauncher.choose(gc, "a.rvz", setOf("com.whatever"), null, { null }))
     }
 
     @Test fun retroArchSetup() {
@@ -308,6 +308,21 @@ class GamesTest {
             assertEquals(300000, r.out.length)
             assertTrue(System.currentTimeMillis() - t < 5000)
         } finally { root.su = before }
+    }
+
+    @Test fun gbaUses64BitRetroArchWithMgbaNotGpsp() {
+        val p = Platforms(File("src/main/assets/platforms.json").readText())["gba"]!!
+        val ra32 = setOf("com.retroarch.ra32")
+        val gpspOnly: (String) -> Set<String>? = { setOf("gpsp_libretro_android.so") }
+        // Only 32-bit RetroArch with only gpSP: gpSP is the last resort, but it's what's there.
+        assertEquals("gpsp", GameLauncher.choose(p, "Unbound.gba", ra32, null, gpspOnly)?.core)
+        // With 32-bit and an mGBA core it can use, mGBA wins over gpSP.
+        assertEquals("mgba", GameLauncher.choose(p, "Unbound.gba", ra32, null, { setOf("gpsp_libretro_android.so", "mgba_libretro_android.so") })?.core)
+        // Once 64-bit RetroArch is there, it's used with mGBA (Lumen installs mGBA from its own copy),
+        // even if 32-bit RetroArch with gpSP had been chosen before.
+        val both = setOf("com.retroarch.ra32", "com.retroarch.aarch64")
+        val pick = GameLauncher.choose(p, "Unbound.gba", both, "gba.ra32.gpsp", { emptySet() }) { pkg, core -> pkg == "com.retroarch.aarch64" && core == "mgba" }
+        assertEquals("com.retroarch.aarch64", pick?.pkg); assertEquals("mgba", pick?.core)
     }
 
     @Test fun wifiOutputParsing() {

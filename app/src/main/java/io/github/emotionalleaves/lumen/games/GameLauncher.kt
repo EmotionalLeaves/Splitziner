@@ -139,7 +139,7 @@ object GameLauncher {
     /** RetroArch cores that work best (and need no BIOS where possible), tried before Daijishou's order. */
     val BEST_CORES = mapOf(
         "gb" to listOf("gambatte", "sameboy", "mgba"), "gbc" to listOf("gambatte", "sameboy", "mgba"),
-        "gba" to listOf("mgba", "vba_next", "gpsp"), "nes" to listOf("mesen", "fceumm", "nestopia"),
+        "gba" to listOf("mgba", "vba_next", "vbam", "gpsp"), "nes" to listOf("mesen", "fceumm", "nestopia"),
         "snes" to listOf("snes9x", "bsnes"), "genesis" to listOf("genesis_plus_gx", "picodrive"),
         "master" to listOf("genesis_plus_gx", "picodrive"), "gamegear" to listOf("genesis_plus_gx"),
         "segacd" to listOf("genesis_plus_gx", "picodrive"), "psx" to listOf("pcsx_rearmed", "swanstation", "mednafen_psx_hw"),
@@ -166,17 +166,25 @@ object GameLauncher {
         installed: Set<String>,
         preferred: String?,
         retroArchCores: (String) -> Set<String>?,
+        /** Cores Lumen can install into a RetroArch on the spot (its built-in 64-bit ones), by package. */
+        canInstall: (pkg: String, core: String) -> Boolean = { _, _ -> false },
     ): Player? {
         val usable = ordered(platform, platform.players.filter { it.pkg in installed && it.accepts(fileName) })
-        usable.firstOrNull { it.id == preferred }?.let { return it }
-        return usable.firstOrNull { p ->
-            if (!p.isRetroArch) true
-            else {
-                val cores = retroArchCores(p.pkg)
-                cores == null || p.core == null || "${p.core}_libretro_android.so" in cores
-            }
-        } ?: usable.firstOrNull()
+        // A choice made for 32-bit RetroArch doesn't hold once the 64-bit one is installed.
+        usable.firstOrNull { it.id == preferred && !(it.pkg == "com.retroarch.ra32" && "com.retroarch.aarch64" in installed) }?.let { return it }
+        fun ready(p: Player, avoid: Boolean): Boolean {
+            if (!p.isRetroArch) return true
+            val core = p.core ?: return true
+            if (avoid && core in AVOID) return false
+            if (canInstall(p.pkg, core)) return true
+            val cores = retroArchCores(p.pkg)
+            return cores == null || "${core}_libretro_android.so" in cores
+        }
+        return usable.firstOrNull { ready(it, avoid = true) } ?: usable.firstOrNull { ready(it, avoid = false) } ?: usable.firstOrNull()
     }
+
+    /** Cores that crash on many devices (gpSP's speed tricks fail under 32-bit RetroArch on new Android): last resort only. */
+    val AVOID = setOf("gpsp")
 
     /** Every installed player that could run this file, for the "Emulator" choice. */
     fun options(platform: Platform, fileName: String, installed: Set<String>) =

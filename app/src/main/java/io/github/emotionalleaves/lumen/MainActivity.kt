@@ -707,8 +707,17 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     private fun playerFor(g: Game) = library.platforms[g.platform]?.let { p ->
-        GameLauncher.choose(p, g.fileName, installed(), prefs.players()[g.platform]) { pkg -> library.cores(pkg) }
+        GameLauncher.choose(p, g.fileName, installed(), prefs.players()[g.platform], { pkg -> library.cores(pkg) }) { pkg, core ->
+            nav.rootAvailable && pkg != "com.retroarch.ra32" && core in library.bundledCores
+        }
     }
+
+    /** True on a 64-bit handheld that only has 32-bit RetroArch: worth getting the 64-bit one (root). */
+    private fun wants64BitRetroArch(player: io.github.emotionalleaves.lumen.games.Player) =
+        player.pkg == "com.retroarch.ra32" && nav.rootAvailable && android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() &&
+            "com.retroarch.aarch64" !in installed() && !tried64Bit
+
+    @Volatile private var tried64Bit = false
 
     override fun rescanGames() = rescanGames(quiet = false)
 
@@ -820,7 +829,17 @@ class MainActivity : ComponentActivity(), Effects {
             // Each step is timed, so a slow start can be pinned down (shown in Settings → Games → Last launch).
             val steps = StringBuilder(); var t0 = System.currentTimeMillis()
             fun mark(name: String) { val now = System.currentTimeMillis(); steps.append("$name ${now - t0} ms\n"); android.util.Log.i("LUMEN", "LAUNCHSTEP $name ${now - t0} ms"); t0 = now }
-            val player = withContext(Dispatchers.IO) { playerFor(game) }
+            var player = withContext(Dispatchers.IO) { playerFor(game) }
+            // 32-bit RetroArch on a 64-bit handheld crashes with some cores and can't use Lumen's built-in
+            // ones: put 64-bit RetroArch in (once), with every core Lumen carries, then pick again.
+            if (player != null && wants64BitRetroArch(player)) {
+                tried64Bit = true
+                nav.toast = "Setting up 64-bit RetroArch (one time)…"
+                val ok = withContext(Dispatchers.IO) { setup.ensure64BitRetroArch { st -> lifecycleScope.launch(Dispatchers.Main) { nav.toast = st } } }
+                installedPkgs = emptySet(); library.forgetCores()
+                if (ok) player = withContext(Dispatchers.IO) { playerFor(game) }
+                else nav.toast = "Couldn't get 64-bit RetroArch (connect to Wi-Fi, or put RetroArch_aarch64.apk in Download). Using 32-bit."
+            }
             mark("pick emulator")
             if (platform == null || player == null) {
                 if (platform?.players?.any { it.pkg == io.github.emotionalleaves.lumen.games.EmulatorSetup.RA } == true) nav.offerEmulator(game)
