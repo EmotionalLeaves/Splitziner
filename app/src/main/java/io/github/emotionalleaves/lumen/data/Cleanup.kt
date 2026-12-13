@@ -91,8 +91,19 @@ class Cleanup(private val context: Context) {
         return b.asImageBitmap()
     }
 
+    /**
+     * A hidden Magisk app gets a random package name (often labelled "Settings"): Magisk records which
+     * package it is, so ask it (root), once, and never offer that app for removal.
+     */
+    private val hiddenRootManager: String? by lazy {
+        if (!Root.available()) null
+        else Root.run("magisk --sqlite \"SELECT value FROM strings WHERE key='requester'\" 2>/dev/null").out
+            .substringAfter("value=", "").trim().takeIf { it.isNotEmpty() && it.contains('.') }
+    }
+
     fun isProtected(pkg: String): Boolean {
         if (pkg == context.packageName) return true
+        if (pkg == hiddenRootManager) return true
         if (PROTECTED_PREFIXES.any { pkg == it || pkg.startsWith("$it.") }) return true
         val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("")
         if (Classifier.classify(pkg, label, false, -1).let { it == Kind.Frontend || it == Kind.Emulator }) return true
@@ -118,7 +129,7 @@ class Cleanup(private val context: Context) {
             "com.google.android.gsf", "com.google.android.webview", "com.android.webview", "com.android.bluetooth",
             "com.android.nfc", "com.android.inputmethod", "com.android.server", "com.android.networkstack",
             "com.android.wifi", "com.android.se", "com.qualcomm", "com.qti", "vendor", "com.retroid", "com.topjohnwu.magisk",
-            "me.weishu.kernelsu", "io.github.huskydg.magisk", "com.android.intentresolver", "com.android.launcher3",
+            "me.weishu.kernelsu", "io.github.huskydg.magisk", "com.rifsxd.ksunext", "me.bmax.apatch", "io.github.vvb2060.magisk", "com.android.intentresolver", "com.android.launcher3",
             "com.android.traceur", "com.android.emergency", "com.google.android.ext", "com.android.certinstaller",
         )
     }

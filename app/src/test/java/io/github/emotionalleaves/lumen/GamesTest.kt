@@ -162,16 +162,20 @@ class GamesTest {
         File(base, "ROMs/snes").mkdirs()
         File(base, "ROMs/snes/Zelda.srm").writeText("save2")
         File(base, "ROMs/snes/Zelda.sfc").writeText("rom")
+        File(base, "Jade's games").mkdirs()
+        File(base, "Jade's games/Mario.srm").writeText("save3")
         fun sh(cmd: String): Int = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start().let { p -> p.inputStream.readBytes(); p.waitFor() }
         fun local(cmd: String) = cmd.replace("/data/media/0", base.absolutePath).replace(io.github.emotionalleaves.lumen.data.Backups.DIR, dir)
         val out = "$dir/test.tar.gz"
-        assertEquals(0, sh(local(io.github.emotionalleaves.lumen.data.Backups.backupCommand(out, listOf("/storage/emulated/0/ROMs/snes")))))
+        assertEquals(0, sh(local(io.github.emotionalleaves.lumen.data.Backups.backupCommand(out, listOf("/storage/emulated/0/ROMs/snes", "/storage/emulated/0/Jade's games")))))
         assertTrue(File(out).length() > 0)
         File(base, "Android/data/com.retroarch.aarch64/files/saves/Metroid.srm").delete()
         File(base, "ROMs/snes/Zelda.srm").writeText("overwritten")
+        File(base, "Jade's games/Mario.srm").delete()
         assertEquals(0, sh(local(io.github.emotionalleaves.lumen.data.Backups.restoreCommand(out))))
         assertEquals("save1", File(base, "Android/data/com.retroarch.aarch64/files/saves/Metroid.srm").readText())
         assertEquals("save2", File(base, "ROMs/snes/Zelda.srm").readText())
+        assertEquals("save3", File(base, "Jade's games/Mario.srm").readText())
         assertEquals("rom", File(base, "ROMs/snes/Zelda.sfc").readText()) // ROMs themselves aren't in backups
     }
 

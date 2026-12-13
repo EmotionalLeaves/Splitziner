@@ -47,7 +47,8 @@ object Backups {
         val locs = LOCATIONS.joinToString(" ") { "'$it'" }
         val finds = if (romDirs.isEmpty()) "" else {
             val names = SAVE_PATTERNS.joinToString(" -o ") { "-iname '$it'" }
-            romDirs.joinToString("; ") { d -> "find '${d.removePrefix("/storage/emulated/0/")}' -type f \\( $names \\) 2>/dev/null" }
+            // Folder names can contain quotes ("Jade's games"): escape them for the shell.
+            romDirs.joinToString("; ") { d -> "find '${d.removePrefix("/storage/emulated/0/").replace("'", "'\\''")}' -type f \\( $names \\) 2>/dev/null" }
         }
         return "mkdir -p '$DIR' && cd $base && { for p in $locs; do [ -e \"\$p\" ] && echo \"\$p\"; done; $finds; } > '$list'; " +
             "[ -s '$list' ] || { rm -f '$list'; echo NOTHING; exit 3; }; tar -czf '$out' -T '$list' && rm -f '$list'"

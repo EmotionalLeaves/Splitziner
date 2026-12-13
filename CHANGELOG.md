@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.32.3
+- Fixed: Clean up could offer to remove a hidden Magisk app (Magisk gives it a random name, often "Settings"), which would lose your root manager. Lumen now asks Magisk which app is its own and never offers it. KernelSU Next and APatch are protected too.
+- Fixed: a ROM folder with an apostrophe in its name (like "Jade's games") broke save backups.
+
 ## v3.32.2
 - Fixed: leaving a RetroArch game within a few seconds on purpose counted as a crash. Lumen would relaunch it and switch RetroArch to safe settings for good. Now only a real crash starts the retries.
 - Fixed: RetroArch's safe settings stayed on forever. Reinstall emulators now resets them.
