@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
@@ -481,8 +482,9 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 GameAction.Emulator -> MenuRow(
                     Icons.Rounded.VideogameAsset, "Emulator", f, dims,
                     value = nav.chosenPlayer(game)?.second ?: "None installed",
-                    sub = "Used for every ${nav.systemName(game)} game", onClick = click,
+                    sub = if (nav.gameHasOwnPlayer(game)) "Just for this game" else "Same as other ${nav.systemName(game)} games  ·  ← → changes it for this game", onClick = click,
                 )
+                GameAction.EmulatorForAll -> MenuRow(Icons.Rounded.DoneAll, "Use it for every ${nav.systemName(game)} game", f, dims, onClick = click)
                 GameAction.Favorite -> MenuRow(Icons.Rounded.Star, if (game.key in nav.favorites) "Remove from Favorites" else "Add to Favorites", f, dims, onClick = click)
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
                 GameAction.Delete -> MenuRow(Icons.Rounded.Delete, "Delete game", f, dims, onClick = click)

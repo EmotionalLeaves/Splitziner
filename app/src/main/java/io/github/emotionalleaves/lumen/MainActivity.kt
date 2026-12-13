@@ -151,7 +151,8 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playerOptions = { g ->
             library.platforms[g.platform]?.let { GameLauncher.options(it, g.fileName, installed()) }?.map { it.id to it.name } ?: emptyList()
         }
-        nav.chosenPlayer = { g -> playerFor(g)?.let { it.id to it.name } }
+        nav.chosenPlayer = { g -> playerFor(g, consume = false)?.let { it.id to it.name } }
+        nav.gameHasOwnPlayer = { g -> g.key in prefs.gamePlayers() }
 
         setupSounds()
         goImmersive()
@@ -699,7 +700,8 @@ class MainActivity : ComponentActivity(), Effects {
                 tryNext(game, player, verdict.summary)
             } else if (!verdict.failed) attempts.remove(game.key)?.let { a ->
                 // It runs: keep this emulator, core and settings for the system.
-                prefs.setPlayer(game.platform, player.id)
+                prefs.setGamePlayer(game.key, player.id)
+                if (game.platform !in prefs.players()) prefs.setPlayer(game.platform, player.id)
                 prefs.lastReport = "Found a working setup after ${a.tried.size} tries:\n${a.log}✓ ${player.name}${if (prefs.flag("safe_${player.pkg}")) " (safe settings)" else ""}\n\n" + prefs.lastReport
                 nav.toast = "Found a working setup: ${player.name}"
             }
@@ -896,8 +898,13 @@ class MainActivity : ComponentActivity(), Effects {
     private class Attempts { val tried = mutableListOf<String>(); val log = StringBuilder() }
     private val attempts = java.util.concurrent.ConcurrentHashMap<String, Attempts>()
 
-    private fun playerFor(g: Game) = nextTry.remove(g.key) ?: library.platforms[g.platform]?.let { p ->
-        GameLauncher.choose(p, g.fileName, installed(), prefs.players()[g.platform], { pkg -> library.cores(pkg) }) { pkg, core ->
+    /**
+     * The emulator a game will start with: Lumen's next retry if it's working through cores, then this game's
+     * own choice, then the system's. [consume] uses up the retry (only the actual launch does that; menus
+     * just look).
+     */
+    private fun playerFor(g: Game, consume: Boolean = true) = (if (consume) nextTry.remove(g.key) else nextTry[g.key]) ?: library.platforms[g.platform]?.let { p ->
+        GameLauncher.choose(p, g.fileName, installed(), prefs.gamePlayers()[g.key] ?: prefs.players()[g.platform], { pkg -> library.cores(pkg) }) { pkg, core ->
             nav.rootAvailable && pkg != "com.retroarch.ra32" && core in library.bundledCores
         }
     }
@@ -1015,7 +1022,17 @@ class MainActivity : ComponentActivity(), Effects {
         if (rel.isEmpty()) base else "$base/$rel"
     }.getOrNull()
 
-    override fun setPreferredPlayer(game: Game, playerId: String) = prefs.setPlayer(game.platform, playerId)
+    /** Picking an emulator in a game's options applies to that game only. */
+    override fun setPreferredPlayer(game: Game, playerId: String) = prefs.setGamePlayer(game.key, playerId)
+
+    /** Makes this game's emulator the one for every game of its system (and drops other games' own picks). */
+    override fun usePlayerForSystem(game: Game) {
+        val id = playerFor(game, consume = false)?.id ?: return
+        prefs.setPlayer(game.platform, id)
+        val others = nav.games.filter { it.platform == game.platform }.map { it.key }.toSet()
+        prefs.gamePlayers().keys.filter { it in others }.forEach { prefs.setGamePlayer(it, null) }
+        nav.toast = "Every ${nav.systemName(game)} game now uses ${playerFor(game, consume = false)?.name}"
+    }
 
     override fun launchGame(game: Game) {
         if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) { launchPcGame(game); return }

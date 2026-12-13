@@ -109,6 +109,11 @@ class Prefs(context: Context) {
     fun players(): Map<String, String> = readMap("players") { it.toString() }
     fun setPlayer(platform: String, playerId: String) = writeMap("players", players() + (platform to playerId))
 
+    /** Emulator chosen for one game, which beats the system's choice ("game:/path" -> player id). */
+    fun gamePlayers(): Map<String, String> = readMap("gamePlayers") { it.toString() }
+    fun setGamePlayer(gameKey: String, playerId: String?) =
+        writeMap("gamePlayers", if (playerId == null) gamePlayers() - gameKey else gamePlayers() + (gameKey to playerId))
+
     fun playTime(): Map<String, Long> = readMap("playTime") { it.toString().toLongOrNull() ?: 0L }
     fun addPlayTime(key: String, ms: Long) {
         writeMap("playTime", playTime().let { it + (key to (it[key] ?: 0L) + ms) })

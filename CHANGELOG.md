@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.34.0
+- **Emulator choice per game:** in a game's options (X), ← → on Emulator now changes it for that game only, since some games run better on a different core. "Use it for every <system> game" appears when you want that choice everywhere.
+- When Lumen finds a working setup after a crash, it's saved for that game (and becomes the system's choice only if you hadn't picked one).
+- Fixed: looking at a game's options or Hub while Lumen was switching cores could make the next retry use the wrong core.
+
 ## v3.33.1
 - **Fixed: Search never showed its results.** The text box stretched across the whole screen and squeezed the results column to nothing. Results now appear on the right as you type, and pressing ☰ (or moving right) jumps into them.
 

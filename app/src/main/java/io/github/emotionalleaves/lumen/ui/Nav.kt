@@ -98,7 +98,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Emulator, Favorite, Hide, Delete }
+enum class GameAction { Play, Emulator, EmulatorForAll, Favorite, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -173,6 +173,7 @@ interface Effects {
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
+    fun usePlayerForSystem(game: Game)
     fun openSteam()
     fun openCloud(pkg: String)
     fun reinstallEmulators()
@@ -283,6 +284,7 @@ class Nav(private val fx: Effects) {
 
     var playerOptions: (Game) -> List<Pair<String, String>> = { emptyList() }
     var chosenPlayer: (Game) -> Pair<String, String>? = { null }
+    var gameHasOwnPlayer: (Game) -> Boolean = { false }
 
     var screen by mutableStateOf(Screen.Home)
     var overlay by mutableStateOf<Overlay?>(null)
@@ -497,7 +499,8 @@ class Nav(private val fx: Effects) {
 
     fun gameActions(game: Game): List<GameAction> = GameAction.entries.filter {
         // Steam/Epic/GOG games belong to GameNative: no emulator choice, and GameNative uninstalls them.
-        if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator
+        if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator && it != GameAction.EmulatorForAll
+        else if (it == GameAction.EmulatorForAll) gameHasOwnPlayer(game)
         else it != GameAction.Delete || fileAccess
     }
 
@@ -992,6 +995,7 @@ class Nav(private val fx: Effects) {
                     Pad.Confirm -> when (actions[menuIndex]) {
                         GameAction.Play -> { overlay = null; launchGame(o.game) }
                         GameAction.Emulator -> cyclePlayer(o.game, 1)
+                        GameAction.EmulatorForAll -> { fx.sound(Sfx.Select); fx.usePlayerForSystem(o.game); artVersion++; menuIndex = menuIndex.coerceAtMost(gameActions(o.game).lastIndex) }
                         GameAction.Favorite -> {
                             val on = o.game.key !in favorites
                             favorites = if (on) favorites + o.game.key else favorites - o.game.key

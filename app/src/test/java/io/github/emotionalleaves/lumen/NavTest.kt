@@ -86,6 +86,7 @@ class FakeFx : Effects {
     var reinstalls = 0
     override fun reinstallEmulators() { reinstalls++ }
     override fun openSteam() {}
+    override fun usePlayerForSystem(game: io.github.emotionalleaves.lumen.games.Game) {}
     override fun openCloud(pkg: String) {}
     override fun sortLooseGames() {}
     override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
@@ -359,6 +360,15 @@ class NavTest {
         keys(Pad.Confirm)
         assertEquals(Screen.Settings, nav.screen)
         assertEquals(SettingRow.HomeMusic, (nav.settingItems()[nav.settingsIndex] as io.github.emotionalleaves.lumen.ui.SettingItem.Row).row)
+    }
+
+    @Test fun useForEveryGameAppearsOnlyForAGameWithItsOwnEmulator() {
+        val a = g("Alpha", "snes")
+        val own = mutableSetOf<String>()
+        nav.gameHasOwnPlayer = { it.key in own }
+        assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.EmulatorForAll in nav.gameActions(a))
+        own += a.key
+        assertTrue(io.github.emotionalleaves.lumen.ui.GameAction.EmulatorForAll in nav.gameActions(a))
     }
 
     @Test fun emulatorChoiceCycles() {
