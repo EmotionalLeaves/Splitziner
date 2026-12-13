@@ -160,6 +160,17 @@ fun LumenApp(nav: Nav) {
                 Spacer(Modifier.height(dims.gap * 0.6f))
                 Text("Press any button to continue", color = InkFaint, fontSize = dims.sp(0.03f))
             }
+                        is Overlay.RestoreConfirm -> CenterPanel(dims) {
+                Text("Restore this backup?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Text("Your current saves for the same games are replaced by the ones from " +
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(o.backup.time)) +
+                    ". Close any running game first.", color = InkSoft, fontSize = dims.sp(0.034f))
+                Spacer(Modifier.height(dims.gap * 1.4f))
+                Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+                    Pill("Restore", nav.confirmIndex == 0, dims, Modifier.clickable { nav.confirmIndex = 0; nav.tap(Pad.Confirm) })
+                    Pill("Cancel", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
+                }
+            }
                         is Overlay.GetEmulator -> CenterPanel(dims) {
                 Text("No emulator for ${nav.systemName(o.game)} yet", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text(

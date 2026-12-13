@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.18.0
+- **New Lumen app: Save backup.** One tap backs up saves and save states from RetroArch (including saves next to your ROMs), Dolphin, PPSSPP, DuckStation, NetherSX2, Azahar and Eden into Lumen/Backups.
+- Backs up on its own once a day (with root) and keeps the last 5. Turn it off in Settings or in the app.
+- Restore asks first, and puts files back with the right owners so emulators can still write to them. X deletes a backup.
+- Behind the scenes: the on-device tests had been crashing silently for several releases; they run again and CI now fails if they don't.
+
 ## v3.17.0
 - In-game menu (root): press L3 + R3 (both sticks in) while playing and a Lumen panel slides over the paused game. Also in the Quick menu as Game settings while a game is running.
 - In RetroArch games: save state, load state, fast-forward, show FPS, next screen filter, restart game. Lumen turns on RetroArch's built-in command feature for this.

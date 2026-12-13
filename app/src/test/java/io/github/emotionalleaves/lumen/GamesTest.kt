@@ -150,6 +150,27 @@ class GamesTest {
         assertEquals(listOf(true, true, false), after.map { it.found != null })
     }
 
+    @Test fun backupAndRestoreRoundTrip() {
+        val base = Files.createTempDirectory("media").toFile()
+        val dir = File(base, "Lumen/Backups").absolutePath
+        File(base, "Android/data/com.retroarch.aarch64/files/saves").mkdirs()
+        File(base, "Android/data/com.retroarch.aarch64/files/saves/Metroid.srm").writeText("save1")
+        File(base, "ROMs/snes").mkdirs()
+        File(base, "ROMs/snes/Zelda.srm").writeText("save2")
+        File(base, "ROMs/snes/Zelda.sfc").writeText("rom")
+        fun sh(cmd: String): Int = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start().let { p -> p.inputStream.readBytes(); p.waitFor() }
+        fun local(cmd: String) = cmd.replace("/data/media/0", base.absolutePath).replace(io.github.emotionalleaves.lumen.data.Backups.DIR, dir)
+        val out = "$dir/test.tar.gz"
+        assertEquals(0, sh(local(io.github.emotionalleaves.lumen.data.Backups.backupCommand(out, listOf("/storage/emulated/0/ROMs/snes")))))
+        assertTrue(File(out).length() > 0)
+        File(base, "Android/data/com.retroarch.aarch64/files/saves/Metroid.srm").delete()
+        File(base, "ROMs/snes/Zelda.srm").writeText("overwritten")
+        assertEquals(0, sh(local(io.github.emotionalleaves.lumen.data.Backups.restoreCommand(out))))
+        assertEquals("save1", File(base, "Android/data/com.retroarch.aarch64/files/saves/Metroid.srm").readText())
+        assertEquals("save2", File(base, "ROMs/snes/Zelda.srm").readText())
+        assertEquals("rom", File(base, "ROMs/snes/Zelda.sfc").readText()) // ROMs themselves aren't in backups
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

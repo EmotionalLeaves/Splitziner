@@ -34,6 +34,7 @@ data class Settings(
     /** Stop charging at this battery %, or 0 for off. The owner asked for 95. */
     val chargeLimit: Int = 95,
     val gameMenu: Boolean = true,
+    val autoBackup: Boolean = true,
 )
 
 /** Saves settings plus per-app choices: pins, hidden apps, performance modes and when each app was last opened. */
@@ -56,6 +57,7 @@ class Prefs(context: Context) {
         captureButton = sp.getBoolean("captureButton", true),
         chargeLimit = sp.getInt("chargeLimit", 95),
         gameMenu = sp.getBoolean("gameMenu", true),
+        autoBackup = sp.getBoolean("autoBackup", true),
     )
 
     fun save(s: Settings) {
@@ -75,6 +77,7 @@ class Prefs(context: Context) {
             .putBoolean("captureButton", s.captureButton)
             .putInt("chargeLimit", s.chargeLimit)
             .putBoolean("gameMenu", s.gameMenu)
+            .putBoolean("autoBackup", s.autoBackup)
             .apply()
     }
 
@@ -119,6 +122,10 @@ class Prefs(context: Context) {
 
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
+
+    var lastBackup: Long
+        get() = sp.getLong("lastBackup", 0L)
+        set(v) = sp.edit().putLong("lastBackup", v).apply()
 
     var lastSeenVersion: String
         get() = sp.getString("lastSeenVersion", "")!!

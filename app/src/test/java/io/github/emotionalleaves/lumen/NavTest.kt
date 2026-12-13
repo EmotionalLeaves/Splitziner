@@ -80,6 +80,12 @@ class FakeFx : Effects {
     override fun whatsNew(all: Boolean) = listOf("1.0.0" to "x")
     override fun startMonitor() {}
     override fun loadBios() {}
+    override fun loadBackups() {}
+    var backedUp = 0
+    val restored = mutableListOf<String>()
+    override fun backupNow() { backedUp++ }
+    override fun restoreBackup(path: String) { restored += path }
+    override fun deleteBackup(path: String) {}
     var biosSearched = 0
     override fun findBios() { biosSearched++ }
     override fun stopMonitor() {}
@@ -428,6 +434,21 @@ class NavTest {
         assertEquals(io.github.emotionalleaves.lumen.ui.LibTab.Tools, nav.libTab)
     }
 
+    @Test fun backupsRestoreOnlyAfterConfirming() {
+        nav.rootAvailable = true
+        nav.openScreen(Screen.Backup)
+        keys(Pad.Confirm)
+        assertEquals(1, fx.backedUp)
+        nav.backupBusy = false
+        nav.backups = listOf(io.github.emotionalleaves.lumen.data.Backup("/b/1.tar.gz", 1L, 10L))
+        keys(Pad.Down, Pad.Down, Pad.Confirm)
+        assertTrue(nav.overlay is Overlay.RestoreConfirm)
+        keys(Pad.Confirm) // Cancel is the default
+        assertTrue(fx.restored.isEmpty())
+        keys(Pad.Confirm, Pad.Left, Pad.Confirm)
+        assertEquals(listOf("/b/1.tar.gz"), fx.restored)
+    }
+
     @Test fun quickMenuAdjustsVolume() {
         nav.volume = 0.5f
         keys(Pad.Menu, Pad.Right) // Power, then Volume
@@ -588,6 +609,8 @@ MemAvailable:    3932160 kB"""
             Root.batteryScript(95), Root.batteryScript(80),
             Root.comboScript(Combo.SelectStart, "a/.B", capture = true), Root.comboScript(Combo.HomeButton, "a/.B", capture = false),
             Root.comboScript(Combo.Off, "a/.B", capture = true, gameMenu = true),
+            io.github.emotionalleaves.lumen.data.Backups.backupCommand("/x/out.tar.gz", listOf("/storage/emulated/0/ROMs/snes")),
+            io.github.emotionalleaves.lumen.data.Backups.restoreCommand("/x/out.tar.gz"),
         ).forEach { script ->
             val f = java.io.File.createTempFile("lumen", ".sh").apply { writeText(script) }
             val p = ProcessBuilder("sh", "-n", f.absolutePath).redirectErrorStream(true).start()

@@ -389,6 +389,43 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
 
+    override fun loadBackups() {
+        lifecycleScope.launch { nav.backups = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.list() } }
+    }
+
+    private fun romDirs() = library.folders.map { it.dir.absolutePath }.filter { it.startsWith("/storage/emulated/0/") }.distinct()
+
+    override fun backupNow() {
+        lifecycleScope.launch {
+            val (b, msg) = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.backUp(romDirs()) }
+            nav.backupBusy = false
+            nav.toast = if (b != null) "Backed up (${io.github.emotionalleaves.lumen.ui.bytes(b.bytes)})" else msg
+            if (b != null) prefs.lastBackup = System.currentTimeMillis()
+            loadBackups()
+        }
+    }
+
+    override fun restoreBackup(path: String) {
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.restore(path) }
+            nav.backupBusy = false
+            nav.toast = if (ok) "Saves restored" else "Couldn't restore that backup"
+        }
+    }
+
+    override fun deleteBackup(path: String) { lifecycleScope.launch(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.delete(path) } }
+
+    /** Once a day (with root), back up saves quietly in the background. */
+    private fun maybeAutoBackup() {
+        if (!nav.settings.autoBackup || System.currentTimeMillis() - prefs.lastBackup < 24 * 3600_000L) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(20_000) // after start-up has settled
+            if (!Root.available()) return@launch
+            val (b, _) = io.github.emotionalleaves.lumen.data.Backups.backUp(romDirs())
+            if (b != null) prefs.lastBackup = System.currentTimeMillis()
+        }
+    }
+
     override fun loadBios() {
         lifecycleScope.launch {
             nav.bios = withContext(Dispatchers.IO) {
@@ -581,6 +618,7 @@ class MainActivity : ComponentActivity(), Effects {
             if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games"
             prefetchArt(found)
             maybeAutoSetup(found)
+            maybeAutoBackup()
         }
     }
 

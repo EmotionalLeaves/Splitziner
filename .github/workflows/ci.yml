@@ -170,6 +170,9 @@ jobs:
           script: |
             adb logcat -c
             ./gradlew --no-daemon -PnoUpdates=true :app:connectedReleaseAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output.txt 2>&1; echo $? > device-exit.txt
+            # Gradle can report success when the test process crashes, so check the results ourselves.
+            R=$(cat app/build/outputs/androidTest-results/connected/release/*.xml 2>/dev/null)
+            if [ -z "$R" ] || echo "$R" | grep -qE 'failures="[1-9]|testRunFailed' || ! echo "$R" | grep -q 'walkThroughEveryScreen'; then echo "Device tests did not really pass:"; echo "$R" | head -30; echo 1 > device-exit.txt; fi
             tail -60 device-output.txt
             adb logcat -d > logcat.txt || true
             mkdir -p shots; adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots shots/ || true

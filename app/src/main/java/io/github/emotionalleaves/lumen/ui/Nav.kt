@@ -94,7 +94,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -106,6 +106,7 @@ sealed interface Overlay {
     data class GameMenu(val game: Game) : Overlay
     data class CleanConfirm(val item: CleanupItem) : Overlay
     data class GetEmulator(val game: Game) : Overlay
+    data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
     data class LaunchFailed(val game: Game, val player: String, val hint: String) : Overlay
     data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null) : Overlay
@@ -156,6 +157,10 @@ interface Effects {
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
+    fun loadBackups()
+    fun backupNow()
+    fun restoreBackup(path: String)
+    fun deleteBackup(path: String)
     fun loadBios()
     fun findBios()
     fun startMonitor()
@@ -236,6 +241,8 @@ class Nav(private val fx: Effects) {
     /** Device monitor readings, oldest first (about the last minute). */
     /** How battery care controls charging on this device: "threshold", a control file name, "none", or null if not started. */
     var batteryCare by mutableStateOf<String?>(null)
+    var backups by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Backup>>(emptyList())
+    var backupBusy by mutableStateOf(false)
     var bios by mutableStateOf<List<io.github.emotionalleaves.lumen.games.BiosStatus>>(emptyList())
     var biosBusy by mutableStateOf(false)
     var vitals by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Vitals>>(emptyList())
@@ -433,6 +440,7 @@ class Nav(private val fx: Effects) {
             screen == Screen.Search -> handleSearch(p)
             screen == Screen.Captures -> handleCaptures(p)
             screen == Screen.Bios -> handleBios(p)
+            screen == Screen.Backup -> handleBackup(p)
             screen == Screen.Monitor -> if (p == Pad.Back || p == Pad.Menu || p == Pad.Home) { fx.stopMonitor(); if (p == Pad.Back) backToTools() else openOverlay(Overlay.Quick) }
             screen == Screen.Profile -> handleProfile(p)
             screen == Screen.Wifi -> handleWifi(p)
@@ -456,6 +464,7 @@ class Nav(private val fx: Effects) {
             Screen.Captures -> { captureIndex = 0; captureOpen = false; fx.loadCaptures() }
             Screen.Monitor -> { vitals = emptyList(); fx.startMonitor() }
             Screen.Bios -> { listIndex = 0; fx.loadBios() }
+            Screen.Backup -> { listIndex = 0; fx.loadBackups() }
             Screen.ControllerTest -> testLog.clear()
             else -> {}
         }
@@ -688,6 +697,7 @@ class Nav(private val fx: Effects) {
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
             SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
+            SettingRow.AutoBackup -> if (rootAvailable) s.copy(autoBackup = !s.autoBackup) else { toast = "Needs root"; null }
             SettingRow.GameMenu -> if (rootAvailable) s.copy(gameMenu = !s.gameMenu) else { toast = "Needs root"; null }
             SettingRow.ChargeLimit -> if (rootAvailable) s.copy(chargeLimit = cycle(CHARGE_LIMITS, s.chargeLimit.takeIf { it in CHARGE_LIMITS } ?: 95, dir)) else { toast = "Needs root"; null }
             SettingRow.WhatsNew -> { if (pressed) showWhatsNew(fx.whatsNew(all = true)); null }
@@ -729,6 +739,7 @@ class Nav(private val fx: Effects) {
             is Overlay.GameMenu -> menuIndex = 0
             is Overlay.CleanConfirm -> confirmIndex = 1
             is Overlay.GetEmulator -> confirmIndex = 0
+            is Overlay.RestoreConfirm -> confirmIndex = 1
             is Overlay.WhatsNew -> {}
             is Overlay.LaunchFailed -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(if (o.purpose == KbPurpose.ProfileName) settings.profileName else "")
@@ -794,6 +805,12 @@ class Nav(private val fx: Effects) {
                 }
             }
             is Overlay.WhatsNew -> { overlay = null; fx.sound(Sfx.Back) }
+            is Overlay.RestoreConfirm -> when (p) {
+                Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
+                Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
+                Pad.Confirm -> { overlay = null; if (confirmIndex == 0) { fx.sound(Sfx.Select); backupBusy = true; toast = "Restoring…"; fx.restoreBackup(o.backup.path) } else fx.sound(Sfx.Back) }
+                else -> {}
+            }
             is Overlay.GetEmulator -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
@@ -936,6 +953,27 @@ class Nav(private val fx: Effects) {
                 if (biosBusy) toast = "Still looking…"
                 else if (bios.none { it.found == null }) toast = "Nothing missing"
                 else { fx.sound(Sfx.Select); biosBusy = true; toast = "Looking everywhere for BIOS files…"; fx.findBios() }
+            }
+            Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
+            else -> {}
+        }
+    }
+
+    /** Row 0 backs up now, row 1 is automatic daily backups, then the backups themselves (A restores, X deletes). */
+    private fun handleBackup(p: Pad) {
+        val last = backups.size + 1
+        when (p) {
+            Pad.Back -> backToTools()
+            Pad.Up -> if (listIndex > 0) { listIndex--; fx.sound(Sfx.Move) }
+            Pad.Down -> if (listIndex < last) { listIndex++; fx.sound(Sfx.Move) }
+            Pad.Confirm -> when (listIndex) {
+                0 -> if (!rootAvailable) toast = "Needs root" else if (backupBusy) toast = "Still working…" else { fx.sound(Sfx.Select); backupBusy = true; toast = "Backing up your saves…"; fx.backupNow() }
+                1 -> changeSetting(SettingRow.AutoBackup, 1)
+                else -> backups.getOrNull(listIndex - 2)?.let { openOverlay(Overlay.RestoreConfirm(it)) }
+            }
+            Pad.Left, Pad.Right -> if (listIndex == 1) changeSetting(SettingRow.AutoBackup, 1)
+            Pad.Options -> backups.getOrNull(listIndex - 2)?.let { b ->
+                fx.deleteBackup(b.path); backups = backups - b; listIndex = listIndex.coerceAtMost(backups.size + 1); toast = "Backup deleted"; fx.sound(Sfx.Back)
             }
             Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             else -> {}

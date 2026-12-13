@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -43,6 +46,7 @@ import io.github.emotionalleaves.lumen.input.Pad
 fun ToolScreen(nav: Nav, dims: Dims, screen: Screen) {
     when (screen) {
         Screen.Bios -> BiosScreen(nav, dims)
+        Screen.Backup -> BackupScreen(nav, dims)
         else -> MonitorScreen(nav, dims)
     }
 }
@@ -110,4 +114,16 @@ fun BiosScreen(nav: Nav, dims: Dims) {
             missing == 0 -> "Everything your systems need is in place."
             else -> "$missing needed BIOS file${if (missing == 1) "" else "s"} missing. Lumen can't download BIOS files; if you have them anywhere on the device, Find puts them in place."
         }, rows)
+}
+
+@Composable
+fun BackupScreen(nav: Nav, dims: Dims) {
+    val rows = mutableListOf<@Composable (Boolean) -> Unit>()
+    rows += { f -> ToolRow(nav, 0, f, dims, Icons.Rounded.Backup, Ink, "Back up now", "Saves and save states from RetroArch (including those next to your ROMs), Dolphin, PPSSPP, DuckStation, NetherSX2, Azahar and Eden", if (nav.backupBusy) "Working…" else if (nav.rootAvailable) "Back up" else "Needs root") }
+    rows += { f -> ToolRow(nav, 1, f, dims, Icons.Rounded.Schedule, Ink, "Back up every day", "Automatic, quietly, keeping the last 5", if (nav.settings.autoBackup) "On" else "Off") }
+    nav.backups.forEachIndexed { i, b ->
+        rows += { f -> ToolRow(nav, i + 2, f, dims, Icons.Rounded.Restore, InkSoft, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(b.time)), "${bytes(b.bytes)}  ·  A restores, X deletes", "") }
+    }
+    ToolFrame(nav, dims, 0xFF1F8F6A.toInt(), "Save backup",
+        if (nav.backups.isEmpty()) "No backups yet. Backups go in Lumen/Backups on internal storage." else "${nav.backups.size} backup${if (nav.backups.size == 1) "" else "s"} in Lumen/Backups. Restoring replaces your current saves with the ones in that backup.", rows)
 }
