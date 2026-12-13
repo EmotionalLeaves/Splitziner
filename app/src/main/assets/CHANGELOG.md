@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.32.0
+- **Home music:** soft, slowly shifting ambient music plays while you're in Lumen's menus, like a console's home screen. It fades in, and fades out the moment a game or any other app is in front. Switch it off in Settings → Sound → Home music. It's made by Lumen itself, so it works offline.
+- **Fixed: switching cores after a crash stopped after two tries** (the same core, then the same core with safe settings) instead of moving on. Lumen now always continues to the next core. Cores that aren't on the device yet are downloaded when tried, and a core that can't be had just counts as a failed try.
+
 ## v3.31.0
 - **Your week (Profile):** a bar chart of how long you played on each of the last 7 days (today highlighted), the week's total, and your most played games this week.
 - Lumen now keeps two weeks of day-by-day play time for this. Older days are dropped automatically.

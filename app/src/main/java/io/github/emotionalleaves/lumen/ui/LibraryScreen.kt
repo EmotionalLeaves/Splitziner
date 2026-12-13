@@ -213,6 +213,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
         SettingRow.Handheld -> Triple("Handheld settings", "Open", "Retroid's own fan, performance and controller settings")
         SettingRow.Layout -> Triple("Button layout", if (s.nintendoLayout) "Nintendo (B confirms)" else "Standard (A confirms)", "Swap if confirm and back feel backwards")
         SettingRow.Sounds -> Triple("Menu sounds", onOff(s.sounds), "")
+        SettingRow.HomeMusic -> Triple("Home music", onOff(s.homeMusic), "Soft music while you're in Lumen's menus")
         SettingRow.Intro -> Triple("Startup intro", onOff(s.intro), "")
         SettingRow.Bars -> Triple(
             "Full screen everywhere", onOff(s.hideBarsEverywhere),

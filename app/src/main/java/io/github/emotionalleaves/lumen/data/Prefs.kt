@@ -20,6 +20,7 @@ enum class Combo(val label: String) {
 data class Settings(
     val nintendoLayout: Boolean = false,
     val sounds: Boolean = true,
+    val homeMusic: Boolean = true,
     val intro: Boolean = true,
     val hideBarsEverywhere: Boolean = false,
     val combo: Combo = Combo.Off,
@@ -58,6 +59,7 @@ class Prefs(context: Context) {
         chargeLimit = sp.getInt("chargeLimit", 95),
         gameMenu = sp.getBoolean("gameMenu", true),
         autoBackup = sp.getBoolean("autoBackup", true),
+        homeMusic = sp.getBoolean("homeMusic", true),
     )
 
     fun save(s: Settings) {
@@ -78,6 +80,7 @@ class Prefs(context: Context) {
             .putInt("chargeLimit", s.chargeLimit)
             .putBoolean("gameMenu", s.gameMenu)
             .putBoolean("autoBackup", s.autoBackup)
+            .putBoolean("homeMusic", s.homeMusic)
             .apply()
     }
 

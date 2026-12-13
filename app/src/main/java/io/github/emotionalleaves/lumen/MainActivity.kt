@@ -187,6 +187,7 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun onDestroy() {
+        runCatching { music?.release() }; music = null
         runCatching { unregisterReceiver(packageReceiver) }
         sounds?.release()
         super.onDestroy()
@@ -198,8 +199,30 @@ class MainActivity : ComponentActivity(), Effects {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) nav.goHome()
     }
 
+    // ---- Home music: soft and looping while Lumen is in front, quiet whenever anything else is ----
+    private var music: android.media.MediaPlayer? = null
+    private var musicFade: kotlinx.coroutines.Job? = null
+    private var musicLevel = 0f
+    private val musicMax = 0.22f
+
+    private fun musicWanted() = nav.settings.homeMusic && nav.launching == null && nav.screen != Screen.ControllerTest
+
+    private fun fadeMusic(to: Float, ms: Long) {
+        musicFade?.cancel()
+        musicFade = lifecycleScope.launch {
+            val p = music ?: runCatching { android.media.MediaPlayer.create(this@MainActivity, R.raw.home_music)?.apply { isLooping = true; setVolume(0f, 0f) } }.getOrNull()?.also { music = it } ?: return@launch
+            if (to > 0f && !p.isPlaying) runCatching { p.start() }
+            val from = musicLevel; val steps = 20
+            for (i in 1..steps) { musicLevel = from + (to - from) * i / steps; runCatching { p.setVolume(musicLevel, musicLevel) }; delay(ms / steps) }
+            if (to == 0f) runCatching { p.pause() }
+        }
+    }
+
+    private fun updateMusic() = fadeMusic(if (musicWanted()) musicMax else 0f, if (musicWanted()) 2500 else 400)
+
     override fun onPause() {
         super.onPause()
+        fadeMusic(0f, 250)
         watchForeground()
     }
 
@@ -241,6 +264,7 @@ class MainActivity : ComponentActivity(), Effects {
             lifecycleScope.launch(Dispatchers.IO) { Root.run("for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo $g > \"\$f\"; done; true") }
         }
         refreshSystemState()
+        updateMusic()
         val access = library.hasFileAccess()
         if (access != nav.fileAccess || System.currentTimeMillis() - lastScanAt > 3 * 60_000) { nav.fileAccess = access; rescanGames(quiet = true) }
         else refreshPcGames()
@@ -428,6 +452,7 @@ class MainActivity : ComponentActivity(), Effects {
         if ("app.gamenative" !in installed()) { openSteam(); return }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(game.path)).setPackage("app.gamenative").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         nav.launching = game
+        fadeMusic(0f, 350)
         lifecycleScope.launch {
             delay(420)
             try {
@@ -693,12 +718,17 @@ class MainActivity : ComponentActivity(), Effects {
             }
             val platform = library.platforms[game.platform]
             val triedIds = a.tried.map { it.removeSuffix("+safe") }.toSet()
+            // Every other way to run it, in Lumen's usual order (best cores first). Cores that are already
+            // installed or built in come first; others get downloaded when tried (a failed download just
+            // counts as a failed try).
             val next = platform?.let { p ->
                 val have = withContext(Dispatchers.IO) { GameLauncher.options(p, game.fileName, installed()).filter { it.isRetroArch }.map { it.pkg }.distinct().associateWith { library.cores(it).orEmpty() } }
-                GameLauncher.options(p, game.fileName, installed())
+                val candidates = GameLauncher.options(p, game.fileName, installed())
                     .filter { it.id !in triedIds }
                     .filter { o -> !o.isRetroArch || (o.pkg == "com.retroarch.aarch64" || "com.retroarch.aarch64" !in installed()) }
-                    .firstOrNull { o -> !o.isRetroArch || o.core == null || "${o.core}_libretro_android.so" in have[o.pkg].orEmpty() || (o.core in library.bundledCores && o.pkg != "com.retroarch.ra32") || online() }
+                fun ready(o: io.github.emotionalleaves.lumen.games.Player) = !o.isRetroArch || o.core == null ||
+                    "${o.core}_libretro_android.so" in have[o.pkg].orEmpty() || (o.core in library.bundledCores && o.pkg != "com.retroarch.ra32")
+                candidates.firstOrNull { ready(it) } ?: candidates.firstOrNull()
             }
             if (next != null && a.tried.size < 10) {
                 nav.toast = "Trying ${next.name}…"
@@ -1020,7 +1050,11 @@ class MainActivity : ComponentActivity(), Effects {
                 if (cores != null && "${core}_libretro_android.so" !in cores) {
                     nav.toast = "Getting the $core core for RetroArch…"
                     val ok = withContext(Dispatchers.IO) { library.installCore(player.pkg, core) }
-                    if (!ok) { nav.toast = "Couldn't get the $core core. In RetroArch: Load Core → Download a Core."; return@launch }
+                    if (!ok) {
+                        // While working through cores for this game, a core that can't be had is just a failed try.
+                        if (attempts.containsKey(game.key) && nav.rootAvailable) { tryNext(game, player, "couldn't get the $core core"); return@launch }
+                        nav.toast = "Couldn't get the $core core. In RetroArch: Load Core → Download a Core."; return@launch
+                    }
                 }
             }
             mark("core check")
@@ -1064,6 +1098,7 @@ class MainActivity : ComponentActivity(), Effects {
             launchDescription = describe(spec)
             // A moment of the game's art filling the screen, so starting a game feels like a console.
             nav.launching = game
+            fadeMusic(0f, 350)
             delay(420)
             try {
                 startActivity(intent)
@@ -1356,6 +1391,7 @@ class MainActivity : ComponentActivity(), Effects {
     override fun settingsChanged(s: Settings) {
         val old = prefs.settings()
         prefs.save(s)
+        if (s.homeMusic != old.homeMusic) fadeMusic(if (s.homeMusic) musicMax else 0f, 800)
         library.art.downloads = s.boxArt
         if (s.boxArt && !old.boxArt) prefetchArt(nav.games)
         lifecycleScope.launch(Dispatchers.IO) {
