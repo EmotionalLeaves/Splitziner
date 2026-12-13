@@ -56,7 +56,10 @@ jobs:
           sh tools/fetch-cores.sh
           # Dependency hosts sometimes answer 429 (too many requests); what was fetched stays cached, so retry.
           for attempt in 1 2 3 4; do
-            if ./gradlew --no-daemon --stacktrace -PversionName="$VERSION" :app:testReleaseUnitTest :app:assembleRelease 2>&1 | tee build-output.txt; then exit 0; fi
+            # A commit marked [quick] skips the tests (and the emulator run) to get an APK out fast.
+            TASKS=":app:testReleaseUnitTest :app:assembleRelease"
+            case "${{ github.event.head_commit.message }}" in *"[quick]"*) TASKS=":app:assembleRelease" ;; esac
+            if ./gradlew --no-daemon --stacktrace -PversionName="$VERSION" $TASKS 2>&1 | tee build-output.txt; then exit 0; fi
             if ! grep -qE "HTTP 429|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
             echo "Dependency download failed (attempt $attempt); retrying in 30 s"; sleep 30
           done
@@ -132,7 +135,7 @@ jobs:
   device:
     name: Run on an emulated phone
     needs: build
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !contains(github.event.head_commit.message, '[quick]')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

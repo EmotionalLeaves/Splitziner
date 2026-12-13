@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.28.1
+- Cores Lumen installs now also go into the folder RetroArch's own settings use for cores (what its Load Core list shows), and a copy goes into Download/RetroArch cores, so RetroArch's "Install or Restore a Core" can add them too.
+
 ## v3.28.0
 - **If RetroArch crashes or closes, Lumen tries again by itself:** first the same core with RetroArch's safest settings (OpenGL, no threaded video, OpenSL audio), then every other core for that system, one after another, until one runs. The setup that works becomes that system's default.
 - **Backup cores:** on Wi-Fi, Lumen quietly downloads every RetroArch core for the systems you have games for (up to 8 per system, not the giant arcade ones), so switching cores works offline later.

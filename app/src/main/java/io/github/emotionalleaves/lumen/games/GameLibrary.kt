@@ -148,6 +148,16 @@ class GameLibrary(private val context: Context) {
                 "chown \$u:\$u $dest $dest/$name && chmod 755 $dest && chmod 644 $dest/$name && (restorecon -R $dest 2>/dev/null; true)",
             60,
         )
+        // Also where RetroArch's own settings say its cores are (its "Load Core" list reads that folder),
+        // and a copy in Download/RetroArch cores for RetroArch's "Install or Restore a Core".
+        Root.run(
+            "cfg=/data/media/0/Android/data/$pkg/files/retroarch.cfg; " +
+                "d=\$(grep -m1 '^libretro_directory' \$cfg 2>/dev/null | sed 's/^[^\"]*\"//; s/\".*//'); " +
+                "case \"\$d\" in ''|default|:*|$dest|$dest/) ;; *) d=\$(echo \"\$d\" | sed 's#^/storage/emulated/0/#/data/media/0/#; s#^/data/user/0/#/data/data/#'); " +
+                "mkdir -p \"\$d\" && cp '${so.absolutePath}' \"\$d/$name\" && u=\$(stat -c %u /data/data/$pkg) && chown \$u:\$u \"\$d/$name\" && chmod 644 \"\$d/$name\"; restorecon \"\$d/$name\" 2>/dev/null ;; esac; " +
+                "mkdir -p '/data/media/0/Download/RetroArch cores' && cp '${so.absolutePath}' '/data/media/0/Download/RetroArch cores/$name' && chmod 666 '/data/media/0/Download/RetroArch cores/$name'; true",
+            60,
+        )
         so.delete()
         coresCache.remove(pkg)
         return r.ok
