@@ -466,7 +466,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
             .padding(horizontal = dims.gap * 1.4f, vertical = dims.h * 0.06f),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), false, dims.h * 0.13f, dims.corner * 0.6f, fit = true, note = game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(game) })
+            GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), false, dims.h * 0.13f, dims.corner * 0.6f, fit = true, note = game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(game) }, badge = nav.badgeFor(game))
             Spacer(Modifier.width(dims.gap))
             Column {
                 Text(game.title, color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -506,7 +506,7 @@ private fun LaunchCard(nav: Nav, dims: Dims) {
             val photo = nav.art(game, snap = true)
             if (photo != null) Image(photo, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().alpha(0.45f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), true, dims.h * 0.42f, dims.corner, fit = true, note = game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(game) })
+                GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), true, dims.h * 0.42f, dims.corner, fit = true, note = game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(game) }, badge = nav.badgeFor(game))
                 Spacer(Modifier.height(dims.gap))
                 Text(game.title, color = Ink, fontSize = dims.sp(0.06f), fontWeight = FontWeight.Light)
             }

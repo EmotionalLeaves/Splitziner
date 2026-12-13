@@ -231,7 +231,7 @@ fun Modifier.focusSheen(on: Boolean): Modifier = if (!on) this else drawWithCont
 
 /** A game tile: box art filling the tile, or the game's name on its system's color while art loads. */
 @Composable
-fun GameTile(art: ImageBitmap?, title: String, system: String, tint: Int, focused: Boolean, size: Dp, corner: Dp, fit: Boolean = false, modifier: Modifier = Modifier, note: String? = null) {
+fun GameTile(art: ImageBitmap?, title: String, system: String, tint: Int, focused: Boolean, size: Dp, corner: Dp, fit: Boolean = false, modifier: Modifier = Modifier, note: String? = null, badge: String? = null) {
     val shape = RoundedCornerShape(corner)
     val c = Color(tint)
     val glow by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "glow")
@@ -252,6 +252,12 @@ fun GameTile(art: ImageBitmap?, title: String, system: String, tint: Int, focuse
             }
         }
         if (!focused) Box(Modifier.fillMaxSize().background(Night.copy(alpha = if (note != null) 0.45f else 0.18f)))
+        // A bright tag in the corner, e.g. "New" for a game added in the last few days.
+        if (badge != null) Text(
+            badge, color = Color.White, fontSize = (size.value * 0.07f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            modifier = Modifier.align(Alignment.TopStart).padding(size * 0.05f)
+                .background(Color(0xFF2F7BFF), RoundedCornerShape(50)).padding(horizontal = size * 0.05f, vertical = size * 0.012f),
+        )
         // A small label along the bottom, e.g. "Not installed" for a PC game GameNative hasn't downloaded yet.
         if (note != null) Text(
             note, color = Ink, fontSize = (size.value * 0.075f).sp, maxLines = 1,

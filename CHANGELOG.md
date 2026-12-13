@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.38.0
+- **"New" badges:** games added in the last 3 days that you haven't played yet get a small blue "New" tag on their tiles, on Home, in the Library and in Search. Lumen remembers when it first found each game (copied ROMs often keep old file dates), and games already there when Lumen first looked never count as new.
+
 ## v3.37.0
 - **Favorites on Home:** games you've marked as favorites show up on Home even if you haven't played them lately, right after your recently played games.
 - The Hub's Play time card also says when you last played ("2 h 10 min · yesterday").

@@ -220,7 +220,7 @@ fun SearchScreen(nav: Nav, dims: Dims) {
                     Row(rowBg(f, dims).clickable { nav.searchInResults = true; nav.searchIndex = i; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) }.padding(dims.gap * 0.6f), verticalAlignment = Alignment.CenterVertically) {
                         val (title, sub) = when (hit) {
                             is SearchHit.Lib -> when (val item = hit.item) {
-                                is LibItem.G -> { GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), false, tile, dims.corner * 0.5f, fit = true, note = item.game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(item.game) }); item.game.title to nav.systemName(item.game) }
+                                is LibItem.G -> { GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), false, tile, dims.corner * 0.5f, fit = true, note = item.game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(item.game) }, badge = nav.badgeFor(item.game)); item.game.title to nav.systemName(item.game) }
                                 is LibItem.A -> { AppTile(item.app.icon, item.app.tint, false, tile, dims.corner * 0.5f); item.app.label to item.app.kind.label }
                                 is LibItem.T -> { ToolTile(item.tool, false, tile, dims); item.tool.label to "Lumen app" }
                             }
@@ -284,7 +284,7 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
                     val app = nav.apps.firstOrNull { it.key == key }
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         when {
-                            game != null -> GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), false, dims.h * 0.09f, dims.corner * 0.5f, fit = true, note = game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(game) })
+                            game != null -> GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), false, dims.h * 0.09f, dims.corner * 0.5f, fit = true, note = game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(game) }, badge = nav.badgeFor(game))
                             app != null -> AppTile(app.icon, app.tint, false, dims.h * 0.09f, dims.corner * 0.5f)
                         }
                         Spacer(Modifier.width(dims.gap))

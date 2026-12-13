@@ -928,6 +928,7 @@ class MainActivity : ComponentActivity(), Effects {
                     (if ("app.gamenative" in installed()) runCatching { io.github.emotionalleaves.lumen.games.PcGames.read(this@MainActivity) }.getOrDefault(emptyList()) else emptyList())
             }
             lastScanAt = System.currentTimeMillis()
+            nav.firstSeen = withContext(Dispatchers.IO) { prefs.noteSeen(found.map { it.key }, System.currentTimeMillis()) }
             nav.games = found
             nav.searchedPlaces = library.searched
             nav.romFolders = library.folders.map { it.dir.absolutePath.removePrefix("/storage/emulated/0/") }.distinct()

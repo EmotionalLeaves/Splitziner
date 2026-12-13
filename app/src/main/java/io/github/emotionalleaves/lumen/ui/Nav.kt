@@ -202,6 +202,9 @@ interface Effects {
  * The whole navigation model: which screen is up, what is focused, and what each button does there.
  * It holds no Android objects, so every rule here is covered by plain unit tests.
  */
+/** How long a newly found game keeps its "New" badge. */
+const val NEW_FOR_MS = 3L * 24 * 3600 * 1000
+
 class Nav(private val fx: Effects) {
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
     var lastUsed by mutableStateOf<Map<String, Long>>(emptyMap())
@@ -289,6 +292,14 @@ class Nav(private val fx: Effects) {
     var gameHasOwnPlayer: (Game) -> Boolean = { false }
     /** Games that have a save state to continue from (game key -> when it was saved). */
     var saveStates by mutableStateOf<Map<String, Long>>(emptyMap())
+    /** When each game was first found (see Prefs.firstSeen). */
+    var firstSeen by mutableStateOf<Map<String, Long>>(emptyMap())
+
+    /** "New" for games added in the last 3 days that haven't been played yet. */
+    fun badgeFor(g: Game): String? {
+        val t = firstSeen[g.key] ?: return null
+        return if (t > 0 && System.currentTimeMillis() - t < NEW_FOR_MS && g.key !in lastUsed) "New" else null
+    }
 
     var screen by mutableStateOf(Screen.Home)
     var overlay by mutableStateOf<Overlay?>(null)

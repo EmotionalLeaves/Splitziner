@@ -109,6 +109,19 @@ class Prefs(context: Context) {
     fun players(): Map<String, String> = readMap("players") { it.toString() }
     fun setPlayer(platform: String, playerId: String) = writeMap("players", players() + (platform to playerId))
 
+    /**
+     * When Lumen first saw each game ("game:/path" -> time). Games found on the very first scan are stored as
+     * 0, so only games added later count as new.
+     */
+    fun firstSeen(): Map<String, Long> = readMap("firstSeen") { it.toString().toLongOrNull() ?: 0L }
+    fun noteSeen(keys: Collection<String>, now: Long): Map<String, Long> {
+        val seen = firstSeen()
+        val fresh = keys.filter { it !in seen }
+        if (fresh.isEmpty()) return seen
+        val stamp = if (seen.isEmpty()) 0L else now
+        return (seen + fresh.associateWith { stamp }).also { writeMap("firstSeen", it) }
+    }
+
     /** Emulator chosen for one game, which beats the system's choice ("game:/path" -> player id). */
     fun gamePlayers(): Map<String, String> = readMap("gamePlayers") { it.toString() }
     fun setGamePlayer(gameKey: String, playerId: String?) =

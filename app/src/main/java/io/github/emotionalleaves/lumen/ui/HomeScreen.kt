@@ -200,7 +200,7 @@ private fun TileRow(nav: Nav, items: List<HomeItem>, dims: Dims) {
                         nav.art(item.game), item.game.title, nav.systemName(item.game),
                         nav.tint(item.game) ?: systemTint(item.game.platform), tileFocused,
                         tileSize, dims.corner,
-                        note = item.game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(item.game) },
+                        note = item.game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(item.game) }, badge = nav.badgeFor(item.game),
                     )
                     HomeItem.LibraryTile -> AppTile(null, 0xFF2A3350.toInt(), tileFocused, tileSize, dims.corner, isLibrary = true)
                 }

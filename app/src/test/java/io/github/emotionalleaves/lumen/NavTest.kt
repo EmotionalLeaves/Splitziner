@@ -410,6 +410,17 @@ class NavTest {
         assertTrue(nav.homeItems().any { it == HomeItem.GameTile(games[0]) })
     }
 
+    @Test fun newBadgeForRecentlyAddedUnplayedGames() {
+        val now = System.currentTimeMillis()
+        val fresh = g("Fresh", "snes"); val old = g("Old", "snes"); val firstScan = g("First scan", "snes"); val played = g("Played", "snes")
+        nav.firstSeen = mapOf(fresh.key to now - 3600_000, old.key to now - 5L * 24 * 3600_000, firstScan.key to 0L, played.key to now - 60_000)
+        nav.lastUsed = mapOf(played.key to now)
+        assertEquals("New", nav.badgeFor(fresh))
+        assertNull(nav.badgeFor(old))        // more than 3 days ago
+        assertNull(nav.badgeFor(firstScan))  // was there on Lumen's first scan
+        assertNull(nav.badgeFor(played))     // already played
+    }
+
     @Test fun emulatorChoiceCycles() {
         val game = g("Alpha", "snes")
         nav.games = listOf(game)
