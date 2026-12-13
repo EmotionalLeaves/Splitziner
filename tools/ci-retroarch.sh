@@ -14,10 +14,10 @@ done
 [ -n "$ok" ] || { echo "RetroArch could not be installed"; exit 1; }
 adb shell appops set com.retroarch MANAGE_EXTERNAL_STORAGE allow
 adb shell pm grant com.retroarch android.permission.POST_NOTIFICATIONS 2>/dev/null
-curl -fsSL -o core.zip "$B/nightly/android/latest/x86_64/gambatte_libretro_android.so.zip" && unzip -o core.zip
+for c in gambatte mgba mesen snes9x genesis_plus_gx; do curl -fsSL -o core.zip "$B/nightly/android/latest/x86_64/${c}_libretro_android.so.zip" && unzip -o core.zip; done
 adb root; sleep 3; adb wait-for-device
-adb push gambatte_libretro_android.so /data/local/tmp/
-adb shell 'mkdir -p /data/data/com.retroarch/cores && cp /data/local/tmp/gambatte_libretro_android.so /data/data/com.retroarch/cores/ && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/data/com.retroarch/cores && chmod 755 /data/data/com.retroarch/cores && chmod 644 /data/data/com.retroarch/cores/* && restorecon -R /data/data/com.retroarch/cores; ls -l /data/data/com.retroarch/cores'
+for so in *_libretro_android.so; do adb push "$so" /data/local/tmp/; done
+adb shell 'mkdir -p /data/data/com.retroarch/cores && cp /data/local/tmp/*_libretro_android.so /data/data/com.retroarch/cores/ && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/data/com.retroarch/cores && chmod 755 /data/data/com.retroarch/cores && chmod 644 /data/data/com.retroarch/cores/* && restorecon -R /data/data/com.retroarch/cores; ls -l /data/data/com.retroarch/cores'
 # Turn on RetroArch's own logging (off by default) so the test can see what it does.
 adb shell 'd=/data/media/0/Android/data/com.retroarch/files; mkdir -p $d && printf "log_verbosity = \"true\"\nfrontend_log_level = \"0\"\nlibretro_log_level = \"0\"\nlog_to_file = \"false\"\n" > $d/retroarch.cfg && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/media/0/Android/data/com.retroarch && cat $d/retroarch.cfg'
 adb unroot; sleep 3; adb wait-for-device

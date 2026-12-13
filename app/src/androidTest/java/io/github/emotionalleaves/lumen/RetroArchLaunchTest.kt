@@ -107,4 +107,83 @@ class RetroArchLaunchTest {
             log("round $round back in Lumen: " + foreground())
         }
     }
+
+    // ---- Tiny homemade ROMs: just enough header for each core to accept them, then an endless loop. ----
+
+    private fun gbaRom(): ByteArray = ByteArray(4096).also { r ->
+        byteArrayOf(0xFE.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xEA.toByte()).copyInto(r, 0) // b .
+        "LUMENTEST".toByteArray().copyInto(r, 0xA0)
+        r[0xB2] = 0x96.toByte()
+        var c = 0; for (a in 0xA0..0xBC) c -= r[a]; r[0xBD] = (c - 0x19).toByte()
+    }
+
+    private fun nesRom(): ByteArray = ByteArray(16 + 16384).also { r ->
+        byteArrayOf(0x4E, 0x45, 0x53, 0x1A, 1, 0).copyInto(r, 0) // "NES", 1 x 16 KB code, CHR RAM, mapper 0
+        byteArrayOf(0x4C, 0x00, 0xC0.toByte()).copyInto(r, 16) // JMP $C000
+        for (v in 0..2) byteArrayOf(0x00, 0xC0.toByte()).copyInto(r, 16 + 0x3FFA + v * 2) // NMI, RESET, IRQ -> $C000
+    }
+
+    private fun snesRom(): ByteArray = ByteArray(32768).also { r ->
+        byteArrayOf(0x80.toByte(), 0xFE.toByte()).copyInto(r, 0) // BRA -2 at $8000
+        "LUMEN TEST           ".toByteArray().copyInto(r, 0x7FC0)
+        r[0x7FD5] = 0x20; r[0x7FD6] = 0; r[0x7FD7] = 0x05; r[0x7FD8] = 0; r[0x7FD9] = 1; r[0x7FDA] = 0x33
+        byteArrayOf(0x00, 0x80.toByte()).copyInto(r, 0x7FFC) // reset vector
+        r[0x7FDC] = 0xFF.toByte(); r[0x7FDD] = 0xFF.toByte(); r[0x7FDE] = 0; r[0x7FDF] = 0
+        val sum = r.sumOf { it.toInt() and 0xFF } and 0xFFFF
+        r[0x7FDE] = sum.toByte(); r[0x7FDF] = (sum shr 8).toByte()
+        r[0x7FDC] = sum.inv().toByte(); r[0x7FDD] = (sum.inv() shr 8).toByte()
+    }
+
+    private fun genesisRom(): ByteArray = ByteArray(8192).also { r ->
+        byteArrayOf(0x00, 0xFF.toByte(), 0xFE.toByte(), 0x00, 0x00, 0x00, 0x02, 0x00).copyInto(r, 0) // SP, PC = $200
+        "SEGA MEGA DRIVE LUMEN TEST".toByteArray().copyInto(r, 0x100)
+        byteArrayOf(0x60, 0xFE.toByte()).copyInto(r, 0x200) // bra.s *
+    }
+
+    /** Every system's first-choice core (the one Lumen ships) starts a game through Lumen. */
+    @Test
+    fun everyCoreLumenShipsStartsAGame() {
+        val pkg = "com.retroarch"
+        assumeTrue("RetroArch isn't installed on this emulator", runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.isSuccess)
+        val systems = listOf(
+            Triple("gba", "Lumen Test (World).gba", gbaRom()),
+            Triple("nes", "Lumen Test (World).nes", nesRom()),
+            Triple("snes", "Lumen Test (World).sfc", snesRom()),
+            Triple("genesis", "Lumen Test (World).md", genesisRom()),
+        )
+        val dir = File(ctx.getExternalFilesDir(null), "ra").apply { mkdirs() }
+        val script = StringBuilder("appops set ${ctx.packageName} MANAGE_EXTERNAL_STORAGE allow\n")
+        systems.forEach { (sys, name, rom) ->
+            val f = File(dir, name).apply { writeBytes(rom) }
+            script.append("mkdir -p /sdcard/ROMs/$sys\ncp '${f.absolutePath}' '/sdcard/ROMs/$sys/$name'\n")
+        }
+        sh("sh " + File(dir, "put-all.sh").apply { writeText(script.toString()) }.absolutePath)
+        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+        val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        Thread.sleep(3000)
+        val failures = mutableListOf<String>()
+        for ((sys, name, _) in systems) {
+            sh("am force-stop $pkg") // what Lumen does itself with root
+            sh("logcat -c")
+            val game = Game("/sdcard/ROMs/$sys/$name", sys, "Lumen Test", "World", name, 0L)
+            inst.runOnMainSync { act.launchGame(game) }
+            var log = ""
+            for (i in 0 until 30) {
+                Thread.sleep(1000)
+                log = sh("logcat -d -s RetroArch:*")
+                if (Regex("(?i)\\[Video\\].*(size|Found display)|Could not read|Failed to load|dlopen failed").containsMatchIn(log)) break
+            }
+            Thread.sleep(2000)
+            log = sh("logcat -d -s RetroArch:*")
+            shot("33-retroarch-$sys")
+            val core = Regex("Loading dynamic libretro core from: \"([^\"]+)\"").find(log)?.groupValues?.get(1)?.substringAfterLast('/')
+            val ok = log.contains("Loading content file") && !Regex("(?i)Could not read|Failed to load|dlopen failed").containsMatchIn(log) &&
+                Regex("(?i)\\[Video\\]").containsMatchIn(log)
+            log("$sys via $core: ${if (ok) "game running" else "FAILED"}")
+            if (!ok) failures += "$sys ($core):\n" + log.lines().filter { it.contains("Content") || it.contains("Core") || it.contains("ERROR") }.takeLast(8).joinToString("\n")
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            Thread.sleep(2500)
+        }
+        assertTrue("These systems didn't start:\n" + failures.joinToString("\n\n"), failures.isEmpty())
+    }
 }
