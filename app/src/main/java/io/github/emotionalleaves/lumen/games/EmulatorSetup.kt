@@ -146,6 +146,27 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         ok.ok && (ok.out.trim().toIntOrNull() ?: 0) >= 2
     }.getOrDefault(false)
 
+    /**
+     * Sets a standalone emulator's face buttons for the Retroid's current controller style before it starts
+     * (see [StandaloneControls]); returns what it changed, for the launch steps. Root.
+     */
+    fun fixStandaloneControls(pkg: String): String? {
+        val style = io.github.emotionalleaves.lumen.input.ButtonLabels.style
+        if (style == io.github.emotionalleaves.lumen.input.ControllerStyle.Other || !Root.available()) return null
+        if (pkg !in StandaloneControls.PPSSPP_PACKAGES) return null
+        val changed = StandaloneControls.ppssppIniPaths(pkg).mapNotNull { path ->
+            val ini = Root.run("cat '$path' 2>/dev/null", 5).takeIf { it.ok && it.out.isNotBlank() }?.out ?: return@mapNotNull null
+            val fixed = StandaloneControls.ppsspp(ini, style) ?: return@mapNotNull null
+            // PPSSPP saves its mapping when it closes, so it must not be running while the file changes.
+            Root.run("am force-stop $pkg", 5)
+            val tmp = File(context.cacheDir, "controls.ini").apply { writeText(fixed) }
+            val ok = Root.run("cat '${tmp.absolutePath}' > '$path'", 5).ok
+            tmp.delete()
+            path.takeIf { ok }
+        }
+        return if (changed.isEmpty()) null else "PPSSPP buttons set for ${style.label} mode"
+    }
+
     /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */
     fun raSystemDir(pkg: String = RA): String {
         val cfg = Root.run("cat '${raConfigRootPath(pkg)}' 2>/dev/null").out

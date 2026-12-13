@@ -1139,6 +1139,7 @@ class MainActivity : ComponentActivity(), Effects {
             val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, path, uri?.toString() ?: path))
             // RetroArch keeps its own settings file (Lumen's preferences are added to it during setup).
             if (player.isRetroArch && nav.rootAvailable) withContext(Dispatchers.IO) { setup.writeConfig(player.pkg); setup.mirrorBios(player.pkg) }
+            else if (nav.rootAvailable) withContext(Dispatchers.IO) { setup.fixStandaloneControls(player.pkg) }?.let { launchSteps += "$it\n" }
             mark("RetroArch settings and BIOS")
             val intent = GameLauncher.toIntent(spec, if (player.args.contains("{file.uri}")) uri else null)
             withContext(Dispatchers.IO) {

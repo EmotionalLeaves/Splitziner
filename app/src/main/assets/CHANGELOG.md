@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.52.0
+- **PPSSPP follows Xbox and Retro mode:** PPSSPP picks a Retroid button layout once, the first time it runs, and keeps it. In Xbox mode that put Cross on the right-hand button. Now, before a PSP game starts, Lumen sets PPSSPP's Cross, Circle, Square and Triangle for the mode you're in, so Cross is always where PlayStation games expect it. Buttons you remapped by hand in PPSSPP are left alone.
+- Checked on the test device: RetroArch already has both official Pocket 5 profiles, and Lumen's copies keep RetroArch's own file owner and security label.
+
 ## v3.51.0
 - **Xbox and Retro mode just work:** Lumen spots the Retroid's controller style (Handheld settings > Input > Controller style) by itself, and notices the moment you switch it. Nothing to set up.
 - **Lumen's menus:** in Retro mode the right button (A) confirms, Nintendo-style. In Xbox mode the bottom button confirms, Xbox-style. Every on-screen hint shows the letter printed on the button you actually press, so in Xbox mode "Play" shows B and "Options" shows Y.
