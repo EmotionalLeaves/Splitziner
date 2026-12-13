@@ -32,12 +32,25 @@ echo "-- after shell SAVE_STATE:"; adb logcat -d | grep -E 'RetroArch' | grep -i
 echo "== hotkey variants (which key press does RetroArch notice?)"
 launch 3-for-hotkeys
 sleep 2
-for v in "keyevent KEYCODE_F2" "keyevent --longpress KEYCODE_F2" "keyevent --duration 300 KEYCODE_F2" "keyboard keyevent --longpress KEYCODE_F2" "gamepad keyevent KEYCODE_F2"; do
-  adb logcat -c
+ST="/sdcard/ROMs/gb/Gambatte"
+for v in "keyevent KEYCODE_F2" "keyevent --duration 300 KEYCODE_F2"; do
+  adb logcat -c; adb shell "rm -rf '$ST'/*.state*" 2>/dev/null
   timeout 10 adb shell "input $v" 2>&1 | head -2
   sleep 3
-  if adb logcat -d | grep -E 'RetroArch' | grep -qiE 'sav(ed|ing) state|state.*slot'; then echo "HOTKEY [$v]: WORKS"; else echo "HOTKEY [$v]: no reaction"; fi
+  echo "HOTKEY [$v]: state files: $(adb shell "ls '$ST' 2>/dev/null | grep -c state")"
+  adb logcat -d | grep -E 'RetroArch|Input' | cut -c33-180 | tail -6
 done
+echo "-- keyboard devices with KEY_F2:"
+adb shell "getevent -pl 2>/dev/null" | grep -E "^add device|KEY_F2" | grep -B1 KEY_F2 | head -6
+KB=$(adb shell "getevent -pl 2>/dev/null" | grep -E "^add device|KEY_F2" | grep -B1 KEY_F2 | grep -oE '/dev/input/event[0-9]+' | head -1)
+echo "keyboard node: $KB"
+if [ -n "$KB" ]; then
+  adb logcat -c; adb shell "rm -rf '$ST'/*.state*" 2>/dev/null
+  adb shell "sendevent $KB 1 60 1; sendevent $KB 0 0 0; sleep 0.3; sendevent $KB 1 60 0; sendevent $KB 0 0 0"
+  sleep 3
+  echo "HOTKEY [sendevent F2 on $KB]: state files: $(adb shell "ls '$ST' 2>/dev/null | grep -c state")"
+  adb logcat -d | grep -E 'RetroArch' | cut -c33-180 | tail -6
+fi
 echo "== reinstall RetroArch with Lumen's reinstall script (as Settings → Reinstall emulators does)"
 adb shell 'stat -c %Y /data/data/com.retroarch; ls /data/data/com.retroarch/cores | head -3'
 adb push app/src/main/assets/reinstall-emulator.sh /data/local/tmp/re.sh
