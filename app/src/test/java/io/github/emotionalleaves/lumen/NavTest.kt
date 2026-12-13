@@ -646,6 +646,22 @@ class NavTest {
         assertTrue(nav.sortMode != io.github.emotionalleaves.lumen.ui.SortMode.Name)
     }
 
+    @Test fun libraryTileReturnsToTheLastTab() {
+        nav.games = listOf(g("Alpha", "gba"), g("Bravo", "snes")); nav.platformNames = mapOf("gba" to "GBA", "snes" to "SNES")
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Games(null, "All games"))
+        keys(Pad.R1)
+        val tab = nav.libTab
+        assertEquals("GBA", tab.label)
+        keys(Pad.Back)
+        assertEquals(Screen.Home, nav.screen)
+        val i = nav.homeItems().indexOf(HomeItem.LibraryTile)
+        assertTrue(i >= 0)
+        nav.homeIndex = i
+        keys(Pad.Confirm)
+        assertEquals(Screen.Library, nav.screen)
+        assertEquals(tab, nav.libTab)
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

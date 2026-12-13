@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.50.0
+- The **Library** tile on Home takes you back to the tab you were last on (a system, Recent or Favorites) instead of always starting at All games.
+
 ## v3.49.1
 - The Library remembers the sort order you picked with Select (Name, Recently played, Recently added, Most played or Not played yet), even after a restart.
 

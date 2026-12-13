@@ -824,7 +824,7 @@ class Nav(private val fx: Effects) {
         when (item) {
             is HomeItem.AppTile -> launch(item.app)
             is HomeItem.GameTile -> launchGame(item.game)
-            HomeItem.LibraryTile -> openLibrary(if (tab == Tab.Media) LibTab.Apps(LibFilter.Media) else libTabs().first())
+            HomeItem.LibraryTile -> openLibrary(if (tab == Tab.Media) LibTab.Apps(LibFilter.Media) else lastLibTab?.takeIf { it in libTabs() } ?: libTabs().first())
             null -> {}
         }
     }
@@ -841,9 +841,13 @@ class Nav(private val fx: Effects) {
         toast = "How about ${g.title}?"
     }
 
+    /** The Library tab you were last on, so the Home tile takes you back there (if it still exists). */
+    private val lastLibTab: LibTab? get() = if (libVisited && libTab !is LibTab.Apps) libTab else null
+    private var libVisited = false
+
     fun openLibrary(t: LibTab) {
         fx.sound(Sfx.Select)
-        libTab = t; libIndex = 0; screen = Screen.Library; overlay = null
+        libTab = t; libIndex = 0; screen = Screen.Library; overlay = null; libVisited = true
     }
 
     fun openLibrary(f: LibFilter) = openLibrary(LibTab.Apps(f))
