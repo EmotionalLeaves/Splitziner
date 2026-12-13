@@ -198,6 +198,15 @@ class GamesTest {
         assertEquals(once.lines().filter { it.isNotBlank() }.toSet(), EmulatorSetup.configText(resorted).lines().filter { it.isNotBlank() }.toSet())
     }
 
+    @Test fun crashesOfOtherProcessesAreNeverBlamedOnTheGame() {
+        val other = "F/libc    (17039): Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 17039 (main), pid 17039 (main)\nI/RetroArch( 4866): [Content] Loading content file: /x/Unbound.gba"
+        assertFalse(LaunchCheck.read(other, "4866", "com.retroarch.aarch64").failed)
+        val own = "F/libc    ( 4866): Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 4887 (main), pid 4866 (etroarch.aarch64)\n" +
+            "F/DEBUG   ( 5000): pid: 4866, tid: 4887, name: main  >>> com.retroarch.aarch64 <<<\nF/DEBUG   ( 5000): Abort message: 'vulkan init failed'"
+        val v = LaunchCheck.read(own, "", "com.retroarch.aarch64")
+        assertTrue(v.failed); assertTrue(v.summary.contains("vulkan init failed"))
+    }
+
     @Test fun launchCheckReadsRetroArchLog() {
         assertTrue(LaunchCheck.read("E/RetroArch( 123): [ERROR] [Content] Could not read content file: \"/x.gba\".").failed)
         assertTrue(LaunchCheck.read("E/RetroArch( 123): dlopen failed: library \"/data/data/x/cores/mgba_libretro_android.so\" not found").failed)

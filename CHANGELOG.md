@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.26.1
+- A crash of some other program (like the "Fatal signal 6 … (main)" message, which comes from one of Android's command-line tools, not RetroArch) is never blamed on your game any more, so Lumen won't close a game because of it.
+- If RetroArch itself does crash, the report says so and includes RetroArch's own reason.
+- Includes v3.26.0: no more 40-second wait, and the old settings that caused the black screen are cleaned out of RetroArch.
+
 ## v3.26.0
 - **Fixed: the ~40-second wait after pressing Play.** Lumen read RetroArch's settings file with root, but waited for the command to finish before reading what it printed. Once RetroArch's settings grow past 64 KB (they do after RetroArch has been used for a while), the read stalled until a 20-second timeout, twice.
 - **Fixed: the black screen.** Because of that stall, Lumen's RetroArch settings fix was never applied, so settings from early Lumen versions stayed in RetroArch: the Vulkan video driver and automatic loading of save states. Both are cleaned out now, the first time you start a game.

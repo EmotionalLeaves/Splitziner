@@ -568,9 +568,10 @@ class MainActivity : ComponentActivity(), Effects {
             delay(12_000)
             if (session?.second != started) return@launch
             val log = withContext(Dispatchers.IO) {
-                Root.run("logcat -d -v brief -s RetroArch:* libretro:* AndroidRuntime:E DEBUG:* 2>/dev/null | tail -80", 15).out
+                Root.run("logcat -d -v brief -s RetroArch:* libretro:* AndroidRuntime:E DEBUG:* libc:F 2>/dev/null | tail -120", 15).out
             }
-            val verdict = io.github.emotionalleaves.lumen.games.LaunchCheck.read(log)
+            val pid = withContext(Dispatchers.IO) { Root.run("pidof ${player.pkg}").out.trim() }
+            val verdict = io.github.emotionalleaves.lumen.games.LaunchCheck.read(log, pid, player.pkg)
             saveLaunchReport(game, player, log, verdict.summary)
             nav.lastLaunch = "${game.title} → ${player.name}  ·  ${verdict.summary}"
             if (verdict.failed && session?.second == started) {
