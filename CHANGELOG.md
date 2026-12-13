@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.36.0
+- **L2 / R2 jump by letter** in the Library's game lists: straight to the next or previous letter, shown big on screen as you go. "The Legend of Zelda" files under L, and numbers under #. If the list is sorted another way, it switches to A–Z first. Elsewhere L2 / R2 work like L1 / R1, as before.
+
 ## v3.35.0
 - **Continue from your save:** when a game has a save state (like one made with Save state in the in-game menu), its options (X) and its Hub show "Continue from your save" with when you saved. Lumen starts the game, waits for RetroArch to load it, then loads your save, so you're right back where you were. Needs root, like the in-game menu.
 - The Hub's cards now act on what they say even when a Continue card is added first.

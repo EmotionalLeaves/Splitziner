@@ -384,6 +384,25 @@ class NavTest {
         assertEquals("Continue", nav.hubCards(HomeItem.GameTile(a)).first())
     }
 
+    @Test fun l2AndR2JumpByLetter() {
+        assertEquals('L', nav.letterOf("The Legend of Zelda"))
+        assertEquals('#', nav.letterOf("007 GoldenEye"))
+        assertEquals('P', nav.letterOf("Pokémon Unbound"))
+        nav.games = listOf(g("Advance Wars", "gba"), g("Asterix", "gba"), g("Banjo", "gba"), g("Mario", "gba"), g("Metroid", "gba"), g("Zelda", "gba"))
+        nav.openLibrary(nav.libTabs().first())
+        nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.Name
+        fun title() = (nav.libraryItems()[nav.libIndex] as io.github.emotionalleaves.lumen.ui.LibItem.G).game.title
+        assertEquals("Advance Wars", title())
+        nav.handle(Pad.R2); assertEquals("Banjo", title())
+        nav.handle(Pad.R2); assertEquals("Mario", title())
+        nav.handle(Pad.R2); assertEquals("Zelda", title())
+        nav.handle(Pad.R2); assertEquals("Zelda", title())      // nothing after Z
+        nav.handle(Pad.L2); assertEquals("Mario", title())
+        keys(Pad.Right)                                         // inside the M group (Metroid)
+        nav.handle(Pad.L2); assertEquals("Mario", title())      // back to the start of M first
+        nav.handle(Pad.L2); assertEquals("Banjo", title())
+    }
+
     @Test fun emulatorChoiceCycles() {
         val game = g("Alpha", "snes")
         nav.games = listOf(game)

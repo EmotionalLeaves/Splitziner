@@ -526,7 +526,13 @@ class Nav(private val fx: Effects) {
         if (pad == Pad.Search && overlay == null && screen in setOf(Screen.Home, Screen.Library, Screen.Settings, Screen.Profile)) {
             toast = null; fx.sound(Sfx.Open); openScreen(Screen.Search); return
         }
+        // L2 / R2: letter jumps in the Library's game lists, otherwise the same as L1 / R1.
+        if ((pad == Pad.L2 || pad == Pad.R2) && overlay == null && screen == Screen.Library && libraryItems().any { it is LibItem.G }) {
+            toast = null; jumpLetter(if (pad == Pad.R2) 1 else -1); return
+        }
         val p = when {
+            pad == Pad.L2 -> Pad.L1
+            pad == Pad.R2 -> Pad.R1
             pad == Pad.Search -> Pad.Options
             pad == Pad.Alt && !(screen == Screen.Library && overlay == null) -> Pad.Options
             else -> pad
@@ -707,6 +713,39 @@ class Nav(private val fx: Effects) {
         if (screen == Screen.Home) { homeIndex = 0; zone = Zone.Row }
     }
 
+    /** The letter a title files under: A–Z, or # for numbers and symbols ("The " is ignored, as in a shop). */
+    fun letterOf(title: String): Char {
+        val t = SearchMatch.norm(title).removePrefix("the ").trim()
+        val c = t.firstOrNull()?.uppercaseChar() ?: '#'
+        return if (c in 'A'..'Z') c else '#'
+    }
+
+    /** Moves to the first item of the next (or previous) letter in the current Library list. */
+    fun jumpLetter(dir: Int) {
+        // Letters only make sense in A–Z order: switch to it first if the list is sorted another way.
+        if ((libTab is LibTab.Games || libTab == LibTab.Favorites) && sortMode != SortMode.Name) {
+            sortMode = SortMode.Name; libIndex = 0; toast = "Sorted by name"
+        }
+        val items = libraryItems()
+        fun title(i: LibItem) = when (i) { is LibItem.G -> i.game.title; is LibItem.A -> i.app.label; is LibItem.T -> i.tool.label }
+        val cur = items.getOrNull(libIndex)?.let { letterOf(title(it)) } ?: return
+        val target = if (dir > 0) items.indexOfFirst { letterOf(title(it)) > cur && items.indexOf(it) > libIndex }
+        else {
+            // The start of the previous letter's group (or this one's, if we're inside it).
+            val startOfCur = items.indexOfFirst { letterOf(title(it)) == cur }
+            if (libIndex > startOfCur) startOfCur
+            else items.withIndex().lastOrNull { it.index < libIndex && letterOf(title(it.value)) < cur }
+                ?.let { prev -> items.indexOfFirst { letterOf(title(it)) == letterOf(title(prev.value)) } } ?: -1
+        }
+        if (target >= 0 && target != libIndex) {
+            libIndex = target; fx.sound(Sfx.Move)
+            letterShown = letterOf(title(items[target]))
+        }
+    }
+
+    /** The letter just jumped to, shown big for a moment. */
+    var letterShown by mutableStateOf<Char?>(null)
+
     private fun handleLibrary(p: Pad) {
         val items = libraryItems()
         val cols = libColumns.coerceAtLeast(1)
@@ -728,7 +767,7 @@ class Nav(private val fx: Effects) {
                 sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]; libIndex = 0; fx.sound(Sfx.Move)
                 toast = "Sorted by ${sortMode.label.lowercase()}"
             }
-            Pad.Search -> {} // handled before this (opens Search)
+            Pad.Search, Pad.L2, Pad.R2 -> {} // handled before this (Search, letter jumps)
             Pad.Confirm -> activateLib(items.getOrNull(libIndex))
             Pad.Options -> when (val it = items.getOrNull(libIndex)) {
                 is LibItem.A -> openOverlay(Overlay.AppMenu(it.app))

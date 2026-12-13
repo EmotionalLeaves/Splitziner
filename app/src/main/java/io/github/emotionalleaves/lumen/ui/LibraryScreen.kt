@@ -155,11 +155,19 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 "Y" to "Search",
                 backGlyph(nav.settings.nintendoLayout) to "Back",
                 "L1 R1" to if (nav.games.isNotEmpty()) "System" else "Filter",
+                *(if (nav.libraryItems().any { it is LibItem.G }) arrayOf("L2 R2" to "Letter") else emptyArray()),
                 *(if (nav.libTab is LibTab.Games || nav.libTab == LibTab.Favorites) arrayOf("Select" to "Sort: ${nav.sortMode.label}") else emptyArray()),
             ),
             dims,
             Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
         )
+        // The letter just jumped to with L2 / R2, big in the middle for a moment.
+        nav.letterShown?.let { letter ->
+            LaunchedEffect(letter, nav.libIndex) { kotlinx.coroutines.delay(750); nav.letterShown = null }
+            Box(Modifier.align(Alignment.Center).size(dims.h * 0.28f).clip(RoundedCornerShape(dims.corner)).background(Night.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
+                Text(letter.toString(), color = Ink, fontSize = dims.sp(0.16f), fontWeight = FontWeight.Light)
+            }
+        }
     }
 }
 
