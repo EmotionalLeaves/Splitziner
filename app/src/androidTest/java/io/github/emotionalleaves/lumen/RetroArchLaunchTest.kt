@@ -82,6 +82,9 @@ class RetroArchLaunchTest {
         val game = Game(path, "gb", "Lumen Test", "World", "Lumen Test (World).gb", 0L)
 
         for (round in 1..2) {
+            // With root (the Retroid) Lumen force-closes RetroArch before every game, because a running copy
+            // ignores a new game. Apps get no root on this emulator, so the test does that same step itself.
+            if (round > 1) sh("am force-stop $pkg")
             sh("logcat -c")
             inst.runOnMainSync { act.launchGame(game) }
             val log = waitForContent(40)
