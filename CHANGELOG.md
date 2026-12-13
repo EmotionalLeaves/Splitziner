@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.22.0
+- **RetroArch without Wi-Fi:** if RetroArch is missing, Lumen now looks for a RetroArch APK already on the device (in Download or on the SD card, copied over USB) and installs it from there with root. The 64-bit build is picked automatically.
+- **Lumen updates without Wi-Fi:** copy a newer Lumen-X.Y.Z.apk into Download and Lumen offers it in the Quick menu like any other update, then installs it with root.
+- Installs from shared storage now go through the path root can always read.
+- Behind the scenes: every build now starts a real GBA, NES, SNES and Genesis game through Lumen (with the cores Lumen ships), not just Game Boy.
+
 ## v3.21.0
 - **Box art without internet.** Lumen now finds art already on your device: images next to your games (a same-name picture, or media, boxart, covers or Imgs folders), RetroArch's downloaded thumbnails (copied out of RetroArch's hidden folder with root) and ES-DE's media, before ever trying to download.
 - Fixed: with no connection, Lumen used to decide a game had no art and not look again for a week. Now a game is only marked as having no art when the art library actually says so, and nothing is tried while offline.

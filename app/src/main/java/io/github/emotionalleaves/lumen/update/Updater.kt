@@ -5,12 +5,23 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class UpdateInfo(val version: String, val notes: String, val apkUrl: String, val pageUrl: String)
+data class UpdateInfo(val version: String, val notes: String, val apkUrl: String, val pageUrl: String, val localApk: String? = null)
 
 /** Checks this repo's latest GitHub release. Fails quietly: no network just means no banner. */
 class Updater(private val repo: String, private val current: String) {
+    /** Files to look through for a newer Lumen APK copied onto the device (for use with no internet). */
+    var localFiles: () -> List<File> = { emptyList() }
 
-    fun check(): UpdateInfo? = runCatching {
+    /** The newest of: the latest GitHub release, and any newer Lumen-X.Y.Z.apk already on the device. */
+    fun check(): UpdateInfo? {
+        val online = checkOnline()
+        val local = newestLocal(localFiles(), current)?.let { (v, f) ->
+            UpdateInfo(v, "Found on this device: ${f.name}", "", "", f.absolutePath)
+        }
+        return listOfNotNull(online, local).maxWithOrNull { a, b -> if (isNewer(a.version, b.version)) 1 else if (isNewer(b.version, a.version)) -1 else if (a.localApk != null) 1 else -1 }
+    }
+
+    private fun checkOnline(): UpdateInfo? = runCatching {
         val conn = (URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection).apply {
             connectTimeout = 8000; readTimeout = 8000
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -49,6 +60,11 @@ class Updater(private val repo: String, private val current: String) {
     }.getOrNull()
 
     companion object {
+        /** The newest "Lumen-X.Y.Z.apk" (any capitalisation, "(1)" copies too) that's newer than [current]. */
+        fun newestLocal(files: List<File>, current: String): Pair<String, File>? = files.mapNotNull { f ->
+            Regex("""(?i)^lumen-(\d+\.\d+\.\d+)(?:\s*\(\d+\))?\.apk$""").find(f.name)?.groupValues?.get(1)?.takeIf { f.isFile && f.length() > 0 }?.let { it to f }
+        }.filter { isNewer(it.first, current) }.maxWithOrNull { a, b -> if (isNewer(a.first, b.first)) 1 else if (isNewer(b.first, a.first)) -1 else 0 }
+
         fun isNewer(candidate: String, current: String): Boolean {
             val a = candidate.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
             val b = current.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }

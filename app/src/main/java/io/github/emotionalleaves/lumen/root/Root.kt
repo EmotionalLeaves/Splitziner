@@ -282,6 +282,8 @@ object Root {
     /** Installs an APK silently. Lumen restarts on its own afterwards because it is the home app. */
     fun install(apk: File): ShellResult {
         val tmp = "/data/local/tmp/lumen-update.apk"
-        return run("cp '${apk.absolutePath}' $tmp && chmod 644 $tmp && pm install -r $tmp; r=\$?; rm -f $tmp; exit \$r", 180)
+        // Files on shared storage are read through /data/media, which root can always reach.
+        val src = io.github.emotionalleaves.lumen.games.EmulatorSetup.rootPath(apk.absolutePath)
+        return run("cp '$src' $tmp && chmod 644 $tmp && pm install -r $tmp; r=\$?; rm -f $tmp; exit \$r", 180)
     }
 }

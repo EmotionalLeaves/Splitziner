@@ -130,7 +130,9 @@ class MainActivity : ComponentActivity(), Effects {
         cleanup = Cleanup(this)
         system = io.github.emotionalleaves.lumen.data.SystemControls(this)
         nav = Nav(this)
-        updater = Updater(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME)
+        updater = Updater(BuildConfig.UPDATE_REPO, BuildConfig.VERSION_NAME).apply {
+            localFiles = { library.storageRoots().flatMap { r -> listOf(java.io.File(r, "Download"), java.io.File(r, "Downloads"), r) }.flatMap { it.listFiles()?.toList() ?: emptyList() } }
+        }
 
         nav.settings = prefs.settings()
         nav.lastUsed = prefs.lastUsed()
@@ -1121,10 +1123,12 @@ class MainActivity : ComponentActivity(), Effects {
         lifecycleScope.launch {
             val viaRoot = withContext(Dispatchers.IO) {
                 if (!Root.available()) return@withContext false
-                val apk = updater.download(info, cacheDir) ?: return@withContext false
+                val apk = info.localApk?.let { java.io.File(it) } ?: updater.download(info, cacheDir) ?: return@withContext false
                 Root.install(apk).ok
             }
-            if (!viaRoot) {
+            if (!viaRoot && info.localApk != null) {
+                nav.toast = "Open ${java.io.File(info.localApk).name} in Files to install it"
+            } else if (!viaRoot) {
                 nav.toast = "Opening the download in your browser"
                 open(Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl)))
             }

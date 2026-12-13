@@ -84,7 +84,7 @@ class RetroArchLaunchTest {
         for (round in 1..2) {
             // With root (the Retroid) Lumen force-closes RetroArch before every game, because a running copy
             // ignores a new game. Apps get no root on this emulator, so the test does that same step itself.
-            if (round > 1) sh("am force-stop $pkg")
+            sh("am force-stop $pkg")
             sh("logcat -c")
             inst.runOnMainSync { act.launchGame(game) }
             val log = waitForContent(40)
@@ -124,7 +124,9 @@ class RetroArchLaunchTest {
     }
 
     private fun snesRom(): ByteArray = ByteArray(32768).also { r ->
-        byteArrayOf(0x80.toByte(), 0xFE.toByte()).copyInto(r, 0) // BRA -2 at $8000
+        // Colour 0 = red, screen on at full brightness, then loop: STZ $2121; LDA #$1F; STA $2122; STZ $2122; LDA #$0F; STA $2100; BRA -2
+        byteArrayOf(0x9C.toByte(), 0x21, 0x21, 0xA9.toByte(), 0x1F, 0x8D.toByte(), 0x22, 0x21, 0x9C.toByte(), 0x22, 0x21,
+            0xA9.toByte(), 0x0F, 0x8D.toByte(), 0x00, 0x21, 0x80.toByte(), 0xFE.toByte()).copyInto(r, 0)
         "LUMEN TEST           ".toByteArray().copyInto(r, 0x7FC0)
         r[0x7FD5] = 0x20; r[0x7FD6] = 0; r[0x7FD7] = 0x05; r[0x7FD8] = 0; r[0x7FD9] = 1; r[0x7FDA] = 0x33
         byteArrayOf(0x00, 0x80.toByte()).copyInto(r, 0x7FFC) // reset vector
@@ -137,7 +139,15 @@ class RetroArchLaunchTest {
     private fun genesisRom(): ByteArray = ByteArray(8192).also { r ->
         byteArrayOf(0x00, 0xFF.toByte(), 0xFE.toByte(), 0x00, 0x00, 0x00, 0x02, 0x00).copyInto(r, 0) // SP, PC = $200
         "SEGA MEGA DRIVE LUMEN TEST".toByteArray().copyInto(r, 0x100)
-        byteArrayOf(0x60, 0xFE.toByte()).copyInto(r, 0x200) // bra.s *
+        // Backdrop colour 0 = red, display on, then loop.
+        val code = intArrayOf(
+            0x23FC, 0xC000, 0x0000, 0x00C0, 0x0004, // move.l #$C0000000,($C00004)  CRAM write, colour 0
+            0x33FC, 0x000E, 0x00C0, 0x0000,         // move.w #$000E,($C00000)      red
+            0x33FC, 0x8700, 0x00C0, 0x0004,         // move.w #$8700,($C00004)      backdrop = colour 0
+            0x33FC, 0x8144, 0x00C0, 0x0004,         // move.w #$8144,($C00004)      display on
+            0x60FE,                                  // bra.s *
+        )
+        code.forEachIndexed { i, w -> r[0x200 + i * 2] = (w shr 8).toByte(); r[0x201 + i * 2] = w.toByte() }
     }
 
     /** Every system's first-choice core (the one Lumen ships) starts a game through Lumen. */

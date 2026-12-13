@@ -271,6 +271,22 @@ class GamesTest {
         assertTrue(cache.walkTopDown().none { it.name.endsWith(".miss2") })
     }
 
+    @Test fun retroArchApkOnTheDeviceIsPicked() {
+        val d = Files.createTempDirectory("dl").toFile()
+        fun apk(n: String, mb: Int) = File(d, n).apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(mb * 1_000_000L) } }
+        apk("RetroArch_ra32.apk", 120); val a64 = apk("RetroArch_aarch64.apk", 180); apk("notes.apk", 50); apk("RetroArch_tiny.apk", 1)
+        assertEquals(a64, EmulatorSetup.pickRetroArchApk(d.listFiles()!!.toList()))
+        assertNull(EmulatorSetup.pickRetroArchApk(listOf(File(d, "notes.apk"))))
+    }
+
+    @Test fun newerLumenApkOnTheDeviceIsOffered() {
+        val d = Files.createTempDirectory("dl").toFile()
+        listOf("Lumen-3.20.0.apk", "Lumen-3.22.1 (1).apk", "lumen-3.22.0.apk", "Lumen-notes.apk").forEach { File(d, it).writeText("x") }
+        val (v, f) = io.github.emotionalleaves.lumen.update.Updater.newestLocal(d.listFiles()!!.toList(), "3.21.0")!!
+        assertEquals("3.22.1", v); assertEquals("Lumen-3.22.1 (1).apk", f.name)
+        assertNull(io.github.emotionalleaves.lumen.update.Updater.newestLocal(d.listFiles()!!.toList(), "3.23.0"))
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

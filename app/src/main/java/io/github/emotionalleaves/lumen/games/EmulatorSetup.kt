@@ -44,6 +44,12 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         /** /storage/emulated/0/… as root can always reach it (the real folder behind shared storage). */
         fun rootPath(p: String) = if (p.startsWith("/storage/emulated/0/")) "/data/media/0/" + p.removePrefix("/storage/emulated/0/") else p
 
+        /** The 64-bit RetroArch APK if there is one (it's the one that runs on handhelds), newest first. */
+        fun pickRetroArchApk(files: List<File>): File? = files
+            .filter { it.isFile && it.length() > 10_000_000 && Regex("(?i)^retroarch.*\\.apk$").matches(it.name) }
+            .sortedWith(compareBy<File> { f -> if (Regex("(?i)aarch64|arm64").containsMatchIn(f.name)) 0 else if (Regex("(?i)ra32|armeabi|x86").containsMatchIn(f.name)) 2 else 1 }.thenByDescending { it.lastModified() })
+            .firstOrNull()
+
         fun configText(existing: String?): String {
             val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }
                 ?.filter { l -> FORCED.keys.none { k -> l.substringBefore('=').trim() == k } }?.toMutableList() ?: mutableListOf()
@@ -120,6 +126,11 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
     /** Downloads and silently installs the newest stable RetroArch. Calls [progress] with 0..100. */
     fun installRetroArch(progress: (Int) -> Unit): Boolean {
         if (!Root.available()) return false
+        // A RetroArch APK already on the device (copied over USB or SD card) installs with no internet.
+        localRetroArchApk()?.let { apk ->
+            progress(100)
+            if (Root.install(apk).ok) { Root.grantAllFiles(RA); return true }
+        }
         val version = runCatching { newestVersion(URL(STABLE).readText()) }.getOrNull() ?: "1.21.0"
         val urls = listOf("${STABLE}$version/android/RetroArch_aarch64.apk", "https://buildbot.libretro.com/nightly/android/RetroArch_aarch64.apk")
         val apk = File(context.cacheDir, "RetroArch.apk")
@@ -132,6 +143,12 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         }
         return false
     }
+
+    /** The best RetroArch APK sitting in Download or at the top of any storage (SD cards included). */
+    fun localRetroArchApk(): File? = pickRetroArchApk(
+        library.storageRoots().flatMap { root -> listOf(File(root, "Download"), File(root, "Downloads"), root) }
+            .flatMap { d -> d.listFiles()?.toList() ?: emptyList() },
+    )
 
     private fun download(url: String, to: File, progress: (Int) -> Unit): Boolean = runCatching {
         val c = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 30000 }
@@ -166,7 +183,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val raCan = uncovered.any { id -> library.platforms[id]?.players?.any { it.pkg == RA } == true }
         if (raCan && RA !in installed) {
             status("Downloading RetroArch… 0%")
-            if (!installRetroArch { status("Downloading RetroArch… $it%") }) return "Couldn't install RetroArch. Try again on Wi-Fi."
+            if (!installRetroArch { status("Installing RetroArch… $it%") }) return "Couldn't install RetroArch. Connect to Wi-Fi once, or copy RetroArch_aarch64.apk into Download and try again."
             installed = library.installedPackages()
         }
         if (RA in installed) { Root.grantAllFiles(RA); warmUpRetroArch(RA, status); writeConfig() }

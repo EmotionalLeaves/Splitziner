@@ -194,7 +194,8 @@ fun LumenApp(nav: Nav) {
                         is Overlay.GetEmulator -> CenterPanel(dims) {
                 Text("No emulator for ${nav.systemName(o.game)} yet", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (nav.rootAvailable) "Lumen can install RetroArch, add what ${nav.systemName(o.game)} needs and set it up, then start ${o.game.title}. It's a big download, best on Wi-Fi."
+                    if (nav.rootAvailable) "Lumen can install RetroArch, add what ${nav.systemName(o.game)} needs and set it up, then start ${o.game.title}. " +
+                        "With no Wi-Fi, copy RetroArch_aarch64.apk into Download first (over USB or SD card) and Lumen installs it from there."
                     else "Lumen needs root to install emulators for you. Grant it in Settings → System → Root access.",
                     color = InkSoft, fontSize = dims.sp(0.034f),
                 )
