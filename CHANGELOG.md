@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.15.0
+- Battery care (root): stops charging at 95% to protect the battery when the Retroid stays plugged in. It uses the device's own charge limit if it has one, otherwise pauses charging at 95% and resumes at 93%. Change or turn off in Settings → Power and performance (Off, 80, 85, 90 or 95%).
+
 ## v3.14.0
 - BIOS check (Lumen apps): lists the BIOS files your systems need (only systems you have games for), shows what's ready and what's missing, and Find searches the whole device, including emulators' own folders with root, and puts them where RetroArch looks.
 - Emulator setup now also finds BIOS files on the device and puts them in place automatically.

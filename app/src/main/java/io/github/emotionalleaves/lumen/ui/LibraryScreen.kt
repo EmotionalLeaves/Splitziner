@@ -170,6 +170,17 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.ChargeLimit -> Triple(
+            "Battery care", if (!nav.rootAvailable) "Needs root" else if (s.chargeLimit == 0) "Off" else "Stop at ${s.chargeLimit}%",
+            when {
+                !nav.rootAvailable -> "Stops charging at a limit to protect the battery"
+                nav.batteryCare == "none" -> "This device's kernel doesn't allow charge control"
+                s.chargeLimit == 0 -> "Charges to 100%"
+                nav.batteryCare == "threshold" -> "Handled by the device's own charge limit"
+                nav.batteryCare != null -> "Pauses charging at ${s.chargeLimit}%, resumes at ${s.chargeLimit - 2}%"
+                else -> "Protects the battery when it stays plugged in"
+            },
+        )
         SettingRow.WhatsNew -> Triple("What's new", "Open", "Recent changes to Lumen")
         SettingRow.Capture -> Triple("Capture button", if (nav.rootAvailable) (if (s.captureButton) "Select + R1" else "Off") else "Needs root", "Saves a screenshot from inside any game. See them in Quick menu → Captures.")
         SettingRow.Quiet -> Triple("Quiet while playing", if (nav.rootAvailable) onOff(s.quietGames) else "Needs root", "Do Not Disturb and no pop-ups during games, back to normal when you return")

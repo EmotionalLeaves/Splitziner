@@ -287,6 +287,10 @@ class MainActivity : ComponentActivity(), Effects {
                 }
                 if (prefs.androidTheme) system.setAndroidTheme(true)
                 if (s.snappy) Root.setAnimationScale(0.5f)
+                if (s.chargeLimit > 0 && !Root.batteryCareRunning()) {
+                    val how = Root.startBatteryCare(this@MainActivity, s.chargeLimit)
+                    withContext(Dispatchers.Main) { nav.batteryCare = how }
+                } else if (s.chargeLimit > 0) withContext(Dispatchers.Main) { nav.batteryCare = Root.run("cat ${Root.BATTERY_STATE}").out.trim().ifEmpty { null } }
                 if ((s.combo != io.github.emotionalleaves.lumen.data.Combo.Off || s.captureButton) && !Root.comboRunning()) Root.startCombo(this@MainActivity, s.combo, s.captureButton)
                 if (s.hideBarsEverywhere && Root.globalImmersiveSupported) Root.setImmersiveEverywhere(true)
             }
@@ -955,6 +959,17 @@ class MainActivity : ComponentActivity(), Effects {
                 }
             }
             if (s.snappy != old.snappy) Root.setAnimationScale(if (s.snappy) 0.5f else 1f)
+            if (s.chargeLimit != old.chargeLimit) {
+                val how = Root.startBatteryCare(this@MainActivity, s.chargeLimit)
+                withContext(Dispatchers.Main) {
+                    nav.batteryCare = if (s.chargeLimit > 0) how else null
+                    nav.toast = when {
+                        s.chargeLimit == 0 -> "Battery care off: charges to 100%"
+                        how == "none" -> "This device doesn't allow charge control"
+                        else -> "Charging stops at ${s.chargeLimit}%"
+                    }
+                }
+            }
             if (s.homePerf != old.homePerf && s.homePerf != PerfMode.Default) {
                 Root.applyPerf(s.homePerf)
                 val g = Root.currentGovernor()

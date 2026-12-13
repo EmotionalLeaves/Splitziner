@@ -38,7 +38,7 @@ enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds)),
     Screen("Screen", listOf(SettingRow.Brightness, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
-    Power("Power and performance", listOf(SettingRow.Battery, SettingRow.GameBoost, SettingRow.Quiet, SettingRow.HomePerf)),
+    Power("Power and performance", listOf(SettingRow.Battery, SettingRow.ChargeLimit, SettingRow.GameBoost, SettingRow.Quiet, SettingRow.HomePerf)),
     Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.Cleanup)),
     System("System", listOf(SettingRow.WhatsNew, SettingRow.Updates, SettingRow.RootAccess, SettingRow.Handheld, SettingRow.AndroidSettings, SettingRow.About)),
 }
@@ -94,7 +94,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -232,6 +232,8 @@ class Nav(private val fx: Effects) {
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Device monitor readings, oldest first (about the last minute). */
+    /** How battery care controls charging on this device: "threshold", a control file name, "none", or null if not started. */
+    var batteryCare by mutableStateOf<String?>(null)
     var bios by mutableStateOf<List<io.github.emotionalleaves.lumen.games.BiosStatus>>(emptyList())
     var biosBusy by mutableStateOf(false)
     var vitals by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Vitals>>(emptyList())
@@ -651,7 +653,7 @@ class Nav(private val fx: Effects) {
     }
 
     fun isAdjustable(item: SettingItem) = item is SettingItem.Emu ||
-        (item as SettingItem.Row).row in setOf(SettingRow.Capture, SettingRow.Quiet, SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds,
+        (item as SettingItem.Row).row in setOf(SettingRow.ChargeLimit, SettingRow.Capture, SettingRow.Quiet, SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds,
             SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf, SettingRow.AndroidTheme)
 
     fun changeItem(item: SettingItem, dir: Int, pressed: Boolean = false) = when (item) {
@@ -684,6 +686,7 @@ class Nav(private val fx: Effects) {
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
             SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
+            SettingRow.ChargeLimit -> if (rootAvailable) s.copy(chargeLimit = cycle(CHARGE_LIMITS, s.chargeLimit.takeIf { it in CHARGE_LIMITS } ?: 95, dir)) else { toast = "Needs root"; null }
             SettingRow.WhatsNew -> { if (pressed) showWhatsNew(fx.whatsNew(all = true)); null }
             SettingRow.Haptics -> s.copy(haptics = !s.haptics)
             SettingRow.Capture -> if (rootAvailable) s.copy(captureButton = !s.captureButton) else { toast = "Needs root"; null }
@@ -1121,5 +1124,9 @@ class Nav(private val fx: Effects) {
 
     fun tap(p: Pad) = handle(p)
 
-    companion object { const val MAX_HOME = 14 }
+    companion object {
+        const val MAX_HOME = 14
+        /** Charge limits to pick from; 0 is off. */
+        val CHARGE_LIMITS = listOf(0, 80, 85, 90, 95)
+    }
 }

@@ -560,6 +560,36 @@ MemAvailable:    3932160 kB"""
         assertNull(Root.governorFor(PerfMode.Performance, listOf("schedutil")))
     }
 
+    @Test fun batteryCareScript() {
+        val s = Root.batteryScript(95)
+        assertTrue(s.contains("echo 95 > \$B/charge_control_end_threshold"))
+        assertTrue(s.contains("-ge 95 ]")); assertTrue(s.contains("-le 93 ]"))
+        assertTrue(s.contains("input_suspend charging_enabled battery_charging_enabled"))
+    }
+
+    /** Every root script Lumen writes must at least be valid shell. */
+    @Test fun rootScriptsAreValidShell() {
+        listOf(
+            Root.batteryScript(95), Root.batteryScript(80),
+            Root.comboScript(Combo.SelectStart, "a/.B", capture = true), Root.comboScript(Combo.HomeButton, "a/.B", capture = false),
+        ).forEach { script ->
+            val f = java.io.File.createTempFile("lumen", ".sh").apply { writeText(script) }
+            val p = ProcessBuilder("sh", "-n", f.absolutePath).redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText()
+            assertEquals("shell syntax: $out", 0, p.waitFor())
+        }
+    }
+
+    @Test fun chargeLimitDefaultsTo95AndCycles() {
+        val nav = Nav(FakeFx())
+        assertEquals(95, nav.settings.chargeLimit)
+        nav.rootAvailable = true
+        nav.changeSetting(io.github.emotionalleaves.lumen.ui.SettingRow.ChargeLimit, 1)
+        assertEquals(0, nav.settings.chargeLimit) // wraps round to Off
+        nav.changeSetting(io.github.emotionalleaves.lumen.ui.SettingRow.ChargeLimit, -1)
+        assertEquals(95, nav.settings.chargeLimit)
+    }
+
     @Test fun comboScriptWatchesTheRightButtons() {
         val s = Root.comboScript(Combo.SelectStart, "pkg/.MainActivity")
         assertTrue(s.contains("BTN_SELECT")); assertTrue(s.contains("[ \$sel = 1 ] && [ \$sta = 1 ]"))

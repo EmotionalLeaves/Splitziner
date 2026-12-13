@@ -192,6 +192,53 @@ object Root {
 
     fun boostForGame() = run("am kill-all; sync; echo 3 > /proc/sys/vm/drop_caches; true", 20)
 
+    // ---- Battery care ------------------------------------------------------------------------------
+
+    private const val BATTERY_SCRIPT = "/data/local/tmp/lumen-battery.sh"
+    const val BATTERY_STATE = "/data/local/tmp/lumen-battery.state"
+
+    /**
+     * A root script that keeps the battery from charging past [limit]%. If the kernel has a charge
+     * threshold it's used directly; otherwise charging is paused at the limit and resumed 2% below it.
+     * It writes which method it found to [BATTERY_STATE] ("none" if the device has no control).
+     */
+    fun batteryScript(limit: Int): String = """
+        #!/system/bin/sh
+        # Lumen battery care: stop charging at $limit%. Started by the Lumen launcher; safe to delete.
+        B=/sys/class/power_supply/battery
+        if [ -w ${'$'}B/charge_control_end_threshold ]; then
+          echo $limit > ${'$'}B/charge_control_end_threshold && echo "threshold" > $BATTERY_STATE && exit 0
+        fi
+        for n in input_suspend charging_enabled battery_charging_enabled; do
+          [ -w ${'$'}B/${'$'}n ] && node=${'$'}n && break
+        done
+        if [ -z "${'$'}node" ]; then echo "none" > $BATTERY_STATE; exit 0; fi
+        echo "${'$'}node" > $BATTERY_STATE
+        stop() { if [ ${'$'}node = input_suspend ]; then echo 1 > ${'$'}B/${'$'}node; else echo 0 > ${'$'}B/${'$'}node; fi; }
+        go() { if [ ${'$'}node = input_suspend ]; then echo 0 > ${'$'}B/${'$'}node; else echo 1 > ${'$'}B/${'$'}node; fi; }
+        while true; do
+          c=${'$'}(cat ${'$'}B/capacity)
+          if [ "${'$'}c" -ge $limit ]; then stop; elif [ "${'$'}c" -le ${limit - 2} ]; then go; fi
+          sleep 60
+        done
+    """.trimIndent() + "\n"
+
+    /** Starts battery care at [limit]% (or turns it off and restores normal charging when limit is 0). */
+    fun startBatteryCare(context: Context, limit: Int): String {
+        run("pkill -f 'lumen-batter[y].sh'; B=/sys/class/power_supply/battery; " +
+            "[ -w \$B/charge_control_end_threshold ] && echo 100 > \$B/charge_control_end_threshold; " +
+            "[ -w \$B/input_suspend ] && echo 0 > \$B/input_suspend; " +
+            "[ -w \$B/charging_enabled ] && echo 1 > \$B/charging_enabled; " +
+            "[ -w \$B/battery_charging_enabled ] && echo 1 > \$B/battery_charging_enabled; rm -f $BATTERY_STATE; true")
+        if (limit <= 0) return "off"
+        val local = File(context.filesDir, "lumen-battery.sh").apply { writeText(batteryScript(limit)) }
+        run("cp '${local.absolutePath}' $BATTERY_SCRIPT && chmod 755 $BATTERY_SCRIPT && (nohup sh $BATTERY_SCRIPT >/dev/null 2>&1 &)")
+        Thread.sleep(800)
+        return run("cat $BATTERY_STATE").out.trim().ifEmpty { "unknown" }
+    }
+
+    fun batteryCareRunning(): Boolean = run("pgrep -f 'lumen-batter[y].sh' >/dev/null || [ \"\$(cat $BATTERY_STATE 2>/dev/null)\" = threshold ]").ok
+
     // ---- Updates ---------------------------------------------------------------------------------------
 
     /** Installs an APK silently. Lumen restarts on its own afterwards because it is the home app. */

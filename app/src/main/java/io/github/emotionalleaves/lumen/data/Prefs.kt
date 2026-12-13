@@ -31,6 +31,8 @@ data class Settings(
     val gameBoost: Boolean = true,
     val quietGames: Boolean = true,
     val captureButton: Boolean = true,
+    /** Stop charging at this battery %, or 0 for off. The owner asked for 95. */
+    val chargeLimit: Int = 95,
 )
 
 /** Saves settings plus per-app choices: pins, hidden apps, performance modes and when each app was last opened. */
@@ -51,6 +53,7 @@ class Prefs(context: Context) {
         gameBoost = sp.getBoolean("gameBoost", true),
         quietGames = sp.getBoolean("quietGames", true),
         captureButton = sp.getBoolean("captureButton", true),
+        chargeLimit = sp.getInt("chargeLimit", 95),
     )
 
     fun save(s: Settings) {
@@ -68,6 +71,7 @@ class Prefs(context: Context) {
             .putBoolean("gameBoost", s.gameBoost)
             .putBoolean("quietGames", s.quietGames)
             .putBoolean("captureButton", s.captureButton)
+            .putInt("chargeLimit", s.chargeLimit)
             .apply()
     }
 
