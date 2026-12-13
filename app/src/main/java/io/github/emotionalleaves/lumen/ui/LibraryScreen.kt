@@ -85,7 +85,10 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                     }
                 }
             }
-            Spacer(Modifier.height(dims.h * 0.03f))
+            Text(
+                nav.libSummary(), color = InkFaint, fontSize = dims.sp(0.028f), maxLines = 1,
+                modifier = Modifier.padding(start = dims.pad, top = dims.h * 0.008f, bottom = dims.h * 0.006f),
+            )
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val cell = dims.h * 0.2f
                 val cols = ((maxWidth - dims.pad * 2) / (cell + dims.gap)).toInt().coerceIn(4, 10)

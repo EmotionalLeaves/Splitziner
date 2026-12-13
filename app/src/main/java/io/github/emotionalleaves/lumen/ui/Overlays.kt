@@ -509,6 +509,7 @@ private fun LaunchCard(nav: Nav, dims: Dims) {
                 GameTile(nav.art(game), game.title, nav.systemName(game), nav.tint(game) ?: systemTint(game.platform), true, dims.h * 0.42f, dims.corner, fit = true, note = game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(game) }, badge = nav.badgeFor(game))
                 Spacer(Modifier.height(dims.gap))
                 Text(game.title, color = Ink, fontSize = dims.sp(0.06f), fontWeight = FontWeight.Light)
+                nav.launchNote?.let { Text(it, color = InkSoft, fontSize = dims.sp(0.034f)) }
             }
         }
     }

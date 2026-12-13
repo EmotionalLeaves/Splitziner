@@ -298,6 +298,8 @@ class Nav(private val fx: Effects) {
     var lastLaunch by mutableStateOf("Nothing launched yet")
     /** Shown full screen for a moment while a game starts. */
     var launching by mutableStateOf<Game?>(null)
+    /** One line under the game on the launch card: what's starting it, or that it picks up from your save. */
+    var launchNote by mutableStateOf<String?>(null)
     var captures by mutableStateOf<List<String>>(emptyList())
     var captureIndex by mutableStateOf(0)
     var captureOpen by mutableStateOf(false)
@@ -415,6 +417,23 @@ class Nav(private val fx: Effects) {
         return listOf(LibTab.Games(null, "All games")) + fav + systems +
             listOf(LibTab.Apps(LibFilter.All, "Apps")) + (if (apps.any { it.kind == Kind.Cloud }) listOf(LibTab.Apps(LibFilter.Cloud)) else emptyList()) +
             listOf(LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media), LibTab.Tools)
+    }
+
+    /** The line under the Library tabs: how many things are here, where you are, and the sort order. */
+    fun libSummary(): String {
+        val items = libraryItems()
+        if (items.isEmpty()) return ""
+        val games = items.count { it is LibItem.G }
+        val noun = when {
+            games == items.size -> if (games == 1) "game" else "games"
+            libTab == LibTab.Tools -> if (items.size == 1) "Lumen app" else "Lumen apps"
+            else -> if (items.size == 1) "app" else "apps"
+        }
+        return buildList {
+            add("${items.size} $noun")
+            if (items.size > 1) add("${libIndex.coerceIn(0, items.lastIndex) + 1} of ${items.size}")
+            if (libTab is LibTab.Games || libTab == LibTab.Favorites) add("by ${sortMode.label.lowercase()}")
+        }.joinToString("  ·  ")
     }
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null

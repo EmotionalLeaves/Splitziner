@@ -502,6 +502,18 @@ class NavTest {
         assertTrue(nav.toast!!.contains(focused.title))
     }
 
+    @Test fun librarySummarySaysCountPositionAndSort() {
+        nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"), g("Golden Sun", "gba"))
+        nav.platformNames = mapOf("gba" to "GBA")
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Games(null, "All games"))
+        assertEquals("3 games  ·  1 of 3  ·  by name", nav.libSummary())
+        keys(Pad.Right)
+        assertEquals("3 games  ·  2 of 3  ·  by name", nav.libSummary())
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Tools)
+        assertTrue(nav.libSummary().contains("Lumen apps"))
+        assertFalse(nav.libSummary().contains("by "))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.40.0
+- **Library line:** under the Library tabs, a quiet line shows how many games are here, which one you're on and the sort order, for example "42 games · 7 of 42 · by name".
+- **Launch screen note:** when a game starts, a line under its name says what's opening it ("Starting in RetroArch"), "Continuing from your save" when you picked Continue, or that GameNative will download a PC game first.
+
 ## v3.39.0
 - **Surprise me:** can't decide what to play? Press Y and pick **Surprise me** (it's at the bottom of the list, or type "random"), or use the new card under a game on Home. Lumen opens the Library on a random game you haven't played in the last two weeks, with it selected. Press A to play it, or roll again for a different one.
 - The cards under a game on Home now always fit on screen, however many there are.
