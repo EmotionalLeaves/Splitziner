@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.28.0
+- **If RetroArch crashes or closes, Lumen tries again by itself:** first the same core with RetroArch's safest settings (OpenGL, no threaded video, OpenSL audio), then every other core for that system, one after another, until one runs. The setup that works becomes that system's default.
+- **Backup cores:** on Wi-Fi, Lumen quietly downloads every RetroArch core for the systems you have games for (up to 8 per system, not the giant arcade ones), so switching cores works offline later.
+- **Clear crash reports:** Settings → Games → Last launch now starts with every setup tried and a one-line summary of each crash (what RetroArch died of, and in which file). RetroArch's own log is switched on so failures can be explained.
+- Core downloads now match what each RetroArch actually runs as.
+
 ## v3.27.0
 - **Fixed: GBA games (like Pokémon Unbound) crashing.** Lumen was using 32-bit RetroArch with the gpSP core, which crashes on new Android. On a 64-bit handheld, Lumen now installs 64-bit RetroArch the first time you start a game (one time, needs Wi-Fi or RetroArch_aarch64.apk in Download), adds all its built-in cores, and uses mGBA for GBA.
 - Lumen now prefers cores it can install from its own copy over weaker ones that happen to be installed already, and only uses gpSP as a last resort.

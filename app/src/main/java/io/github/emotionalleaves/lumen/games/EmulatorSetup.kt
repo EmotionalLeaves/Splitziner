@@ -37,12 +37,22 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
          * Values Lumen sets even if the file already has the key. Auto-loading a save state was preset by
          * earlier versions; a bad automatic state makes the same game open to a black screen every time.
          */
-        val FORCED = linkedMapOf("savestate_auto_load" to "false", "savestate_auto_save" to "false")
+        val FORCED = linkedMapOf(
+            "savestate_auto_load" to "false", "savestate_auto_save" to "false",
+            // RetroArch's own log, so a failed start can be explained (it's off by default).
+            "log_verbosity" to "true", "frontend_log_level" to "1", "libretro_log_level" to "1", "log_to_file" to "false",
+        )
+
+        /** RetroArch's most compatible settings, used after a crash: OpenGL, no threaded video, OpenSL audio. */
+        val SAFE = linkedMapOf("video_driver" to "gl", "video_threaded" to "false", "audio_driver" to "opensl", "video_shader_enable" to "false", "video_hard_sync" to "false")
 
         val RETIRED = listOf("video_driver = \"vulkan\"", "audio_latency = \"64\"", "menu_driver = \"ozone\"", "system_directory = \"${Bios.SYSTEM_DIR}\"")
 
         /** /storage/emulated/0/… as root can always reach it (the real folder behind shared storage). */
         fun rootPath(p: String) = if (p.startsWith("/storage/emulated/0/")) "/data/media/0/" + p.removePrefix("/storage/emulated/0/") else p
+
+        /** Arcade cores of 50 MB and up: not fetched as backups. */
+        val HUGE_CORES = setOf("mame", "mamearcade", "mame2010", "mame2015", "mame2016", "fbalpha2012")
 
         /** The 64-bit RetroArch APK if there is one (it's the one that runs on handhelds), newest first. */
         fun pickRetroArchApk(files: List<File>): File? = files
@@ -50,7 +60,12 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             .sortedWith(compareBy<File> { f -> if (Regex("(?i)aarch64|arm64").containsMatchIn(f.name)) 0 else if (Regex("(?i)ra32|armeabi|x86").containsMatchIn(f.name)) 2 else 1 }.thenByDescending { it.lastModified() })
             .firstOrNull()
 
-        fun configText(existing: String?): String {
+        fun configText(existing: String?, safe: Boolean = false): String {
+            val forced = if (safe) LinkedHashMap(FORCED).apply { putAll(SAFE) } else FORCED
+            return configWith(existing, forced)
+        }
+
+        private fun configWith(existing: String?, FORCED: Map<String, String>): String {
             val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }
                 ?.filter { l -> FORCED.keys.none { k -> l.substringBefore('=').trim() == k } }?.toMutableList() ?: mutableListOf()
             val have = lines.mapNotNull { it.substringBefore('=').trim().takeIf { k -> k.isNotEmpty() } }.toSet()
@@ -79,8 +94,9 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val path = raConfigRootPath(pkg)
         val existing = Root.run("cat '$path'").takeIf { it.ok }?.out ?: return false
         // RetroArch re-sorts the file when it saves, so compare the settings, not their order.
-        if (configText(existing).lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) return true
-        val tmp = File(context.cacheDir, "retroarch.cfg").apply { writeText(configText(existing)) }
+        val want = configText(existing, safeMode(pkg))
+        if (want.lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) return true
+        val tmp = File(context.cacheDir, "retroarch.cfg").apply { writeText(want) }
         val ok = Root.run("cat '${tmp.absolutePath}' > '$path'").ok
         tmp.delete()
         return ok
@@ -188,6 +204,41 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         mirrorBios(RA)
         library.forgetCores()
         return RA in library.installedPackages()
+    }
+
+    /** Whether RetroArch [pkg] should use its safe settings (after a crash). Set by MainActivity. */
+    var safeMode: (String) -> Boolean = { false }
+
+    /** The newest crash report (tombstone) for [pkg] from the last few minutes, summarized, or null. */
+    fun recentCrash(pkg: String): String? {
+        if (!Root.available()) return null
+        val t = Root.run(
+            "for f in \$(ls -t /data/tombstones/tombstone_[0-9][0-9] 2>/dev/null | head -4); do " +
+                "[ -n \"\$(find \$f -mmin -3 2>/dev/null)\" ] || continue; " +
+                "if grep -q '>>> $pkg <<<' \$f; then grep -m1 -E '^signal' \$f; grep -m1 'Abort message' \$f; grep -m14 -E '^ +#[0-9]+ pc' \$f; break; fi; done", 15,
+        ).out
+        return CrashReport.summarize(t)
+    }
+
+    /**
+     * Downloads every RetroArch core for the systems in [systems] (so Lumen can switch cores when one crashes,
+     * later even without internet). Huge arcade cores are skipped. Returns how many were added.
+     */
+    fun downloadAllCores(pkg: String, systems: Set<String>, status: (String) -> Unit = {}): Int {
+        if (!Root.available()) return 0
+        val have = library.cores(pkg).orEmpty().toMutableSet()
+        var added = 0
+        val wanted = systems.mapNotNull { library.platforms[it] }.flatMap { p ->
+            val best = GameLauncher.BEST_CORES[p.id].orEmpty()
+            p.players.filter { it.pkg == pkg }.mapNotNull { it.core }.distinct()
+                .sortedBy { c -> best.indexOf(c).let { if (it < 0) best.size else it } }.take(8)
+        }.distinct().filter { it !in HUGE_CORES && "${it}_libretro_android.so" !in have }
+        for ((i, core) in wanted.withIndex()) {
+            status("Getting backup emulator cores… ${i + 1} of ${wanted.size}")
+            if (library.installCore(pkg, core)) { added++; have += "${core}_libretro_android.so" }
+        }
+        library.forgetCores()
+        return added
     }
 
     /** Every installed app that Lumen knows as an emulator for some system. */

@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity(), Effects {
         esde = EsDe(this)
         library = GameLibrary(this)
         setup = io.github.emotionalleaves.lumen.games.EmulatorSetup(this, library)
+        setup.safeMode = { pkg -> prefs.flag("safe_$pkg") }
         cleanup = Cleanup(this)
         system = io.github.emotionalleaves.lumen.data.SystemControls(this)
         nav = Nav(this)
@@ -338,6 +339,15 @@ class MainActivity : ComponentActivity(), Effects {
                 prefs.setPlayer(game.platform, ra.id)
                 nav.toast = "${player.name} couldn't open it. Switched ${nav.systemName(game)} to RetroArch."
                 lifecycleScope.launch { delay(900); launchGame(game) }
+                return
+            }
+            if (player.isRetroArch && nav.rootAvailable) {
+                lifecycleScope.launch {
+                    val crash = withContext(Dispatchers.IO) { setup.recentCrash(player.pkg) }
+                    tryNext(game, player, crash ?: "RetroArch closed after ${ms / 1000}s")
+                }
+                if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
+                session = session?.copy(second = System.currentTimeMillis())
                 return
             }
             val hint = when {
@@ -565,13 +575,16 @@ class MainActivity : ComponentActivity(), Effects {
         if (!nav.rootAvailable) return
         val started = session?.second
         lifecycleScope.launch {
-            delay(12_000)
+            delay(10_000)
             if (session?.second != started) return@launch
             val log = withContext(Dispatchers.IO) {
                 Root.run("logcat -d -v brief -s RetroArch:* libretro:* AndroidRuntime:E DEBUG:* libc:F 2>/dev/null | tail -120", 15).out
             }
             val pid = withContext(Dispatchers.IO) { Root.run("pidof ${player.pkg}").out.trim() }
-            val verdict = io.github.emotionalleaves.lumen.games.LaunchCheck.read(log, pid, player.pkg)
+            val crash = withContext(Dispatchers.IO) { setup.recentCrash(player.pkg) }
+            var verdict = io.github.emotionalleaves.lumen.games.LaunchCheck.read(log, pid, player.pkg)
+            if (crash != null) verdict = verdict.copy(failed = true, summary = crash)
+            else if (pid.isBlank() && !verdict.failed) verdict = verdict.copy(failed = true, summary = "RetroArch closed by itself")
             saveLaunchReport(game, player, log, verdict.summary)
             nav.lastLaunch = "${game.title} → ${player.name}  ·  ${verdict.summary}"
             if (verdict.failed && session?.second == started) {
@@ -579,8 +592,70 @@ class MainActivity : ComponentActivity(), Effects {
                 session = null; sessionGame = null
                 startActivity(Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 delay(400)
-                nav.launchFailed(game, player.name, verdict.summary)
+                tryNext(game, player, verdict.summary)
+            } else if (!verdict.failed) attempts.remove(game.key)?.let { a ->
+                // It runs: keep this emulator, core and settings for the system.
+                prefs.setPlayer(game.platform, player.id)
+                prefs.lastReport = "Found a working setup after ${a.tried.size} tries:\n${a.log}✓ ${player.name}${if (prefs.flag("safe_${player.pkg}")) " (safe settings)" else ""}\n\n" + prefs.lastReport
+                nav.toast = "Found a working setup: ${player.name}"
             }
+        }
+    }
+
+    /**
+     * A RetroArch start failed: try again by itself. First the same core with RetroArch's safe settings, then
+     * every other core for the system (installed, built in or downloadable), until one runs or none are left.
+     */
+    private fun tryNext(game: Game, player: io.github.emotionalleaves.lumen.games.Player, why: String) {
+        val a = attempts.getOrPut(game.key) { Attempts() }
+        val safe = prefs.flag("safe_${player.pkg}")
+        a.tried += player.id + if (safe) "+safe" else ""
+        a.log.append("✗ ${player.name}${if (safe) " (safe settings)" else ""}: $why\n")
+        lifecycleScope.launch {
+            if (player.isRetroArch && !safe) {
+                prefs.setFlag("safe_${player.pkg}")
+                nav.toast = "RetroArch crashed. Trying again with safe settings…"
+                withContext(Dispatchers.IO) { setup.writeConfig(player.pkg) }
+                nextTry[game.key] = player
+                delay(1200); launchGame(game); return@launch
+            }
+            val platform = library.platforms[game.platform]
+            val triedIds = a.tried.map { it.removeSuffix("+safe") }.toSet()
+            val next = platform?.let { p ->
+                val have = withContext(Dispatchers.IO) { GameLauncher.options(p, game.fileName, installed()).filter { it.isRetroArch }.map { it.pkg }.distinct().associateWith { library.cores(it).orEmpty() } }
+                GameLauncher.options(p, game.fileName, installed())
+                    .filter { it.id !in triedIds }
+                    .filter { o -> !o.isRetroArch || (o.pkg == "com.retroarch.aarch64" || "com.retroarch.aarch64" !in installed()) }
+                    .firstOrNull { o -> !o.isRetroArch || o.core == null || "${o.core}_libretro_android.so" in have[o.pkg].orEmpty() || (o.core in library.bundledCores && o.pkg != "com.retroarch.ra32") || online() }
+            }
+            if (next != null && a.tried.size < 10) {
+                nav.toast = "Trying ${next.name}…"
+                nextTry[game.key] = next
+                delay(1200); launchGame(game)
+            } else {
+                attempts.remove(game.key)
+                prefs.lastReport = "Tried ${a.tried.size} setups, none ran:\n${a.log}\n" + prefs.lastReport
+                nav.launchFailed(game, player.name, "Lumen tried ${a.tried.size} emulator setups and none started this game.\n\n${a.log.toString().trim().lines().takeLast(4).joinToString("\n")}")
+            }
+        }
+    }
+
+    private fun online(): Boolean = runCatching {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(false)
+
+    /** On Wi-Fi with root: fetch every core for the systems you have games for, once a day, quietly. */
+    private fun downloadBackupCores() {
+        val systems = nav.games.map { it.platform }.toSet()
+        if (systems.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(30_000)
+            if (!Root.available() || !online()) return@launch
+            val marker = "backupcores_${java.time.LocalDate.now()}"
+            if (prefs.flag(marker)) return@launch
+            for (pkg in listOf("com.retroarch.aarch64", "com.retroarch").filter { it in installed() }) setup.downloadAllCores(pkg, systems)
+            prefs.setFlag(marker)
         }
     }
 
@@ -706,7 +781,13 @@ class MainActivity : ComponentActivity(), Effects {
         return installedPkgs
     }
 
-    private fun playerFor(g: Game) = library.platforms[g.platform]?.let { p ->
+    /** Set while Lumen is working through cores for a game that keeps failing: the player to try next. */
+    private val nextTry = java.util.concurrent.ConcurrentHashMap<String, io.github.emotionalleaves.lumen.games.Player>()
+
+    private class Attempts { val tried = mutableListOf<String>(); val log = StringBuilder() }
+    private val attempts = java.util.concurrent.ConcurrentHashMap<String, Attempts>()
+
+    private fun playerFor(g: Game) = nextTry.remove(g.key) ?: library.platforms[g.platform]?.let { p ->
         GameLauncher.choose(p, g.fileName, installed(), prefs.players()[g.platform], { pkg -> library.cores(pkg) }) { pkg, core ->
             nav.rootAvailable && pkg != "com.retroarch.ra32" && core in library.bundledCores
         }
@@ -738,6 +819,7 @@ class MainActivity : ComponentActivity(), Effects {
             maybeAutoSetup(found)
             maybeAutoBackup()
             installBundledCores()
+            downloadBackupCores()
             lifecycleScope.launch(Dispatchers.IO) { library.mirrorRetroArchThumbnails() }
         }
     }

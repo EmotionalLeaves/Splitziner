@@ -124,7 +124,13 @@ class GameLibrary(private val context: Context) {
 
     fun installCore(pkg: String, core: String): Boolean {
         if (!Root.available()) return false
-        val abi = if (pkg.endsWith("ra32")) "armeabi-v7a" else "arm64-v8a"
+        // RetroArch 32 is 32-bit ARM, RetroArch 64 is 64-bit ARM; the all-in-one "com.retroarch" runs as
+        // whatever the device is (x86_64 on the CI emulator).
+        val abi = when {
+            pkg.endsWith("ra32") -> "armeabi-v7a"
+            pkg == "com.retroarch" -> android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+            else -> "arm64-v8a"
+        }
         val name = "${core}_libretro_android.so"
         val dir = File(context.cacheDir, "cores").apply { mkdirs() }
         val so = File(dir, name)

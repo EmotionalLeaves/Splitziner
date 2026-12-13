@@ -325,6 +325,28 @@ class GamesTest {
         assertEquals("com.retroarch.aarch64", pick?.pkg); assertEquals("mgba", pick?.core)
     }
 
+    @Test fun crashReportBecomesOneLine() {
+        val t = """signal 6 (SIGABRT), code -6 (SI_TKILL), fault addr --------
+Abort message: 'Scudo ERROR: corrupted chunk header'
+      #00 pc 000000000005e5bc  /apex/com.android.runtime/lib64/bionic/libc.so (abort+164) (BuildId: 1)
+      #01 pc 0000000000041c10  /apex/com.android.runtime/lib64/bionic/libc.so (scudo::die()+8) (BuildId: 1)
+      #02 pc 00000000001a2b30  /data/data/com.retroarch.aarch64/cores/mgba_libretro_android.so (GBALoadROM+80)
+      #03 pc 0000000000123456  /data/app/~~x/com.retroarch.aarch64-y/lib/arm64/libretroarch-activity.so"""
+        val s = io.github.emotionalleaves.lumen.games.CrashReport.summarize(t)!!
+        assertTrue(s, s.startsWith("Crash: SIGABRT"))
+        assertTrue(s, s.contains("Scudo ERROR: corrupted chunk header"))
+        assertTrue(s, s.contains("mgba_libretro_android.so (GBALoadROM)"))
+        assertNull(io.github.emotionalleaves.lumen.games.CrashReport.summarize(""))
+    }
+
+    @Test fun safeSettingsAfterACrash() {
+        val normal = EmulatorSetup.configText("video_driver = \"vulkan\"\nvideo_threaded = \"true\"\n")
+        assertTrue(normal.contains("log_verbosity = \"true\""))
+        val safe = EmulatorSetup.configText("video_driver = \"vulkan\"\nvideo_threaded = \"true\"\n", safe = true)
+        assertTrue(safe.contains("video_driver = \"gl\"")); assertTrue(safe.contains("video_threaded = \"false\"")); assertTrue(safe.contains("audio_driver = \"opensl\""))
+        assertFalse(safe.contains("vulkan"))
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

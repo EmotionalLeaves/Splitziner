@@ -104,4 +104,50 @@ class RootedLaunchTest {
             Root.su = "su"
         }
     }
+
+    /** A core that won't load (mGBA replaced with junk): Lumen must try safe settings, then switch cores by itself. */
+    @Test
+    fun brokenCoreMakesLumenFindAnother() {
+        val pkg = "com.retroarch"
+        assumeTrue("RetroArch isn't installed", runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.isSuccess)
+        assumeTrue("no stand-in su on this emulator", File(su).exists())
+        Root.su = su
+        val core = "/data/data/$pkg/cores/mgba_libretro_android.so"
+        try {
+            assertTrue(Root.available())
+            Root.run("cp $core /data/local/tmp/mgba.bak && echo junk > $core")
+            val name = "Broken Core Test (World).gba"
+            val dir = File(ctx.getExternalFilesDir(null), "rooted").apply { mkdirs() }
+            val staged = File(dir, name).apply { writeBytes(gbaRom()) }
+            val path = "/sdcard/ROMs/gba/$name"
+            sh("sh " + File(dir, "put2.sh").apply { writeText("mkdir -p /sdcard/ROMs/gba\ncp '${staged.absolutePath}' '$path'\n") }.absolutePath)
+            ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true)
+                .putBoolean("flag_backupcores_${java.time.LocalDate.now()}", true).commit()
+            val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            var tries = 0
+            while (!act.nav.rootAvailable && tries++ < 40) Thread.sleep(250)
+            Thread.sleep(3000)
+            val game = Game(path, "gba", "Broken Core Test", "World", name, 0L)
+            inst.runOnMainSync { act.launchGame(game) }
+            // Lumen works through: mGBA, mGBA with safe settings, then the next core, which it downloads.
+            var waited = 0
+            var chosen: String? = null
+            while (waited < 180) {
+                Thread.sleep(2000); waited += 2
+                chosen = ctx.getSharedPreferences("lumen", 0).all.entries.firstOrNull { it.key.contains("player") && it.value.toString().contains("gba.") }?.value?.toString()
+                    ?: ctx.getSharedPreferences("lumen", 0).all.entries.firstOrNull { it.value.toString().contains("gba.") && !it.value.toString().contains("mgba") }?.value?.toString()
+                if ((ctx.getSharedPreferences("lumen", 0).getString("lastReport", "") ?: "").startsWith("Found a working setup")) break
+            }
+            val report = ctx.getSharedPreferences("lumen", 0).getString("lastReport", "") ?: ""
+            log("after ${waited}s: toast=${act.nav.toast} chosen=$chosen top=${foreground()}\nreport:\n${report.take(1500)}")
+            File(shots, "rooted-cycling.txt").writeText("after ${waited}s, toast=${act.nav.toast}\n\n$report")
+            shot("42-rooted-cycled")
+            assertTrue("Lumen didn't find a working core by itself:\n${report.take(1200)}", report.startsWith("Found a working setup"))
+            assertTrue("the game isn't running after switching cores (${foreground()})", foreground().contains(pkg))
+            assertTrue("it should have tried safe settings first:\n$report", report.contains("safe settings"))
+        } finally {
+            Root.run("cp /data/local/tmp/mgba.bak $core; u=\$(stat -c %u /data/data/$pkg); chown \$u:\$u $core; chmod 644 $core")
+            Root.su = "su"
+        }
+    }
 }
