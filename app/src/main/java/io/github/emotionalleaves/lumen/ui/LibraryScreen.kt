@@ -182,11 +182,11 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
             },
         )
         SettingRow.WhatsNew -> Triple("What's new", "Open", "Recent changes to Lumen")
-        SettingRow.Capture -> Triple("Capture button", if (nav.rootAvailable) (if (s.captureButton) "Select + R1" else "Off") else "Needs root", "Saves a screenshot from inside any game. See them in Quick menu → Captures.")
+        SettingRow.Capture -> Triple("Capture button", if (nav.rootAvailable) (if (s.captureButton) "On" else "Off") else "Needs root", "Select + R1 saves a screenshot and Select + L1 starts or stops a clip, inside any game. See them in Quick menu → Captures.")
         SettingRow.Quiet -> Triple("Quiet while playing", if (nav.rootAvailable) onOff(s.quietGames) else "Needs root", "Do Not Disturb and no pop-ups during games, back to normal when you return")
         SettingRow.Haptics -> Triple("Vibration", onOff(s.haptics), "A light tick as you move through menus")
         SettingRow.Snappy -> Triple("Snappy animations", if (nav.rootAvailable) onOff(s.snappy) else "Needs root", "Speeds up Android's own app-switching animations")
-        SettingRow.GameBoost -> Triple("Game boost", if (nav.rootAvailable) onOff(s.gameBoost) else "Needs root", "Before a game: close background apps, free memory, full CPU speed. Undone when you're back.")
+        SettingRow.GameBoost -> Triple("Game boost", if (nav.rootAvailable) onOff(s.gameBoost) else "Needs root", "Before a game: close background apps, free memory, full CPU and GPU speed. Undone when you're back.")
         SettingRow.SetupEmus -> Triple("Set up emulators", nav.setupStatus ?: "Run", if (nav.rootAvailable) "Installs RetroArch if needed, its cores for your systems, and console-style settings. Runs by itself on Wi-Fi." else "Needs root")
         SettingRow.LastLaunch -> Triple("Last launch", "", nav.lastLaunch)
         SettingRow.AddFolder -> Triple("Add a ROM folder", "Choose", "If your games are somewhere Lumen didn't look, pick the folder they're in")

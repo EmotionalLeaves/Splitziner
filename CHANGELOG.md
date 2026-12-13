@@ -2,6 +2,13 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.16.0
+- Fixed RetroArch opening to a black screen and freezing. Lumen no longer gives RetroArch its own separate settings file (an old one held a graphics setting that could hang it). RetroArch uses its own settings again, with Lumen's few preferences added into them, and the old file is deleted.
+- If a game still fails to start, Lumen shows RetroArch's actual error message (root) and saves a full report to Lumen/last-launch.txt.
+- BIOS files are also copied into RetroArch's own BIOS folder.
+- Game boost now runs the graphics chip at full speed too, and puts it back when you return (root).
+- Clips (root): in any game, Select + L1 starts recording and pressing it again stops (up to 3 minutes). Clips show in Quick menu → Captures with a play button.
+
 ## v3.15.0
 - Battery care (root): stops charging at 95% to protect the battery when the Retroid stays plugged in. It uses the device's own charge limit if it has one, otherwise pauses charging at 95% and resumes at 93%. Change or turn off in Settings → Power and performance (Off, 80, 85, 90 or 95%).
 

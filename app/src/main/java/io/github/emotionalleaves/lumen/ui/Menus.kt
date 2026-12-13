@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -352,10 +353,10 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Captures", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
                 Spacer(Modifier.weight(1f))
-                Text("${nav.captures.size}  ·  Select + R1 in a game takes one", color = InkFaint, fontSize = dims.sp(0.032f))
+                Text("${nav.captures.size}  ·  In a game: Select + R1 screenshot, Select + L1 start/stop a clip", color = InkFaint, fontSize = dims.sp(0.032f))
             }
             Spacer(Modifier.height(dims.gap))
-            if (nav.captures.isEmpty()) Text("No captures yet. Press Select + R1 while playing.", color = InkSoft, fontSize = dims.sp(0.04f))
+            if (nav.captures.isEmpty()) Text("No captures yet. While playing, Select + R1 saves a screenshot and Select + L1 records a clip.", color = InkSoft, fontSize = dims.sp(0.04f))
             val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             LaunchedEffect(nav.captureIndex) { grid.animateScrollToItem(((nav.captureIndex / 4) - 1).coerceAtLeast(0) * 4) }
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -373,6 +374,10 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
                     ) {
                         nav.captureThumbs[path]?.let { Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                             ?: run { nav.fxCapture(path) }
+                        if (path.endsWith(".mp4", true)) Icon(
+                            androidx.compose.material.icons.Icons.Rounded.PlayCircle, "Clip", tint = Ink,
+                            modifier = Modifier.align(Alignment.Center).size(dims.h * 0.08f),
+                        )
                     }
                 }
             }

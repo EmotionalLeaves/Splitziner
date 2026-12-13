@@ -84,6 +84,8 @@ class FakeFx : Effects {
     override fun loadCaptures() {}
     val deletedCaptures = mutableListOf<String>()
     override fun deleteCapture(path: String) { deletedCaptures += path }
+    val played = mutableListOf<String>()
+    override fun playClip(path: String) { played += path }
     override fun capture(path: String) = null
     var setUpFor: String? = "none"
     override fun setUpEmulators(then: io.github.emotionalleaves.lumen.games.Game?) { setUpFor = then?.title }
@@ -433,6 +435,14 @@ class NavTest {
         assertEquals(0.6f, fx.volumeSet!!, 0.001f)
     }
 
+    @Test fun clipsPlayInsteadOfOpening() {
+        nav.openScreen(Screen.Captures)
+        nav.captures = listOf("/c/clip.mp4")
+        keys(Pad.Confirm)
+        assertEquals(listOf("/c/clip.mp4"), fx.played)
+        assertFalse(nav.captureOpen)
+    }
+
     @Test fun capturesGalleryViewsAndDeletes() {
         nav.openScreen(Screen.Captures)
         nav.captures = listOf("/c/1.png", "/c/2.png", "/c/3.png")
@@ -597,6 +607,7 @@ MemAvailable:    3932160 kB"""
         assertTrue(Root.comboScript(Combo.HomeButton, "x").contains("[ \$mode = 1 ]"))
         val cap = Root.comboScript(Combo.Off, "x", capture = true)
         assertTrue(cap.contains("BTN_TR")); assertTrue(cap.contains("screencap -p"))
+        assertTrue(cap.contains("BTN_TL")); assertTrue(cap.contains("screenrecord --bit-rate")); assertTrue(cap.contains("kill -INT"))
         assertTrue(cap.contains("if true && [ \$sel = 1 ] && [ \$r1 = 1 ]"))
         assertTrue(Root.comboScript(Combo.Off, "x", capture = false).contains("if false && [ \$sel = 1 ]"))
     }

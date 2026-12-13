@@ -163,6 +163,7 @@ interface Effects {
     fun closeLast()
     fun loadCaptures()
     fun deleteCapture(path: String)
+    fun playClip(path: String)
     fun capture(path: String): androidx.compose.ui.graphics.ImageBitmap?
 }
 
@@ -960,7 +961,10 @@ class Nav(private val fx: Effects) {
             Pad.Right -> if (captureIndex < last && captureIndex % cols < cols - 1) { captureIndex++; fx.sound(Sfx.Move) }
             Pad.Up -> if (captureIndex >= cols) { captureIndex -= cols; fx.sound(Sfx.Move) }
             Pad.Down -> if (captureIndex + cols <= last) { captureIndex += cols; fx.sound(Sfx.Move) }
-            Pad.Confirm -> if (captures.isNotEmpty()) { captureOpen = true; fx.sound(Sfx.Select) }
+            Pad.Confirm -> captures.getOrNull(captureIndex)?.let { path ->
+                fx.sound(Sfx.Select)
+                if (path.endsWith(".mp4", true)) fx.playClip(path) else captureOpen = true
+            }
             Pad.Options -> deleteFocusedCapture()
             Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             else -> {}

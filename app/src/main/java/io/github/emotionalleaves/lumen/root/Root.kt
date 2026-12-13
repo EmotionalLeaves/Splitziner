@@ -102,7 +102,7 @@ object Root {
         return """
             #!/system/bin/sh
             # Lumen controller combo watcher. Started by the Lumen launcher; safe to delete.
-            sel=0; sta=0; mode=0; r1=0; last=0; shot=0
+            sel=0; sta=0; mode=0; r1=0; l1=0; last=0; shot=0; clip=0; recpid=""
             getevent -ql 2>/dev/null | while read dev type code value; do
               [ "${'$'}type" = "EV_KEY" ] || continue
               case "${'$'}value" in DOWN|00000001) v=1 ;; UP|00000000) v=0 ;; *) continue ;; esac
@@ -111,6 +111,7 @@ object Root {
                 BTN_START|KEY_ENTER_START) sta=${'$'}v ;;
                 BTN_MODE|KEY_HOMEPAGE) mode=${'$'}v ;;
                 BTN_TR|BTN_TR2) r1=${'$'}v ;;
+                BTN_TL|BTN_TL2) l1=${'$'}v ;;
                 *) continue ;;
               esac
               if $capture && [ ${'$'}sel = 1 ] && [ ${'$'}r1 = 1 ]; then
@@ -120,6 +121,22 @@ object Root {
                   mkdir -p $CAPTURES
                   f="$CAPTURES/Lumen_${'$'}(date +%Y%m%d_%H%M%S).png"
                   screencap -p "${'$'}f" && cmd vibrator_manager synced oneshot 60 >/dev/null 2>&1
+                fi
+                continue
+              fi
+              if $capture && [ ${'$'}sel = 1 ] && [ ${'$'}l1 = 1 ]; then
+                now=${'$'}(date +%s)
+                if [ ${'$'}((now - clip)) -ge 2 ]; then
+                  clip=${'$'}now
+                  if [ -n "${'$'}recpid" ] && kill -0 ${'$'}recpid 2>/dev/null; then
+                    kill -INT ${'$'}recpid; recpid=""
+                    cmd vibrator_manager synced oneshot 40 >/dev/null 2>&1; sleep 0.15; cmd vibrator_manager synced oneshot 40 >/dev/null 2>&1
+                  else
+                    mkdir -p $CAPTURES
+                    screenrecord --bit-rate 8000000 --time-limit 180 "$CAPTURES/Lumen_${'$'}(date +%Y%m%d_%H%M%S).mp4" >/dev/null 2>&1 &
+                    recpid=${'$'}!
+                    cmd vibrator_manager synced oneshot 120 >/dev/null 2>&1
+                  fi
                 fi
                 continue
               fi
@@ -189,6 +206,16 @@ object Root {
         val (zen, heads) = previous.split('|').let { it.getOrElse(0) { "0" } to it.getOrElse(1) { "1" } }
         run("cmd notification set_dnd ${if (zen == "0" || zen == "null" || zen.isBlank()) "off" else "priority"}; settings put global heads_up_notifications_enabled ${if (heads == "0") "0" else "1"}")
     }
+
+    /** Runs the graphics chip at full speed. Returns the governor to put back afterwards, or null. */
+    fun boostGpu(): String? {
+        val node = "/sys/class/kgsl/kgsl-3d0/devfreq/governor"
+        val before = run("cat $node").takeIf { it.ok }?.out?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (before == "performance") return null
+        return if (run("echo performance > $node").ok) before else null
+    }
+
+    fun restoreGpu(governor: String) = run("echo $governor > /sys/class/kgsl/kgsl-3d0/devfreq/governor")
 
     fun boostForGame() = run("am kill-all; sync; echo 3 > /proc/sys/vm/drop_caches; true", 20)
 

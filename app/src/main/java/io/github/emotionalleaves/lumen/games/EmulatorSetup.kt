@@ -2,7 +2,6 @@ package io.github.emotionalleaves.lumen.games
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Environment
 import io.github.emotionalleaves.lumen.root.Root
 import java.io.File
 import java.net.HttpURLConnection
@@ -32,11 +31,10 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             "config_save_on_exit" to "true",
             "pause_nonactive" to "true",
             "notification_show_autoconfig" to "false",
-            "system_directory" to Bios.SYSTEM_DIR, // BIOS files live where Lumen's BIOS check manages them
         )
 
         /** Settings earlier versions preset that can hang RetroArch on some devices; removed if Lumen put them there. */
-        val RETIRED = listOf("video_driver = \"vulkan\"", "audio_latency = \"64\"", "menu_driver = \"ozone\"")
+        val RETIRED = listOf("video_driver = \"vulkan\"", "audio_latency = \"64\"", "menu_driver = \"ozone\"", "system_directory = \"${Bios.SYSTEM_DIR}\"")
 
         fun configText(existing: String?): String {
             val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }?.toMutableList() ?: mutableListOf()
@@ -46,17 +44,40 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         }
     }
 
-    /** Lumen's RetroArch settings file, readable by RetroArch because Lumen gives it file access. */
-    val configFile: File get() = File(Environment.getExternalStorageDirectory(), "Lumen/retroarch.cfg")
 
     fun onWifi(): Boolean = runCatching { !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)
 
-    fun writeConfig(): Boolean = runCatching {
-        configFile.parentFile?.mkdirs()
-        val existing = configFile.takeIf { it.isFile }?.readText()
-        if (existing == null || DEFAULTS.keys.any { k -> !existing.contains(k) } || RETIRED.any { existing.contains(it) }) configFile.writeText(configText(existing))
-        true
-    }.getOrDefault(false)
+    /** RetroArch's own settings file, the one every frontend (and RetroArch itself) uses. */
+    fun raConfigPath(pkg: String = RA) = "/storage/emulated/0/Android/data/$pkg/files/retroarch.cfg"
+
+    /**
+     * Adds Lumen's settings to RetroArch's own settings file (root), keeping everything already there.
+     * Only once RetroArch has created that file on its first run.
+     */
+    fun writeConfig(pkg: String = RA): Boolean {
+        if (!Root.available()) return false
+        val path = raConfigPath(pkg)
+        val existing = Root.run("cat '$path'").takeIf { it.ok }?.out ?: return false
+        if (DEFAULTS.keys.all { existing.contains(it) } && RETIRED.none { existing.contains(it) }) return true
+        val tmp = File(context.cacheDir, "retroarch.cfg").apply { writeText(configText(existing)) }
+        val ok = Root.run("cat '${tmp.absolutePath}' > '$path'").ok
+        tmp.delete()
+        return ok
+    }
+
+    /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */
+    fun raSystemDir(pkg: String = RA): String {
+        val cfg = Root.run("cat '${raConfigPath(pkg)}' 2>/dev/null").out
+        val set = Regex("""(?m)^system_directory\s*=\s*"([^"]*)"""").find(cfg)?.groupValues?.get(1)
+        return set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") } ?: "/storage/emulated/0/Android/data/$pkg/files/system"
+    }
+
+    /** Copies everything in Lumen's BIOS folder into RetroArch's own BIOS folder (root). */
+    fun mirrorBios(pkg: String = RA): Boolean {
+        val src = Bios.SYSTEM_DIR
+        val dst = raSystemDir(pkg)
+        return Root.run("[ -d '$src' ] || exit 0; mkdir -p '$dst' && cp -rn '$src'/. '$dst'/ 2>/dev/null; true").ok
+    }
 
     /**
      * RetroArch unpacks its own files the first time its menu opens. Started straight into a game before
@@ -131,10 +152,11 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             if (!installRetroArch { status("Downloading RetroArch… $it%") }) return "Couldn't install RetroArch. Try again on Wi-Fi."
             installed = library.installedPackages()
         }
-        if (RA in installed) { Root.grantAllFiles(RA); writeConfig(); warmUpRetroArch(RA, status) }
+        if (RA in installed) { Root.grantAllFiles(RA); warmUpRetroArch(RA, status); writeConfig() }
         // BIOS files anywhere on the device go where RetroArch will find them.
         status("Looking for BIOS files…")
         val biosAdded = runCatching { Bios.findAndInstall(Bios.check(Bios.forSystems(systems.toSet())).filter { it.found == null }.map { it.req }, library.storageRoots(), true) }.getOrDefault(0)
+        if (RA in installed) mirrorBios(RA)
         var cores = 0
         for (id in systems) {
             val p = library.platforms[id] ?: continue

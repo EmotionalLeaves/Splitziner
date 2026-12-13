@@ -9,6 +9,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.view.InputDevice
@@ -86,6 +87,8 @@ class MainActivity : ComponentActivity(), Effects {
         if (path == null) { if (uri != null) nav.toast = "Couldn't use that folder"; return@registerForActivityResult }
         prefs.addRomFolder(path)
         library.extraRoots = prefs.romFolders()
+        // Earlier versions kept a separate RetroArch settings file here; it could leave RetroArch on a black screen.
+        runCatching { File(Environment.getExternalStorageDirectory(), "Lumen/retroarch.cfg").delete() }
         nav.toast = "Looking in ${path.substringAfterLast('/')}…"
         rescanGames(quiet = false)
     }
@@ -98,6 +101,7 @@ class MainActivity : ComponentActivity(), Effects {
     @Volatile private var governorBeforeGame: String? = null
     /** Do Not Disturb state from before a game, restored when you return. */
     @Volatile private var quietBefore: String? = null
+    @Volatile private var gpuBefore: String? = null
     private var scanJob: Job? = null
     private var prefetchJob: Job? = null
     private var lastScanAt = 0L
@@ -225,6 +229,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.isDefaultHome = isDefaultHome()
         endSession()
         nav.launching = null
+        gpuBefore?.let { g -> gpuBefore = null; lifecycleScope.launch(Dispatchers.IO) { Root.restoreGpu(g) } }
         quietBefore?.let { q -> quietBefore = null; lifecycleScope.launch(Dispatchers.IO) { Root.quietOff(q) } }
         governorBeforeGame?.let { g ->
             governorBeforeGame = null
@@ -326,7 +331,10 @@ class MainActivity : ComponentActivity(), Effects {
                 else -> "${player.name} may need its first-run setup (BIOS files or permissions). Open it once from the Library, then try again."
             }
             nav.lastLaunch = nav.lastLaunch + "  ·  closed after ${ms / 1000}s"
-            lifecycleScope.launch { delay(400); nav.launchFailed(game, player.name, hint) }
+            lifecycleScope.launch {
+                val err = withContext(Dispatchers.IO) { captureLaunchLog(game, player) }
+                nav.launchFailed(game, player.name, if (err != null) "$hint\n\nWhat it said: $err" else hint)
+            }
         }
         if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
         session = session?.copy(second = System.currentTimeMillis())
@@ -335,9 +343,14 @@ class MainActivity : ComponentActivity(), Effects {
     override fun loadCaptures() {
         lifecycleScope.launch {
             nav.captures = withContext(Dispatchers.IO) {
-                File(Root.CAPTURES).listFiles()?.filter { it.isFile && it.extension.equals("png", true) }?.sortedByDescending { it.lastModified() }?.map { it.absolutePath } ?: emptyList()
+                File(Root.CAPTURES).listFiles()?.filter { it.isFile && (it.extension.equals("png", true) || it.extension.equals("mp4", true)) && it.length() > 0 }?.sortedByDescending { it.lastModified() }?.map { it.absolutePath } ?: emptyList()
             }
         }
+    }
+
+    override fun playClip(path: String) {
+        val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.files", File(path)) }.getOrNull() ?: return
+        open(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 
     override fun deleteCapture(path: String) { lifecycleScope.launch(Dispatchers.IO) { runCatching { File(path).delete() } } }
@@ -348,8 +361,13 @@ class MainActivity : ComponentActivity(), Effects {
         nav.captureThumbs[path]?.let { return it }
         if (captureLoading.add(path)) lifecycleScope.launch(Dispatchers.IO) {
             val bmp = runCatching {
-                val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
-                android.graphics.BitmapFactory.decodeFile(path, o)?.asImageBitmap()
+                if (path.endsWith(".mp4", true)) {
+                    val r = android.media.MediaMetadataRetriever()
+                    try { r.setDataSource(path); r.getFrameAtTime(1_000_000)?.asImageBitmap() } finally { r.release() }
+                } else {
+                    val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+                    android.graphics.BitmapFactory.decodeFile(path, o)?.asImageBitmap()
+                }
             }.getOrNull()
             withContext(Dispatchers.Main) { bmp?.let { nav.captureThumbs[path] = it } }
         }
@@ -405,6 +423,34 @@ class MainActivity : ComponentActivity(), Effects {
         val seen = prefs.lastSeenVersion
         prefs.lastSeenVersion = BuildConfig.VERSION_NAME
         if (seen.isNotBlank() && seen != BuildConfig.VERSION_NAME) lifecycleScope.launch { delay(2500); nav.showWhatsNew(whatsNew(all = false)) }
+    }
+
+    private var launchDescription = ""
+
+    private fun describe(spec: io.github.emotionalleaves.lumen.games.StartSpec) = buildString {
+        append(spec.component?.let { "${it.first}/${it.second}" } ?: "?")
+        spec.action?.let { append("\naction $it") }
+        spec.data?.let { append("\ndata $it") }
+        spec.extras.forEach { e -> append("\n${e.key} = ${(e as? io.github.emotionalleaves.lumen.games.StartSpec.Str)?.value ?: e}") }
+    }
+
+    /**
+     * After a launch that failed: reads the system log (root) for the emulator's own error, keeps the most
+     * telling line for the person, and saves the whole report to Lumen/last-launch.txt for troubleshooting.
+     */
+    private fun captureLaunchLog(game: Game, player: io.github.emotionalleaves.lumen.games.Player): String? {
+        if (!Root.available()) return null
+        val log = Root.run("logcat -d -v brief -t 600 2>/dev/null | grep -iE 'retroarch|libretro|RetroActivity|AndroidRuntime|FATAL|dlopen|${player.pkg}|ActivityManager: (Start|Process|Force)' | tail -40", 15).out
+        val best = log.lines().map { it.substringAfter("): ").trim() }
+            .lastOrNull { l -> listOf("failed", "error", "cannot", "can't", "not found", "fatal", "exception", "denied").any { l.contains(it, true) } }
+        runCatching {
+            File(Environment.getExternalStorageDirectory(), "Lumen").mkdirs()
+            File(Environment.getExternalStorageDirectory(), "Lumen/last-launch.txt").writeText(
+                "Lumen ${BuildConfig.VERSION_NAME}\nGame: ${game.path}\nEmulator: ${player.name} (${player.id})\n\nStarted:\n$launchDescription\n\nLog:\n$log\n",
+            )
+        }
+        best?.let { lifecycleScope.launch(Dispatchers.Main) { nav.lastLaunch = nav.lastLaunch + "  ·  " + it.take(140) } }
+        return best?.take(200)
     }
 
     override fun closeLast() {
@@ -623,11 +669,9 @@ class MainActivity : ComponentActivity(), Effects {
             }
             val file = File(game.path)
             val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
-            var spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
-            // RetroArch uses Lumen's preset settings (auto-save, Start + Select menu, full screen).
-            if (player.isRetroArch && setup.configFile.isFile) spec = spec.copy(extras = spec.extras.map {
-                if (it is io.github.emotionalleaves.lumen.games.StartSpec.Str && it.key == "CONFIGFILE") io.github.emotionalleaves.lumen.games.StartSpec.Str("CONFIGFILE", setup.configFile.absolutePath) else it
-            })
+            val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
+            // RetroArch keeps its own settings file (Lumen's preferences are added to it during setup).
+            if (player.isRetroArch && nav.rootAvailable) withContext(Dispatchers.IO) { setup.writeConfig(player.pkg); setup.mirrorBios(player.pkg) }
             val intent = GameLauncher.toIntent(spec, if (player.args.contains("{file.uri}")) uri else null)
             withContext(Dispatchers.IO) {
                 if (nav.rootAvailable) {
@@ -645,6 +689,7 @@ class MainActivity : ComponentActivity(), Effects {
                 if (nav.rootAvailable && nav.settings.gameBoost) {
                     if (governorBeforeGame == null) governorBeforeGame = Root.currentGovernor()
                     Root.boostForGame()
+                    if (gpuBefore == null) gpuBefore = Root.boostGpu()
                 }
                 if (nav.rootAvailable && nav.settings.quietGames && quietBefore == null) quietBefore = Root.quietOn()
                 if (nav.rootAvailable && nav.settings.gameBoost) {
@@ -652,6 +697,8 @@ class MainActivity : ComponentActivity(), Effects {
                     Root.applyPerf(mode?.takeIf { it != PerfMode.Default } ?: PerfMode.Performance)
                 } else if (mode != null && mode != PerfMode.Default && nav.rootAvailable) Root.applyPerf(mode)
             }
+            if (nav.rootAvailable) withContext(Dispatchers.IO) { Root.run("logcat -c") }
+            launchDescription = describe(spec)
             // A moment of the game's art filling the screen, so starting a game feels like a console.
             nav.launching = game
             delay(420)
