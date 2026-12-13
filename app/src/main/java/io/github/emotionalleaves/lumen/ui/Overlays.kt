@@ -408,7 +408,8 @@ private fun MenuRow(icon: ImageVector?, text: String, focused: Boolean, dims: Di
 @Composable
 fun savePicture(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game): androidx.compose.ui.graphics.ImageBitmap? {
     val path = nav.saveShots[game.key]
-    return androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) {
+    // Keyed on the save's time too: a new save keeps the same file name but has a new picture.
+    return androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path, nav.saveStates[game.key]) {
         this.value = path?.let { p -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(p)?.asImageBitmap() }.getOrNull() } }
     }.value
 }

@@ -120,7 +120,7 @@ fun SettingsScreen(nav: Nav, dims: Dims) {
                         is SettingItem.Emu -> {
                             nav.artVersion
                             val game = nav.visibleGames().firstOrNull { it.platform == item.platform }
-                            Triple(nav.platformNames[item.platform] ?: item.platform, game?.let { nav.chosenPlayer(it)?.second } ?: "None installed", "Emulator for ${nav.platformNames[item.platform] ?: item.platform} games")
+                            Triple(nav.systemLabel(item.platform), game?.let { nav.chosenPlayer(it)?.second } ?: "None installed", "Emulator for ${nav.systemLabel(item.platform)} games")
                         }
                     }
                     val adjustable = nav.isAdjustable(item)

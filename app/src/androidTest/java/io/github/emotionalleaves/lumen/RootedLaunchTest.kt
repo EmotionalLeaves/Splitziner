@@ -115,6 +115,8 @@ class RootedLaunchTest {
             for (i in 0 until 40) { Thread.sleep(1000); loaded = sh("logcat -d -s RetroArch:*"); if (Regex("(?i)loading state|loaded state").containsMatchIn(loaded)) break }
             log("continue: " + loaded.lines().filter { it.contains("tate") }.takeLast(3).joinToString(" | "))
             assertTrue("Continue didn't load the save state", Regex("(?i)loading state|loaded state").containsMatchIn(loaded))
+            log("save picture (after continue): " + (act.nav.saveShots[game.key] ?: "none") + "  state: " + act.nav.saveStates[game.key] +
+                "  files: " + Root.run("find /data/media/0/Android/data/com.retroarch.aarch64/files /data/media/0/Android/data/com.retroarch/files /data/media/0/RetroArch /sdcard/ROMs -name '*.state*' 2>/dev/null; true", 15).out.replace('\n', ' ').take(500))
         } finally {
             Root.su = "su"
         }

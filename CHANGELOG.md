@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.46.1
+- Fix: for systems without a friendly name, Surprise me and the "More … games" card on Home opened a tab the Library didn't recognise, so the tab highlight and L1/R1 started from the wrong place. Every screen now uses the same name for a system.
+- Fix: the save picture on the Continue card updates as soon as you save again.
+
 ## v3.46.0
 - The disc you pick for a multi-disc game is remembered, even after a restart.
 - The game menu's **Continue from your save** row shows the picture of where you saved.

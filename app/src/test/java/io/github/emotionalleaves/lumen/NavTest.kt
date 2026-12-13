@@ -592,6 +592,16 @@ class NavTest {
         assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.Disc in nav.gameActions(grouped[0]))
     }
 
+    @Test fun tabsOpenedFromHomeMatchTheTabListForUnnamedSystems() {
+        val game = g("Wipeout", "psx")
+        nav.games = listOf(game, g("Tekken", "psx")); nav.platformNames = emptyMap()
+        nav.surprise()
+        assertTrue(nav.libTab in nav.libTabs())
+        val at = nav.libTabs().indexOf(nav.libTab)
+        keys(Pad.R1)
+        assertEquals(nav.libTabs()[at + 1], nav.libTab) // L1/R1 carry on from the right place
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

@@ -389,7 +389,9 @@ class Nav(private val fx: Effects) {
     fun tint(g: Game): Int? = tintMap[g.path]
 
     private val homeCache = HashMap<Tab, Pair<List<Any?>, List<HomeItem>>>()
-    fun systemName(g: Game) = platformNames[g.platform] ?: g.platform.uppercase()
+    fun systemName(g: Game) = systemLabel(g.platform)
+    /** One spelling of a system's name everywhere, so tabs opened from Home, Search or Surprise me match the tab list. */
+    fun systemLabel(platform: String) = platformNames[platform] ?: platform.uppercase()
 
     /**
      * The Home row. Games tab: whatever was played most recently first (games and apps mixed, like a
@@ -438,8 +440,8 @@ class Nav(private val fx: Effects) {
     fun libTabs(): List<LibTab> {
         val vg = visibleGames()
         if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) } + LibTab.Tools
-        val systems = vg.groupBy { it.platform }.keys.sortedBy { platformNames[it] ?: it }
-            .map { LibTab.Games(it, platformNames[it] ?: it) }
+        val systems = vg.groupBy { it.platform }.keys.sortedBy { systemLabel(it).lowercase() }
+            .map { LibTab.Games(it, systemLabel(it)) }
         val fav = if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()
         val recent = if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()
         return listOf(LibTab.Games(null, "All games")) + recent + fav + systems +
@@ -522,7 +524,7 @@ class Nav(private val fx: Effects) {
         visible().forEach { a -> add(SearchMatch.score(q, a.label, a.kind.label), SearchHit.Lib(LibItem.A(a)), 20) }
         Tool.entries.forEach { t -> add(SearchMatch.score(q, t.label, t.blurb), SearchHit.Lib(LibItem.T(t)), 10) }
         visibleGames().groupBy { it.platform }.forEach { (p, gs) ->
-            val name = platformNames[p] ?: p
+            val name = systemLabel(p)
             add(SearchMatch.score(q, name, p), SearchHit.System(p, name, gs.size), 25)
         }
         SettingsCat.entries.forEach { cat ->
@@ -558,7 +560,7 @@ class Nav(private val fx: Effects) {
     fun settingItems(cat: SettingsCat = SettingsCat.entries[settingsCat]): List<SettingItem> {
         val fixed = cat.rows.filter { it != SettingRow.Handheld || handheldSettings }.map { SettingItem.Row(it) }
         if (cat != SettingsCat.Games) return fixed
-        return fixed + visibleGames().map { it.platform }.distinct().sortedBy { platformNames[it] ?: it }.map { SettingItem.Emu(it) }
+        return fixed + visibleGames().map { it.platform }.distinct().sortedBy { systemLabel(it).lowercase() }.map { SettingItem.Emu(it) }
     }
 
     fun totalPlayTime() = playTime.values.sum()
