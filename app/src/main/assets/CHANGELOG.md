@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.33.1
+- **Fixed: Search never showed its results.** The text box stretched across the whole screen and squeezed the results column to nothing. Results now appear on the right as you type, and pressing ☰ (or moving right) jumps into them.
+
 ## v3.33.0
 - **Y opens Search** from Home, the Library, Settings and Profile (like a console's search button).
 - **Search finds everything:** games, apps, Lumen apps, systems (opens that system's games), every setting (opens right on it), and quick actions like Restart, Wi-Fi, Bluetooth, Volume and Performance. It also understands what you mean: "battery" finds the charge limit, "restart" finds Power, "why" finds the launch report.

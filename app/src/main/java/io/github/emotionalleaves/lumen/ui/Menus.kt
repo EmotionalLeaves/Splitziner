@@ -195,7 +195,9 @@ fun SearchScreen(nav: Nav, dims: Dims) {
     Box(Modifier.fillMaxSize()) {
         HeroBackground(AppRepository.DEFAULT_TINT, null, dims, art = false)
         Row(Modifier.fillMaxSize().padding(start = dims.pad, end = dims.pad, top = dims.h * 0.05f)) {
-            Column {
+            // A fixed width for the keyboard side: its text box fills its width, and without a limit it took
+            // the whole screen and left the results no room at all.
+            Column(Modifier.width(dims.w * 0.52f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Search, null, tint = Ink, modifier = Modifier.size(dims.h * 0.06f))
                     Spacer(Modifier.width(8.dp))
