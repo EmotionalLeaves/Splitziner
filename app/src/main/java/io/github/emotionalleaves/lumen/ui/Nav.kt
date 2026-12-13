@@ -108,6 +108,17 @@ fun surprisePick(games: List<Game>, lastUsed: Map<String, Long>, now: Long, prev
     return rested.ifEmpty { pool }.randomOrNull(rnd)
 }
 
+/** The tip under a starting game is shown for this many launches: enough to learn it, then it gets out of the way. */
+const val LAUNCH_TIPS = 5
+
+/** The launch-screen tip for a game that's starting, or null when there's nothing worth saying. */
+fun launchTip(rootAvailable: Boolean, gameMenu: Boolean, isRetroArch: Boolean, shown: Int): String? = when {
+    shown >= LAUNCH_TIPS -> null
+    rootAvailable && gameMenu -> "Tip: press both sticks in while playing for the game menu: save, load, fast-forward and more"
+    isRetroArch -> "Tip: press Start + Select together for the emulator menu"
+    else -> null
+}
+
 /** A file size the way people say it: "740 KB", "12.4 MB", "1.6 GB". */
 fun sizeText(bytes: Long): String {
     val units = listOf("bytes", "KB", "MB", "GB", "TB")
@@ -312,6 +323,7 @@ class Nav(private val fx: Effects) {
     var launching by mutableStateOf<Game?>(null)
     /** One line under the game on the launch card: what's starting it, or that it picks up from your save. */
     var launchNote by mutableStateOf<String?>(null)
+    var launchTip by mutableStateOf<String?>(null)
     var captures by mutableStateOf<List<String>>(emptyList())
     var captureIndex by mutableStateOf(0)
     var captureOpen by mutableStateOf(false)

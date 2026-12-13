@@ -458,6 +458,7 @@ class MainActivity : ComponentActivity(), Effects {
         if ("app.gamenative" !in installed()) { openSteam(); return }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(game.path)).setPackage("app.gamenative").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         nav.launchNote = if (game.region != null) "GameNative will download it first" else "Starting in GameNative"
+        nav.launchTip = null
         nav.launching = game
         fadeMusic(0f, 350)
         lifecycleScope.launch {
@@ -1156,6 +1157,8 @@ class MainActivity : ComponentActivity(), Effects {
             Root.slowCalls.clear()
             launchDescription = describe(spec)
             // A moment of the game's art filling the screen, so starting a game feels like a console.
+            nav.launchTip = io.github.emotionalleaves.lumen.ui.launchTip(nav.rootAvailable, nav.settings.gameMenu, player.isRetroArch, prefs.tipsShown())
+                ?.also { prefs.noteTipShown() }
             nav.launchNote = if (game.key in resumeNext && player.isRetroArch && nav.rootAvailable) "Continuing from your save" else "Starting in ${player.name}"
             nav.launching = game
             fadeMusic(0f, 350)

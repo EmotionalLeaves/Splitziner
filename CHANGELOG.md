@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.43.0
+- **Launch tip:** for your first few games, the launch screen gives one short tip: press both sticks in while playing for the game menu (save, load, fast-forward and more), or Start + Select for the emulator's menu. After 5 launches it stops showing.
+
 ## v3.42.0
 - **Game info:** press X on a game and choose **Game info** to see its file name, the folder it's in, its size, which emulator plays it, your play time, when you last played, when your save state was made and when Lumen found it. B goes back to the menu.
 

@@ -150,6 +150,10 @@ class Prefs(context: Context) {
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 
+    /** How many times the launch-screen tip has been shown (it stops after [LAUNCH_TIPS]). */
+    fun tipsShown() = sp.getInt("tipsShown", 0)
+    fun noteTipShown() = sp.edit().putInt("tipsShown", tipsShown() + 1).apply()
+
     fun flag(name: String) = sp.getBoolean("flag_$name", false)
     fun setFlag(name: String) = sp.edit().putBoolean("flag_$name", true).apply()
     fun clearFlag(name: String) = sp.edit().remove("flag_$name").apply()

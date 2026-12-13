@@ -555,6 +555,14 @@ class NavTest {
         assertEquals("1.6 GB", io.github.emotionalleaves.lumen.ui.sizeText((1.6 * 1024 * 1024 * 1024).toLong()))
     }
 
+    @Test fun launchTipTeachesTheGameMenuThenStops() {
+        fun tip(root: Boolean, menu: Boolean, ra: Boolean, shown: Int) = io.github.emotionalleaves.lumen.ui.launchTip(root, menu, ra, shown)
+        assertTrue(tip(true, true, true, 0)!!.contains("both sticks"))
+        assertTrue(tip(false, true, true, 0)!!.contains("Start + Select")) // no root: RetroArch's own menu
+        assertNull(tip(false, false, false, 0))                            // nothing useful to say
+        assertNull(tip(true, true, true, io.github.emotionalleaves.lumen.ui.LAUNCH_TIPS)) // learned by now
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

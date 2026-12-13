@@ -532,6 +532,10 @@ private fun LaunchCard(nav: Nav, dims: Dims) {
                 Spacer(Modifier.height(dims.gap))
                 Text(game.title, color = Ink, fontSize = dims.sp(0.06f), fontWeight = FontWeight.Light)
                 nav.launchNote?.let { Text(it, color = InkSoft, fontSize = dims.sp(0.034f)) }
+                nav.launchTip?.let {
+                    Spacer(Modifier.height(dims.gap * 1.5f))
+                    Text(it, color = InkFaint, fontSize = dims.sp(0.03f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(dims.w * 0.6f))
+                }
             }
         }
     }
