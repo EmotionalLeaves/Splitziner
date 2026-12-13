@@ -9,6 +9,8 @@ val appVersionCode: Int = appVersionName.split(".").map { it.toIntOrNull() ?: 0 
     .let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }
 
 android {
+    // lumenkeys (a tiny root helper) is shipped as a "library" so Android unpacks it as a runnable file.
+    packaging { jniLibs { useLegacyPackaging = true } }
     namespace = "io.github.emotionalleaves.lumen"
     compileSdk = 37
 

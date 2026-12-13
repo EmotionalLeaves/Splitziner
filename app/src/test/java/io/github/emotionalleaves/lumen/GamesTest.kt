@@ -199,10 +199,11 @@ class GamesTest {
     }
 
     @Test fun launchCheckReadsRetroArchLog() {
-        assertTrue(LaunchCheck.read("I/RetroArch( 123): [ERROR] dlopen failed: library \"x.so\" not found").failed)
-        assertTrue(LaunchCheck.read("I/RetroArch( 123): [ERROR] [Content]: Failed to load content.").failed)
-        assertEquals("Game running", LaunchCheck.read("I/RetroArch( 1): [INFO] [Content]: Loading content file: /x/T.gb").summary)
-        assertFalse(LaunchCheck.read("I/RetroArch( 1): [INFO] [Config]: Loading config").failed)
+        assertTrue(LaunchCheck.read("E/RetroArch( 123): [ERROR] [Content] Could not read content file: \"/x.gba\".").failed)
+        assertTrue(LaunchCheck.read("E/RetroArch( 123): dlopen failed: library \"/data/data/x/cores/mgba_libretro_android.so\" not found").failed)
+        assertEquals("Game running", LaunchCheck.read("I/RetroArch( 1): [INFO] [Content] Loading content file: /x/T.gb").summary)
+        // Harmless lines never close a running game.
+        assertFalse(LaunchCheck.read("I/RetroArch( 1): [mGBA] GBA BIOS not found, using HLE\nW/libc( 1): dlopen failed: libvulkan_x.so not found\nI/RetroArch( 1): permission denied for optional feature").failed)
     }
 
     @Test fun everySystemsFirstCoreShipsInsideLumen() {

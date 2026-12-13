@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.25.0
+- **Fixed: Lumen's 12-second check could close a game that was actually running.** It read every log line that mentioned RetroArch, so a harmless line (an optional library missing, a BIOS-free mode) counted as an error. Now only RetroArch's own clear failures count: the game file couldn't be opened, the core couldn't be loaded, or a crash.
+- **In-game menu actions now reach RetroArch.** RetroArch ignores keys that Android injects, so Lumen now carries a tiny helper that creates a real keyboard with root and presses RetroArch's hotkeys on it (Save state, Load state, Fast-forward, FPS, screen filter, Restart).
+- Behind the scenes: the test device now runs with root like your handheld, so Lumen's root steps around a game (storage prep, closing RetroArch first, RetroArch settings, game boost, quiet mode, the 12-second check, the in-game menu) are tested with a real GBA game every build.
+
 ## v3.24.0
 - **Fixed: Save state, Load state, Fast-forward, Show FPS, Next screen filter and Restart game in the in-game menu (L3 + R3) did nothing in RetroArch.** RetroArch on Android never opens the command port Lumen was sending to. Lumen now presses RetroArch's own hotkeys with root instead (F2 save, F4 load, Space fast-forward, F3 FPS, M filter, H restart), and makes sure those hotkeys are set in RetroArch.
 - Reinstall emulators is now tested on a real Android device in every build: RetroArch is fully uninstalled and reinstalled with Lumen's own script.

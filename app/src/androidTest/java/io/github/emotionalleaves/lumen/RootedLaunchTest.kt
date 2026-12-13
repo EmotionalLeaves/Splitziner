@@ -1,0 +1,98 @@
+package io.github.emotionalleaves.lumen
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.util.Log
+import android.view.KeyEvent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.emotionalleaves.lumen.games.Game
+import io.github.emotionalleaves.lumen.root.Root
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Lumen with root, the way it runs on the Retroid: CI gives the emulator a stand-in `su` (tools/ci-root.sh),
+ * so every root step around a game really runs: storage prep, closing RetroArch first, rewriting RetroArch's
+ * settings, game boost, quiet mode, the 12-second log check, and the in-game menu's keys.
+ */
+@RunWith(AndroidJUnit4::class)
+class RootedLaunchTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val shots = File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() }
+    private val su = "/data/local/tmp/lumen-su/su"
+
+    private fun log(msg: String) = Log.i("LUMEN", "ROOTED $msg")
+    private fun sh(cmd: String): String =
+        inst.uiAutomation.executeShellCommand(cmd).use { pfd -> android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes().decodeToString() }
+    private fun foreground() = sh("dumpsys activity activities").lines().firstOrNull { it.contains("topResumedActivity") }?.trim() ?: ""
+    private fun shot(name: String) {
+        val bmp: Bitmap = inst.uiAutomation.takeScreenshot() ?: return
+        File(shots, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun gbaRom(): ByteArray = ByteArray(4096).also { r ->
+        byteArrayOf(0xFE.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xEA.toByte()).copyInto(r, 0) // b .
+        "LUMENTEST".toByteArray().copyInto(r, 0xA0)
+        r[0xB2] = 0x96.toByte()
+        var c = 0; for (a in 0xA0..0xBC) c -= r[a]; r[0xBD] = (c - 0x19).toByte()
+    }
+
+    @Test
+    fun gbaGameWithRootLikeTheRetroid() {
+        val pkg = "com.retroarch"
+        assumeTrue("RetroArch isn't installed", runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.isSuccess)
+        assumeTrue("no stand-in su on this emulator", File(su).exists())
+        Root.su = su
+        try {
+            assertTrue("Lumen should have root through the stand-in su: ${Root.run("id").out}", Root.available())
+            val name = "Pokemon Unbound Test (World).gba"
+            val dir = File(ctx.getExternalFilesDir(null), "rooted").apply { mkdirs() }
+            val staged = File(dir, name).apply { writeBytes(gbaRom()) }
+            val path = "/sdcard/ROMs/gba/$name"
+            sh("sh " + File(dir, "put.sh").apply { writeText("mkdir -p /sdcard/ROMs/gba\ncp '${staged.absolutePath}' '$path'\n") }.absolutePath)
+
+            ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+            val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            var tries = 0
+            while (!act.nav.rootAvailable && tries++ < 40) Thread.sleep(250)
+            log("Lumen sees root: ${act.nav.rootAvailable}")
+            assertTrue("Lumen didn't detect root", act.nav.rootAvailable)
+            Thread.sleep(3000)
+
+            sh("logcat -c")
+            val game = Game(path, "gba", "Pokemon Unbound Test", "World", name, 0L)
+            inst.runOnMainSync { act.launchGame(game) }
+            // Past Lumen's 12-second check: the game must still be running, not closed by Lumen.
+            Thread.sleep(20_000)
+            val raLog = sh("logcat -d -s RetroArch:*")
+            val top = foreground()
+            log("top=$top lastLaunch=${act.nav.lastLaunch} toast=${act.nav.toast} overlay=${act.nav.overlay}")
+            log("RetroArch said:\n" + raLog.lines().filter { it.contains("Content") || it.contains("Core]") || it.contains("ERROR") || it.contains("Video") }.takeLast(12).joinToString("\n"))
+            log("launch report:\n" + File("/sdcard/Lumen/last-launch.txt").let { if (it.canRead()) it.readText().take(1500) else "(not readable)" })
+            shot("40-rooted-gba-20s")
+            assertTrue("RetroArch never loaded the game:\n${raLog.takeLast(1500)}", raLog.contains("Loading content file"))
+            assertTrue("RetroArch reported an error:\n${raLog.takeLast(1500)}", !Regex("(?i)Could not read content|Failed to load content").containsMatchIn(raLog))
+            assertTrue("20 seconds in, the game isn't on screen any more ($top; Lumen says: ${act.nav.lastLaunch})", top.contains(pkg))
+
+            // The in-game menu's Save state, the real way: open the menu, pick Save state.
+            sh("logcat -c")
+            ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Thread.sleep(2000)
+            shot("41-rooted-menu")
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            Thread.sleep(200)
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
+            var saved = ""
+            for (i in 0 until 10) { Thread.sleep(1000); saved = sh("logcat -d -s RetroArch:*"); if (saved.contains("Saving state", true)) break }
+            log("save state: " + saved.lines().filter { it.contains("tate") }.takeLast(3).joinToString(" | "))
+            assertTrue("Save state from the in-game menu didn't reach RetroArch", saved.contains("Saving state", true))
+        } finally {
+            Root.su = "su"
+        }
+    }
+}

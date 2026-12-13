@@ -86,9 +86,11 @@ object NowPlaying {
  * network command port, so this is how the in-game menu reaches the running game.
  */
 object RetroArchKeys {
+    /** Linux key codes (F2, F4, Space, F3, M, H). RetroArch ignores Android's injected keys, so Lumen's
+     *  lumenkeys helper presses them on a real kernel keyboard instead (root). */
     val FOR_COMMAND = mapOf(
-        "SAVE_STATE" to "KEYCODE_F2", "LOAD_STATE" to "KEYCODE_F4", "FAST_FORWARD" to "KEYCODE_SPACE",
-        "FPS_TOGGLE" to "KEYCODE_F3", "SHADER_NEXT" to "KEYCODE_M", "RESET" to "KEYCODE_H",
+        "SAVE_STATE" to 60, "LOAD_STATE" to 62, "FAST_FORWARD" to 57,
+        "FPS_TOGGLE" to 61, "SHADER_NEXT" to 50, "RESET" to 35,
     )
     /** Matching RetroArch settings, written into its config so the keys work even if they'd been unbound. */
     val CONFIG = mapOf(
@@ -96,9 +98,12 @@ object RetroArchKeys {
         "input_fps_toggle" to "f3", "input_shader_next" to "m", "input_reset" to "h",
     )
 
-    fun press(cmd: String): Boolean {
+    fun helper(context: Context) = java.io.File(context.applicationInfo.nativeLibraryDir, "liblumenkeys.so")
+
+    fun press(context: Context, cmd: String): Boolean {
         val key = FOR_COMMAND[cmd] ?: return false
-        return Root.available() && Root.run("input keyevent $key").ok
+        val h = helper(context)
+        return h.isFile && Root.available() && Root.run("'${h.absolutePath}' $key", 10).ok
     }
 }
 
@@ -246,7 +251,8 @@ class GameMenuActivity : ComponentActivity() {
     private fun raAndResume(cmd: String, message: String) {
         finish()
         // Once RetroArch has its window (and focus) back, press its hotkey; without root, try its command port.
-        Thread { Thread.sleep(600); if (!RetroArchKeys.press(cmd)) RetroArchCommand.send(cmd) }.start()
+        val app = applicationContext
+        Thread { Thread.sleep(600); if (!RetroArchKeys.press(app, cmd)) RetroArchCommand.send(cmd) }.start()
         runCatching { android.widget.Toast.makeText(applicationContext, message, android.widget.Toast.LENGTH_SHORT).show() }
     }
 

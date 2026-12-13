@@ -1,0 +1,8 @@
+#!/system/bin/sh
+# A stand-in for Magisk's su on the CI emulator: hands the command to a root service and returns its output.
+[ "$1" = "-c" ] && shift
+Q=/data/local/tmp/lumen-su/q
+id="$$.$(date +%s%N 2>/dev/null)"
+printf '%s' "$1" > "$Q/$id.tmp" && mv "$Q/$id.tmp" "$Q/$id.cmd"
+n=0; while [ ! -f "$Q/$id.rc" ]; do sleep 0.05; n=$((n + 1)); [ $n -gt 6000 ] && exit 124; done
+cat "$Q/$id.out"; rc=$(cat "$Q/$id.rc"); rm -f "$Q/$id."*; exit "$rc"

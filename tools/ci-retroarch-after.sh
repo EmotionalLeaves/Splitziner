@@ -29,28 +29,22 @@ echo "-- UDP sockets (55355 = D86B):"; adb shell "cat /proc/net/udp /proc/net/ud
 adb logcat -c
 timeout 10 adb shell "echo -n SAVE_STATE | timeout 3 toybox nc -u -w 1 127.0.0.1 55355 </dev/null" || echo "(nc timed out)"; sleep 3
 echo "-- after shell SAVE_STATE:"; adb logcat -d | grep -E 'RetroArch' | grep -iE 'state|command|network' | cut -c33-200 | head -10
-echo "== hotkey variants (which key press does RetroArch notice?)"
-launch 3-for-hotkeys
+echo "== Lumen key helper (what the in-game menu runs as root)"
+launch 3-for-keys
 sleep 2
+H="$(adb shell pm path io.github.emotionalleaves.lumen | head -1 | sed 's/^package://; s/base.apk$//' | tr -d '\r')lib/x86_64/liblumenkeys.so"
+adb shell "ls -l $H"
 ST="/sdcard/ROMs/gb/Gambatte"
-for v in "keyevent KEYCODE_F2" "keyevent --duration 300 KEYCODE_F2"; do
-  adb logcat -c; adb shell "rm -rf '$ST'/*.state*" 2>/dev/null
-  timeout 10 adb shell "input $v" 2>&1 | head -2
-  sleep 3
-  echo "HOTKEY [$v]: state files: $(adb shell "ls '$ST' 2>/dev/null | grep -c state")"
-  adb logcat -d | grep -E 'RetroArch|Input' | cut -c33-180 | tail -6
-done
-echo "-- keyboard devices with KEY_F2:"
-adb shell "getevent -pl 2>/dev/null" | grep -E "^add device|KEY_F2" | grep -B1 KEY_F2 | head -6
-KB=$(adb shell "getevent -pl 2>/dev/null" | grep -E "^add device|KEY_F2" | grep -B1 KEY_F2 | grep -oE '/dev/input/event[0-9]+' | head -1)
-echo "keyboard node: $KB"
-if [ -n "$KB" ]; then
-  adb logcat -c; adb shell "rm -rf '$ST'/*.state*" 2>/dev/null
-  adb shell "sendevent $KB 1 60 1; sendevent $KB 0 0 0; sleep 0.3; sendevent $KB 1 60 0; sendevent $KB 0 0 0"
-  sleep 3
-  echo "HOTKEY [sendevent F2 on $KB]: state files: $(adb shell "ls '$ST' 2>/dev/null | grep -c state")"
-  adb logcat -d | grep -E 'RetroArch' | cut -c33-180 | tail -6
-fi
+adb shell "rm -f '$ST'/*.state*"; adb logcat -c
+timeout 15 adb shell "$H 60"; echo "helper exit $?"
+sleep 3
+if adb logcat -d | grep -E 'RetroArch' | grep -qiE 'saving state'; then echo "KEYS save: WORKS"; else echo "KEYS save: no reaction"; fi
+adb logcat -d | grep -E 'RetroArch' | grep -iE 'state|Lumen Keys|keyboard' | cut -c33-180 | tail -4
+adb logcat -c
+timeout 15 adb shell "$H 62"; echo "helper exit $?"
+sleep 3
+if adb logcat -d | grep -E 'RetroArch' | grep -qiE 'loading state|loaded state'; then echo "KEYS load: WORKS"; else echo "KEYS load: no reaction"; fi
+adb logcat -d | grep -E 'RetroArch' | grep -iE 'state' | cut -c33-180 | tail -3
 echo "== reinstall RetroArch with Lumen's reinstall script (as Settings → Reinstall emulators does)"
 adb shell 'stat -c %Y /data/data/com.retroarch; ls /data/data/com.retroarch/cores | head -3'
 adb push app/src/main/assets/reinstall-emulator.sh /data/local/tmp/re.sh

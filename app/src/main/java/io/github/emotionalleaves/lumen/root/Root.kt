@@ -14,6 +14,10 @@ data class ShellResult(val ok: Boolean, val out: String)
  * Nothing here throws: on a device without root every call just reports failure.
  */
 object Root {
+    /** The `su` to call. Only the device tests change it (to a stand-in on the CI emulator). */
+    @Volatile var su: String = "su"
+        set(v) { field = v; cached = null }
+
     @Volatile private var cached: Boolean? = null
 
     /** Forgets the last answer so the next call asks `su` again (and the root manager can prompt). */
@@ -22,7 +26,7 @@ object Root {
     fun available(): Boolean = cached ?: run("id").let { (it.ok && it.out.contains("uid=0")).also { ok -> cached = ok } }
 
     fun run(cmd: String, timeoutSec: Long = 20): ShellResult = try {
-        val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+        val p = ProcessBuilder(su, "-c", cmd).redirectErrorStream(true).start()
         val done = p.waitFor(timeoutSec, TimeUnit.SECONDS)
         if (!done) { p.destroy(); ShellResult(false, "timed out") }
         else ShellResult(p.exitValue() == 0, p.inputStream.bufferedReader().readText().trim())

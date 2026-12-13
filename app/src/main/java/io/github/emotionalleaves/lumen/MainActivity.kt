@@ -568,7 +568,7 @@ class MainActivity : ComponentActivity(), Effects {
             delay(12_000)
             if (session?.second != started) return@launch
             val log = withContext(Dispatchers.IO) {
-                Root.run("logcat -d -v brief 2>/dev/null | grep -iE 'RetroArch|libretro|RetroActivity|dlopen|${player.pkg}' | tail -80", 15).out
+                Root.run("logcat -d -v brief -s RetroArch:* libretro:* AndroidRuntime:E DEBUG:* 2>/dev/null | tail -80", 15).out
             }
             val verdict = io.github.emotionalleaves.lumen.games.LaunchCheck.read(log)
             saveLaunchReport(game, player, log, verdict.summary)
