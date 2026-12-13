@@ -27,12 +27,12 @@ launch 2-for-commands
 adb shell "grep -E 'network_cmd|log_verbosity|config_save_on_exit' /data/media/0/Android/data/com.retroarch/files/retroarch.cfg"
 echo "-- UDP sockets (55355 = D86B):"; adb shell "cat /proc/net/udp /proc/net/udp6 2>/dev/null | grep -i ':D86B'" || echo "nothing listening on 55355"
 adb logcat -c
-adb shell "echo -n SAVE_STATE | toybox nc -u -w 2 127.0.0.1 55355"; sleep 3
+timeout 10 adb shell "echo -n SAVE_STATE | timeout 3 toybox nc -u -w 1 127.0.0.1 55355 </dev/null" || echo "(nc timed out)"; sleep 3
 echo "-- after shell SAVE_STATE:"; adb logcat -d | grep -E 'RetroArch' | grep -iE 'state|command|network' | cut -c33-200 | head -10
 echo "== reinstall RetroArch with Lumen's reinstall script (as Settings → Reinstall emulators does)"
 adb shell 'stat -c %Y /data/data/com.retroarch; ls /data/data/com.retroarch/cores | head -3'
 adb push app/src/main/assets/reinstall-emulator.sh /data/local/tmp/re.sh
-adb shell sh /data/local/tmp/re.sh com.retroarch; echo "REINSTALL exit $?"
+timeout 240 adb shell sh /data/local/tmp/re.sh com.retroarch; echo "REINSTALL exit $?"
 adb shell pm list packages com.retroarch
 adb shell 'ls /data/data/com.retroarch/cores 2>&1 | head -3'
 if adb shell pm list packages com.retroarch | grep -q 'package:com.retroarch$'; then echo "RESULT reinstall: RetroArch back, data cleared"; else echo "RESULT reinstall: RetroArch MISSING"; fi
