@@ -60,7 +60,7 @@ jobs:
             TASKS=":app:testReleaseUnitTest :app:assembleRelease"
             case "${{ github.event.head_commit.message }}" in *"[quick]"*) TASKS=":app:assembleRelease" ;; esac
             if ./gradlew --no-daemon --stacktrace -PversionName="$VERSION" $TASKS 2>&1 | tee build-output.txt; then exit 0; fi
-            if ! grep -qE "HTTP 429|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
+            if ! grep -qE "HTTP 429|status code 429|Too Many Requests|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
             echo "Dependency download failed (attempt $attempt); retrying in 30 s"; sleep 30
           done
           exit 1
@@ -159,7 +159,7 @@ jobs:
           set -o pipefail
           for attempt in 1 2 3 4; do
             if ./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:assembleRelease :app:assembleReleaseAndroidTest 2>&1 | tee build-output.txt; then exit 0; fi
-            if ! grep -qE "HTTP 429|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
+            if ! grep -qE "HTTP 429|status code 429|Too Many Requests|was not found in any of the following sources|Could not resolve|Could not GET" build-output.txt; then exit 1; fi
             sleep 30
           done
           exit 1
