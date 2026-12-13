@@ -67,8 +67,11 @@ class RootedLaunchTest {
             sh("logcat -c")
             val game = Game(path, "gba", "Pokemon Unbound Test", "World", name, 0L)
             inst.runOnMainSync { act.launchGame(game) }
-            // Past Lumen's 12-second check: the game must still be running, not closed by Lumen.
-            Thread.sleep(20_000)
+            // Wait for the game (however long Lumen's preparation takes), then past Lumen's 12-second check.
+            var waited = 0
+            while (waited < 90 && !sh("logcat -d -s RetroArch:*").contains("Loading content file")) { Thread.sleep(1000); waited++ }
+            log("RetroArch got the game after ${waited}s; Lumen's steps:\n" + act.launchSteps)
+            Thread.sleep(16_000)
             val raLog = sh("logcat -d -s RetroArch:*")
             val top = foreground()
             log("top=$top lastLaunch=${act.nav.lastLaunch} toast=${act.nav.toast} overlay=${act.nav.overlay}")

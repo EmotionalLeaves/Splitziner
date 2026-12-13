@@ -583,12 +583,14 @@ class MainActivity : ComponentActivity(), Effects {
         }
     }
 
+    @Volatile internal var launchSteps = ""
+
     private fun saveLaunchReport(game: Game, player: io.github.emotionalleaves.lumen.games.Player, log: String, summary: String) = runCatching {
         File(Environment.getExternalStorageDirectory(), "Lumen").mkdirs()
         File(Environment.getExternalStorageDirectory(), "Lumen/last-launch.txt").writeText(
-            "Lumen ${BuildConfig.VERSION_NAME}\nGame: ${game.path}\nEmulator: ${player.name} (${player.id})\nResult: $summary\n\nStarted:\n$launchDescription\n\nLog:\n$log\n",
+            "Lumen ${BuildConfig.VERSION_NAME}\nGame: ${game.path}\nEmulator: ${player.name} (${player.id})\nResult: $summary\n\nSteps:\n$launchSteps\nStarted:\n$launchDescription\n\nLog:\n$log\n",
         )
-        prefs.lastReport = "Lumen ${BuildConfig.VERSION_NAME}  ·  ${game.title} → ${player.name}\nResult: $summary\n\nStarted: $launchDescription\n\n" +
+        prefs.lastReport = "Lumen ${BuildConfig.VERSION_NAME}  ·  ${game.title} → ${player.name}\nResult: $summary\n\nSteps:\n$launchSteps\nStarted: $launchDescription\n\n" +
             log.lines().map { it.substringAfter("): ").trim() }.filter { it.isNotBlank() }.takeLast(18).joinToString("\n")
     }
 
@@ -814,7 +816,11 @@ class MainActivity : ComponentActivity(), Effects {
         prefs.markUsed(game.key)
         val platform = library.platforms[game.platform]
         lifecycleScope.launch {
+            // Each step is timed, so a slow start can be pinned down (shown in Settings → Games → Last launch).
+            val steps = StringBuilder(); var t0 = System.currentTimeMillis()
+            fun mark(name: String) { val now = System.currentTimeMillis(); steps.append("$name ${now - t0} ms\n"); android.util.Log.i("LUMEN", "LAUNCHSTEP $name ${now - t0} ms"); t0 = now }
             val player = withContext(Dispatchers.IO) { playerFor(game) }
+            mark("pick emulator")
             if (platform == null || player == null) {
                 if (platform?.players?.any { it.pkg == io.github.emotionalleaves.lumen.games.EmulatorSetup.RA } == true) nav.offerEmulator(game)
                 else nav.toast = "No ${nav.systemName(game)} emulator installed yet. ${platform?.players?.firstOrNull()?.name ?: "One"} works well."
@@ -827,6 +833,7 @@ class MainActivity : ComponentActivity(), Effects {
                 withContext(Dispatchers.IO) { Root.grantAllFiles(player.pkg); setup.warmUpRetroArch(player.pkg) }
             }
             if (player.isRetroArch) prefs.setWarmedUp(player.pkg)
+            mark("RetroArch first run check")
             // RetroArch without the needed core would just show an error: fetch the core first.
             val core = player.core
             if (player.isRetroArch && core != null) {
@@ -837,11 +844,13 @@ class MainActivity : ComponentActivity(), Effects {
                     if (!ok) { nav.toast = "Couldn't get the $core core. In RetroArch: Load Core → Download a Core."; return@launch }
                 }
             }
+            mark("core check")
             val file = File(game.path)
             val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
             val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
             // RetroArch keeps its own settings file (Lumen's preferences are added to it during setup).
             if (player.isRetroArch && nav.rootAvailable) withContext(Dispatchers.IO) { setup.writeConfig(player.pkg); setup.mirrorBios(player.pkg) }
+            mark("RetroArch settings and BIOS")
             val intent = GameLauncher.toIntent(spec, if (player.args.contains("{file.uri}")) uri else null)
             withContext(Dispatchers.IO) {
                 if (nav.rootAvailable) {
@@ -868,7 +877,10 @@ class MainActivity : ComponentActivity(), Effects {
                     Root.applyPerf(mode?.takeIf { it != PerfMode.Default } ?: PerfMode.Performance)
                 } else if (mode != null && mode != PerfMode.Default && nav.rootAvailable) Root.applyPerf(mode)
             }
+            mark("storage access, closing old copy, boost")
             if (nav.rootAvailable) withContext(Dispatchers.IO) { Root.run("logcat -c") }
+            mark("clear log")
+            launchSteps = steps.toString()
             launchDescription = describe(spec)
             // A moment of the game's art filling the screen, so starting a game feels like a console.
             nav.launching = game
