@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.29.2
+- **Fixed: cores Lumen installed didn't appear in RetroArch's Load Core list** until you used "Install or Restore a Core". RetroArch keeps a cache of its cores and ignores ones added from outside, so Lumen now clears that cache whenever it adds cores (and before a game if any core is newer), and RetroArch rebuilds it with every core.
+
 ## v3.29.1
 - **Fixed: RetroArch couldn't use the cores Lumen installed** (they only worked after "Install or Restore a Core" in RetroArch). Cores copied in with root now get RetroArch's own owner and SELinux security label, so RetroArch is allowed to load them, and every core already there is repaired before each game.
 - Includes v3.29.0: Steam, Epic and GOG games through GameNative, plus GeForce NOW and Boosteroid.

@@ -147,7 +147,9 @@ class GameLibrary(private val context: Context) {
             "mkdir -p $dest && cp '${so.absolutePath}' $dest/$name && u=\$(stat -c %u /data/data/$pkg) && " +
                 "chown \$u:\$u $dest $dest/$name && chmod 755 $dest && chmod 644 $dest/$name && " +
                 // RetroArch's own SELinux label (with its private categories), so it's allowed to load the core.
-                "c=\$(stat -c %C /data/data/$pkg) && chcon -R \"\$c\" $dest; true",
+                "c=\$(stat -c %C /data/data/$pkg) && chcon -R \"\$c\" $dest; " +
+                // RetroArch only notices new cores once its core cache is rebuilt.
+                "rm -f /data/data/$pkg/info/core_info.cache; true",
             60,
         )
         // Also where RetroArch's own settings say its cores are (its "Load Core" list reads that folder),
