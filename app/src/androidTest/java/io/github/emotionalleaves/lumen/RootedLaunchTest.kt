@@ -71,6 +71,7 @@ class RootedLaunchTest {
             var waited = 0
             while (waited < 90 && !sh("logcat -d -s RetroArch:*").contains("Loading content file")) { Thread.sleep(1000); waited++ }
             log("RetroArch got the game after ${waited}s; Lumen's steps:\n" + act.launchSteps)
+            File(shots, "rooted-steps.txt").writeText("RetroArch got the game after ${waited}s\n\n" + act.launchSteps)
             Thread.sleep(16_000)
             val raLog = sh("logcat -d -s RetroArch:*")
             val top = foreground()

@@ -25,13 +25,25 @@ object Root {
 
     fun available(): Boolean = cached ?: run("id").let { (it.ok && it.out.contains("uid=0")).also { ok -> cached = ok } }
 
-    fun run(cmd: String, timeoutSec: Long = 20): ShellResult = try {
-        val p = ProcessBuilder(su, "-c", cmd).redirectErrorStream(true).start()
-        val done = p.waitFor(timeoutSec, TimeUnit.SECONDS)
-        if (!done) { p.destroy(); ShellResult(false, "timed out") }
-        else ShellResult(p.exitValue() == 0, p.inputStream.bufferedReader().readText().trim())
-    } catch (e: Exception) {
-        ShellResult(false, e.message ?: "no su")
+    /** Root commands that took over half a second, newest last (for the launch report). */
+    val slowCalls: java.util.concurrent.ConcurrentLinkedDeque<String> = java.util.concurrent.ConcurrentLinkedDeque()
+
+    fun run(cmd: String, timeoutSec: Long = 20): ShellResult {
+        val t = System.currentTimeMillis()
+        val r = try {
+            val p = ProcessBuilder(su, "-c", cmd).redirectErrorStream(true).start()
+            val done = p.waitFor(timeoutSec, TimeUnit.SECONDS)
+            if (!done) { p.destroy(); ShellResult(false, "timed out") }
+            else ShellResult(p.exitValue() == 0, p.inputStream.bufferedReader().readText().trim())
+        } catch (e: Exception) {
+            ShellResult(false, e.message ?: "no su")
+        }
+        val ms = System.currentTimeMillis() - t
+        if (ms > 500) {
+            slowCalls.addLast("${ms} ms${if (r.out == "timed out") " (TIMED OUT)" else ""}: ${cmd.replace('\n', ' ').take(90)}")
+            while (slowCalls.size > 20) slowCalls.pollFirst()
+        }
+        return r
     }
 
     // ---- Power ---------------------------------------------------------------------------------

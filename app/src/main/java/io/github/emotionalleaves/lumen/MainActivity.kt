@@ -880,7 +880,8 @@ class MainActivity : ComponentActivity(), Effects {
             mark("storage access, closing old copy, boost")
             if (nav.rootAvailable) withContext(Dispatchers.IO) { Root.run("logcat -c") }
             mark("clear log")
-            launchSteps = steps.toString()
+            launchSteps = steps.toString() + Root.slowCalls.joinToString("\n", prefix = if (Root.slowCalls.isEmpty()) "" else "Slow root commands:\n", postfix = "\n")
+            Root.slowCalls.clear()
             launchDescription = describe(spec)
             // A moment of the game's art filling the screen, so starting a game feels like a console.
             nav.launching = game
