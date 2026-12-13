@@ -342,7 +342,7 @@ class Nav(private val fx: Effects) {
      */
     fun homeItems(t: Tab = tab): List<HomeItem> {
         // Worked out once per change instead of on every frame (it sorts every app and game).
-        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden)
+        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden, favorites)
         homeCache[t]?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] }) return v }
         return computeHome(t).also { homeCache[t] = key to it }
     }
@@ -367,10 +367,12 @@ class Nav(private val fx: Effects) {
 
         val vg = visibleGames()
         val played = vg.filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(10)
-        val fresh = if (played.size >= 6) emptyList() else vg.filter { it.key !in lastUsed }.sortedByDescending { it.added }.take(6 - played.size)
+        // Favorites you haven't played lately come next, so they're always a few presses away.
+        val favs = vg.filter { it.key in favorites && it !in played }.sortedBy { it.title.lowercase() }.take(8)
+        val fresh = if (played.size + favs.size >= 6) emptyList() else vg.filter { it.key !in lastUsed && it.key !in favorites }.sortedByDescending { it.added }.take(6 - played.size - favs.size)
         val playedItems = played.map { HomeItem.GameTile(it) to lastUsed[it.key]!! } + appItems.filter { it.second > 0 }
         val ordered = playedItems.sortedByDescending { it.second }.map { it.first } +
-            fresh.map { HomeItem.GameTile(it) } + appItems.filter { it.second == 0L }.map { it.first }
+            favs.map { HomeItem.GameTile(it) } + fresh.map { HomeItem.GameTile(it) } + appItems.filter { it.second == 0L }.map { it.first }
         return ordered.take(MAX_HOME) + HomeItem.LibraryTile
     }
 

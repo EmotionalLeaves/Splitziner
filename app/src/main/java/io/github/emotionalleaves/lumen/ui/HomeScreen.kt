@@ -363,7 +363,10 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                 is HomeItem.GameTile -> when (label) {
                     "Continue" -> nav.saveStates[item.game.key]?.let { "Saved " + android.text.format.DateUtils.getRelativeTimeSpanString(it).toString().lowercase() } ?: ""
                     "Emulator" -> nav.chosenPlayer(item.game)?.second ?: "None installed"
-                    "Play time" -> nav.playTime[item.game.key]?.let { hours(it) } ?: "Not played yet"
+                    "Play time" -> listOfNotNull(
+                        nav.playTime[item.game.key]?.let { hours(it) },
+                        nav.lastUsed[item.game.key]?.let { android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS).toString().lowercase() },
+                    ).joinToString("  ·  ").ifEmpty { "Not played yet" }
                     else -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
                 }
                 is HomeItem.AppTile -> when (label) {

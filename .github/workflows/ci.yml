@@ -83,15 +83,18 @@ jobs:
           **Install:** open this page on your phone, tap the `.apk` under Assets, and allow the install when Android asks. Lumen also finds new releases on its own and offers them in the Quick menu.
           NOTES
 
-      - uses: softprops/action-gh-release@v2
+      - name: Publish the release
         if: steps.version.outputs.release == 'true'
-        with:
-          tag_name: v${{ env.VERSION }}
-          target_commitish: ${{ github.sha }}
-          make_latest: true
-          name: Lumen v${{ env.VERSION }}
-          body_path: notes.md
-          files: out/*.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # One call creates the release with its APK (no later "update", which GitHub now refuses for
+        # published releases). A release that's already there is left alone.
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$VERSION is already released"; exit 0
+          fi
+          gh release create "v$VERSION" out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Lumen v$VERSION" --notes-file notes.md --latest
 
       - name: Report the result on the commit
         if: always() && github.event_name == 'push'

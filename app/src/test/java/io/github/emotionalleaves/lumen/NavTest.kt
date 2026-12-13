@@ -403,6 +403,13 @@ class NavTest {
         nav.handle(Pad.L2); assertEquals("Banjo", title())
     }
 
+    @Test fun favoritesShowOnHome() {
+        val games = (1..12).map { g("Game $it", "snes", added = it.toLong()) }
+        nav.games = games
+        nav.favorites = setOf(games[0].key)   // the oldest game, never played
+        assertTrue(nav.homeItems().any { it == HomeItem.GameTile(games[0]) })
+    }
+
     @Test fun emulatorChoiceCycles() {
         val game = g("Alpha", "snes")
         nav.games = listOf(game)

@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.37.0
+- **Favorites on Home:** games you've marked as favorites show up on Home even if you haven't played them lately, right after your recently played games.
+- The Hub's Play time card also says when you last played ("2 h 10 min · yesterday").
+- Behind the scenes: releases are published in one step again, and the device tests no longer wait in line behind older ones.
+
 ## v3.36.0
 - **L2 / R2 jump by letter** in the Library's game lists: straight to the next or previous letter, shown big on screen as you go. "The Legend of Zelda" files under L, and numbers under #. If the list is sorted another way, it switches to A–Z first. Elsewhere L2 / R2 work like L1 / R1, as before.
 
