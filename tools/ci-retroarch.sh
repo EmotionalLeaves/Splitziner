@@ -38,5 +38,18 @@ adb exec-out screencap -p > shots/52-ra-after-x.png
 adb shell "$H 1"; sleep 1
 adb logcat -d | grep -E 'RetroArch' | grep -iE 'core info|Core\]|cores|libretro_directory|info' | cut -c33-200 | tail -25
 adb shell am force-stop com.retroarch
+# --- A core added after RetroArch built its cache (the handheld's order) ---
+curl -fsSL -o fc.zip "$B/nightly/android/latest/x86_64/fceumm_libretro_android.so.zip" && unzip -o fc.zip
+adb push fceumm_libretro_android.so /data/local/tmp/
+adb shell 'cp /data/local/tmp/fceumm_libretro_android.so /data/data/com.retroarch/cores/ && u=$(stat -c %u /data/data/com.retroarch) && chown $u:$u /data/data/com.retroarch/cores/fceumm_libretro_android.so && chmod 644 /data/data/com.retroarch/cores/fceumm_libretro_android.so; restorecon /data/data/com.retroarch/cores/fceumm_libretro_android.so'
+for step in 53-with-old-cache 54-cache-cleared; do
+  [ "$step" = 54-cache-cleared ] && adb shell rm -f /data/data/com.retroarch/info/core_info.cache
+  adb shell am force-stop com.retroarch
+  adb shell am start -n com.retroarch/com.retroarch.browser.mainmenu.MainMenuActivity >/dev/null
+  sleep 10
+  adb shell "$H 45"; sleep 3
+  adb exec-out screencap -p > shots/$step.png
+done
+adb shell am force-stop com.retroarch
 adb unroot; sleep 3; adb wait-for-device
 adb shell pm list packages | grep retroarch
