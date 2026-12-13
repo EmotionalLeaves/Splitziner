@@ -154,8 +154,8 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
         HintBar(
             listOf(
                 confirmGlyph(nav.settings.nintendoLayout) to if (focused is LibItem.G) "Play" else "Open",
-                "X" to "Options",
-                "Y" to "Search",
+                xGlyph() to "Options",
+                yGlyph() to "Search",
                 backGlyph(nav.settings.nintendoLayout) to "Back",
                 "L1 R1" to if (nav.games.isNotEmpty()) "System" else "Filter",
                 *(if (nav.libraryItems().any { it is LibItem.G }) arrayOf("L2 R2" to "Letter") else emptyArray()),
@@ -223,7 +223,12 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
         SettingRow.Cleanup -> Triple("Clean up", "Open", "Remove apps you don't use and clear caches")
         SettingRow.BoxArt -> Triple("Download box art", onOff(s.boxArt), "Free covers and screenshots from the libretro thumbnail library")
         SettingRow.Handheld -> Triple("Handheld settings", "Open", "Retroid's own fan, performance and controller settings")
-        SettingRow.Layout -> Triple("Button layout", if (s.nintendoLayout) "Nintendo (B confirms)" else "Standard (A confirms)", "Swap if confirm and back feel backwards")
+        SettingRow.Layout -> Triple(
+            "Buttons",
+            buttonsValue(nav.controllerStyle, s.nintendoLayout),
+            if (nav.controllerStyle == io.github.emotionalleaves.lumen.input.ControllerStyle.Other) "Swap if confirm and back feel backwards"
+            else "Follows the Retroid's controller style (Handheld settings > Input), in Lumen and RetroArch. A swaps confirm and back",
+        )
         SettingRow.Sounds -> Triple("Menu sounds", onOff(s.sounds), "")
         SettingRow.HomeMusic -> Triple("Home music", onOff(s.homeMusic), "Soft music while you're in Lumen's menus")
         SettingRow.Intro -> Triple("Startup intro", onOff(s.intro), "")

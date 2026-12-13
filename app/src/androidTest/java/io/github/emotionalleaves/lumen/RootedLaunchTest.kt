@@ -78,6 +78,12 @@ class RootedLaunchTest {
             log("RetroArch settings now: ${cfg.length} chars; " + cfg.lines().filter { it.startsWith("video_driver") || it.startsWith("savestate_auto") }.joinToString("; "))
             assertTrue("the old Vulkan setting is still in RetroArch's settings", !cfg.contains("video_driver = \"vulkan\""))
             assertTrue("save states still load automatically", cfg.contains("savestate_auto_load = \"false\""))
+            // Retroid controller profiles: does this RetroArch already have them, and can Lumen add them?
+            val before = Root.run("ls /data/data/$pkg/autoconfig/android 2>&1 | grep -i -c retroid_pocket_5; ls -d /data/data/$pkg/autoconfig 2>&1", 10).out.replace('\n', ' ')
+            val installed = io.github.emotionalleaves.lumen.games.EmulatorSetup(act, io.github.emotionalleaves.lumen.games.GameLibrary(act)).installPadProfiles(pkg, cfg)
+            val after = Root.run("ls -lZ /data/data/$pkg/autoconfig/android/Retroid_Pocket_5*.cfg 2>&1", 10).out.replace("\n", " | ")
+            log("pad profiles: before=[$before] installed=$installed after=[$after]")
+            assertTrue("Lumen couldn't put the Pocket 5 controller profiles in RetroArch's folder: $after", installed)
             val raLog = sh("logcat -d -s RetroArch:*")
             val top = foreground()
             log("top=$top lastLaunch=${act.nav.lastLaunch} toast=${act.nav.toast} overlay=${act.nav.overlay}")

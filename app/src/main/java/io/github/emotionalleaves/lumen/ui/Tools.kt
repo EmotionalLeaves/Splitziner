@@ -142,5 +142,5 @@ fun FilesScreen(nav: Nav, dims: Dims) {
     }
     val total = nav.fileStats.sumOf { it.bytes }
     ToolFrame(nav, dims, 0xFFC98A1E.toInt(), "Game files",
-        if (nav.fileStats.isEmpty()) "Measuring your games…" else "${nav.fileStats.sumOf { it.games }} games using ${bytes(total)}. To delete one, press X on it and choose Delete game.", rows)
+        if (nav.fileStats.isEmpty()) "Measuring your games…" else "${nav.fileStats.sumOf { it.games }} games using ${bytes(total)}. To delete one, press ${xGlyph()} on it and choose Delete game.", rows)
 }

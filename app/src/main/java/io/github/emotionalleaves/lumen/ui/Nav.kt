@@ -129,6 +129,17 @@ fun newGamesText(fresh: List<Game>): String? = when (fresh.size) {
     else -> "${fresh.size} new games, like ${fresh[0].title}"
 }
 
+/** The Buttons setting's value: the controller style, and which printed button confirms. */
+fun buttonsValue(style: io.github.emotionalleaves.lumen.input.ControllerStyle, swap: Boolean): String {
+    val confirm = io.github.emotionalleaves.lumen.input.ButtonLabels.run { printed(confirmKey(swap), style) }
+    val where = when (style) {
+        io.github.emotionalleaves.lumen.input.ControllerStyle.Other -> ""
+        else -> if ((style == io.github.emotionalleaves.lumen.input.ControllerStyle.Xbox) != swap) " (bottom)" else " (right)"
+    }
+    val mode = if (style == io.github.emotionalleaves.lumen.input.ControllerStyle.Other) "" else "${style.label} mode  ·  "
+    return "$mode$confirm confirms$where" + if (swap) "  ·  swapped" else ""
+}
+
 /** A file size the way people say it: "740 KB", "12.4 MB", "1.6 GB". */
 fun sizeText(bytes: Long): String {
     val units = listOf("bytes", "KB", "MB", "GB", "TB")
@@ -339,6 +350,8 @@ class Nav(private val fx: Effects) {
     /** One line under the game on the launch card: what's starting it, or that it picks up from your save. */
     var launchNote by mutableStateOf<String?>(null)
     var launchTip by mutableStateOf<String?>(null)
+    /** The Retroid's controller style right now (Xbox or Retro), shown in Settings. */
+    var controllerStyle by mutableStateOf(io.github.emotionalleaves.lumen.input.ButtonLabels.style)
     var captures by mutableStateOf<List<String>>(emptyList())
     var captureIndex by mutableStateOf(0)
     var captureOpen by mutableStateOf(false)

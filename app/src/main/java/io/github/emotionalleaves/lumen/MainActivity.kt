@@ -123,6 +123,8 @@ class MainActivity : ComponentActivity(), Effects {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        io.github.emotionalleaves.lumen.input.ControllerStyle.entries.firstOrNull { it.name == prefs.controllerStyle }?.let { io.github.emotionalleaves.lumen.input.ButtonLabels.style = it }
+        runCatching { getSystemService(android.hardware.input.InputManager::class.java).registerInputDeviceListener(padListener, null) }
         repo = AppRepository(this)
         esde = EsDe(this)
         library = GameLibrary(this)
@@ -190,6 +192,7 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun onDestroy() {
+        runCatching { getSystemService(android.hardware.input.InputManager::class.java).unregisterInputDeviceListener(padListener) }
         runCatching { music?.release() }; music = null
         runCatching { unregisterReceiver(packageReceiver) }
         sounds?.release()
@@ -253,6 +256,7 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun onResume() {
         super.onResume()
+        detectControllerStyle()
         watchJob?.cancel()
         goImmersive()
         nav.settleAfterLaunch()
@@ -1290,7 +1294,44 @@ class MainActivity : ComponentActivity(), Effects {
 
     // ---- Input ------------------------------------------------------------------------------------
 
+    /** Flipping the Retroid's Xbox/Retro switch swaps its controller for another one: re-check when that happens. */
+    private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(id: Int) = detectControllerStyle()
+        override fun onInputDeviceRemoved(id: Int) = detectControllerStyle()
+        override fun onInputDeviceChanged(id: Int) = detectControllerStyle()
+    }
+
+    /**
+     * Works out the Retroid's controller style (Xbox or Retro) from its built-in controller, or from Retroid's
+     * own setting with root, and makes Lumen's buttons, hints and RetroArch's controls follow it.
+     */
+    private fun detectControllerStyle() {
+        val fromDevice = InputDevice.getDeviceIds().asSequence().mapNotNull { InputDevice.getDevice(it) }
+            .mapNotNull { d -> io.github.emotionalleaves.lumen.input.ControllerStyle.of(d.vendorId, d.productId, d.name) }.firstOrNull()
+        if (fromDevice != null) { applyControllerStyle(fromDevice); return }
+        if (!nav.rootAvailable) return
+        lifecycleScope.launch {
+            val v = withContext(Dispatchers.IO) {
+                Root.run("for t in system global secure; do v=\$(settings get \$t temp_abxy_layout_mode 2>/dev/null); case \"\$v\" in 0|1) echo \$v; break;; esac; done", 5).out
+            }
+            io.github.emotionalleaves.lumen.input.ControllerStyle.fromSetting(v)?.let { applyControllerStyle(it) }
+        }
+    }
+
+    private fun applyControllerStyle(style: io.github.emotionalleaves.lumen.input.ControllerStyle) {
+        val before = io.github.emotionalleaves.lumen.input.ButtonLabels.style
+        if (before == style && prefs.controllerStyle == style.name) return
+        io.github.emotionalleaves.lumen.input.ButtonLabels.style = style
+        nav.controllerStyle = style
+        val known = prefs.controllerStyle != null
+        prefs.controllerStyle = style.name
+        if (known && before != style) nav.toast = "${style.label} mode: buttons and hints updated"
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // A key from the Retroid's controller tells its current style for free (no wait for a device callback).
+        event.device?.let { d -> io.github.emotionalleaves.lumen.input.ControllerStyle.of(d.vendorId, d.productId, d.name) }
+            ?.let { if (it != io.github.emotionalleaves.lumen.input.ButtonLabels.style) applyControllerStyle(it) }
         val pad = PadMapper.fromKey(event.keyCode, nav.settings.nintendoLayout)
         if (nav.screen == Screen.ControllerTest && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             nav.testLog += "KEY  ${KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")} (${event.keyCode})  ${event.device?.name ?: ""}  → ${pad?.name ?: "unused"}"

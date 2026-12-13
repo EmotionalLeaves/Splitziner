@@ -62,10 +62,30 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             .sortedWith(compareBy<File> { f -> if (Regex("(?i)aarch64|arm64").containsMatchIn(f.name)) 0 else if (Regex("(?i)ra32|armeabi|x86").containsMatchIn(f.name)) 2 else 1 }.thenByDescending { it.lastModified() })
             .firstOrNull()
 
-        fun configText(existing: String?, safe: Boolean = false): String {
-            val forced = if (safe) LinkedHashMap(FORCED).apply { putAll(SAFE) } else FORCED
+        fun configText(existing: String?, safe: Boolean = false, controls: Map<String, String> = emptyMap()): String {
+            val forced = LinkedHashMap(FORCED).apply { if (safe) putAll(SAFE); putAll(controls) }
             return configWith(existing, forced)
         }
+
+        /**
+         * RetroArch control settings for the Retroid's controller style, so games and RetroArch's menu work
+         * the same in Xbox and Retro mode with nothing to set up:
+         * - Port 1's face buttons are left to RetroArch's official Pocket 5 profile for the current mode
+         *   (a fixed binding saved for one mode would swap A/B and X/Y in the other);
+         * - the menu confirms with the same physical button as Lumen.
+         * Nothing changes for other controllers.
+         */
+        fun controlSettings(style: io.github.emotionalleaves.lumen.input.ControllerStyle, swap: Boolean): Map<String, String> =
+            if (style == io.github.emotionalleaves.lumen.input.ControllerStyle.Other) emptyMap()
+            else linkedMapOf(
+                "input_autodetect_enable" to "true",
+                "input_player1_a_btn" to "nul", "input_player1_b_btn" to "nul",
+                "input_player1_x_btn" to "nul", "input_player1_y_btn" to "nul",
+                "menu_swap_ok_cancel_buttons" to io.github.emotionalleaves.lumen.input.ButtonLabels.retroArchSwapOk(style, swap).toString(),
+            )
+
+        /** RetroArch's official Pocket 5 profiles (Retro and Xbox mode), bundled in Lumen's assets/autoconfig. */
+        val PAD_PROFILES = listOf("Retroid_Pocket_5.cfg", "Retroid_Pocket_5_Xbox.cfg")
 
         private fun configWith(existing: String?, FORCED: Map<String, String>): String {
             val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }
@@ -96,13 +116,35 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val path = raConfigRootPath(pkg)
         val existing = Root.run("cat '$path'").takeIf { it.ok }?.out ?: return false
         // RetroArch re-sorts the file when it saves, so compare the settings, not their order.
-        val want = configText(existing, safeMode(pkg))
+        val style = io.github.emotionalleaves.lumen.input.ButtonLabels.style
+        val swap = runCatching { io.github.emotionalleaves.lumen.data.Prefs(context).settings().nintendoLayout }.getOrDefault(false)
+        if (style != io.github.emotionalleaves.lumen.input.ControllerStyle.Other) installPadProfiles(pkg, existing)
+        val want = configText(existing, safeMode(pkg), controlSettings(style, swap))
         if (want.lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) return true
         val tmp = File(context.cacheDir, "retroarch.cfg").apply { writeText(want) }
         val ok = Root.run("cat '${tmp.absolutePath}' > '$path'").ok
         tmp.delete()
         return ok
     }
+
+    /**
+     * Puts RetroArch's official Pocket 5 controller profiles (Retro and Xbox mode) where RetroArch looks for them,
+     * so its buttons are right in either mode even if this RetroArch build shipped without them (root).
+     */
+    fun installPadProfiles(pkg: String, config: String): Boolean = runCatching {
+        val set = Regex("""(?m)^joypad_autoconfig_dir\s*=\s*"([^"]*)"""").find(config)?.groupValues?.get(1)
+        val base = rootPath(set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") } ?: "/data/data/$pkg/autoconfig")
+        val tmp = File(context.cacheDir, "pads").apply { mkdirs() }
+        PAD_PROFILES.forEach { name -> context.assets.open("autoconfig/$name").use { i -> File(tmp, name).outputStream().use { i.copyTo(it) } } }
+        val copies = PAD_PROFILES.joinToString("; ") { "cmp -s '${tmp.absolutePath}/$it' \"\$d/$it\" || cp '${tmp.absolutePath}/$it' \"\$d/$it\"" }
+        // The files must belong to RetroArch (owner and SELinux label of its own folder), or it can't read them.
+        val ok = Root.run("d='$base/android'; mkdir -p \"\$d\" && $copies; " +
+            "o=\$(stat -c %u:%g '/data/data/$pkg' 2>/dev/null) && chown -R \$o '$base' 2>/dev/null; chmod -R a+rX '$base' 2>/dev/null; " +
+            "c=\$(stat -c %C '/data/data/$pkg' 2>/dev/null) && case '$base' in /data/data/*) chcon -R \"\$c\" '$base' 2>/dev/null;; esac; " +
+            "ls \"\$d\" | grep -c Retroid_Pocket_5", 15)
+        tmp.deleteRecursively()
+        ok.ok && (ok.out.trim().toIntOrNull() ?: 0) >= 2
+    }.getOrDefault(false)
 
     /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */
     fun raSystemDir(pkg: String = RA): String {

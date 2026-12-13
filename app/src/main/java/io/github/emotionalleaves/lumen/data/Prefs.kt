@@ -151,6 +151,11 @@ class Prefs(context: Context) {
     fun discChoice(): Map<String, Int> = readMap("discChoice") { it.toString().toIntOrNull() ?: 0 }
     fun setDiscChoice(m: Map<String, Int>) = writeMap("discChoice", m.filterValues { it > 0 })
 
+    /** The Retroid controller style Lumen last saw (Xbox / Retro / Other), so hints are right from the first frame. */
+    var controllerStyle: String?
+        get() = sp.getString("controllerStyle", null)
+        set(v) = sp.edit().putString("controllerStyle", v).apply()
+
     /** The Library's sort order, kept across restarts (Name when unset or unknown). */
     var sortMode: String
         get() = sp.getString("sortMode", "Name") ?: "Name"

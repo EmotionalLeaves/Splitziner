@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.51.0
+- **Xbox and Retro mode just work:** Lumen spots the Retroid's controller style (Handheld settings > Input > Controller style) by itself, and notices the moment you switch it. Nothing to set up.
+- **Lumen's menus:** in Retro mode the right button (A) confirms, Nintendo-style. In Xbox mode the bottom button confirms, Xbox-style. Every on-screen hint shows the letter printed on the button you actually press, so in Xbox mode "Play" shows B and "Options" shows Y.
+- **RetroArch:** Lumen installs RetroArch's official Pocket 5 controller profiles for both modes, so A, B, X and Y stay in the right place in every game whichever mode you use. RetroArch's menu confirms with the same button as Lumen. Any old A/B/X/Y binding saved for only one mode is cleared, so the profile decides.
+- Settings > **Buttons** shows the mode and which button confirms, for example "Xbox mode · B confirms (bottom)". Press A on it to swap confirm and back if you prefer.
+
 ## v3.50.1
 - Fix: Surprise me no longer picks a Steam, Epic or GOG game that GameNative still has to download. It only picks games that start right away.
 - Fix: when GameNative first shares your Steam library, the games you own but haven't downloaded don't all get a "New" tag or a "300 new games" message.

@@ -202,9 +202,14 @@ fun HintBar(items: List<Pair<String, String>>, dims: Dims, modifier: Modifier = 
     }
 }
 
-/** Button symbols that match the chosen layout. */
-fun confirmGlyph(nintendo: Boolean) = if (nintendo) "B" else "A"
-fun backGlyph(nintendo: Boolean) = if (nintendo) "A" else "B"
+/**
+ * Button letters as printed on the button you actually press: they follow the Retroid's Xbox/Retro controller
+ * style (see [io.github.emotionalleaves.lumen.input.ButtonLabels]) and the "swap confirm and back" setting.
+ */
+fun confirmGlyph(swap: Boolean) = io.github.emotionalleaves.lumen.input.ButtonLabels.run { printed(confirmKey(swap)) }
+fun backGlyph(swap: Boolean) = io.github.emotionalleaves.lumen.input.ButtonLabels.run { printed(backKey(swap)) }
+fun xGlyph() = io.github.emotionalleaves.lumen.input.ButtonLabels.printed(android.view.KeyEvent.KEYCODE_BUTTON_X)
+fun yGlyph() = io.github.emotionalleaves.lumen.input.ButtonLabels.printed(android.view.KeyEvent.KEYCODE_BUTTON_Y)
 
 /** A pill-shaped choice; filled white when focused. */
 @Composable

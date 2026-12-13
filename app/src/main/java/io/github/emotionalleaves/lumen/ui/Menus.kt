@@ -240,7 +240,7 @@ fun SearchScreen(nav: Nav, dims: Dims) {
             }
         }
         HintBar(
-            listOf(confirmGlyph(nav.settings.nintendoLayout) to "Type", "X" to "Delete", "☰" to "Results", backGlyph(nav.settings.nintendoLayout) to "Back"),
+            listOf(confirmGlyph(nav.settings.nintendoLayout) to "Type", xGlyph() to "Delete", "☰" to "Results", backGlyph(nav.settings.nintendoLayout) to "Back"),
             dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
         )
     }
@@ -410,7 +410,7 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
             }
         }
         HintBar(
-            listOf(confirmGlyph(nav.settings.nintendoLayout) to (if (nav.captureOpen) "Close" else "View"), "X" to "Delete", backGlyph(nav.settings.nintendoLayout) to "Back"),
+            listOf(confirmGlyph(nav.settings.nintendoLayout) to (if (nav.captureOpen) "Close" else "View"), xGlyph() to "Delete", backGlyph(nav.settings.nintendoLayout) to "Back"),
             dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
         )
     }

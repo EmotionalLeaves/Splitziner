@@ -94,9 +94,9 @@ fun HomeScreen(nav: Nav, dims: Dims) {
         HintBar(
             listOf(
                 confirmGlyph(nav.settings.nintendoLayout) to (if (focused is HomeItem.LibraryTile) "Open" else "Play"),
-                "X" to "Options",
+                xGlyph() to "Options",
                 "☰" to "Quick menu",
-                "Y" to "Search",
+                yGlyph() to "Search",
                 "L1 R1" to "Games / Media",
             ),
             dims,

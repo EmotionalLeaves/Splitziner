@@ -204,7 +204,7 @@ fun LumenApp(nav: Nav) {
                     }
                 }
                 Spacer(Modifier.height(dims.gap))
-                Text("A or B goes back", color = InkSoft, fontSize = dims.sp(0.028f))
+                Text("${confirmGlyph(nav.settings.nintendoLayout)} or ${backGlyph(nav.settings.nintendoLayout)} goes back", color = InkSoft, fontSize = dims.sp(0.028f))
             }
             is Overlay.DeleteGame -> CenterPanel(dims) {
                 Text("Delete ${o.game.title}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
