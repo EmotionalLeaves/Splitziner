@@ -32,7 +32,7 @@ enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
     Power("Power and performance", listOf(SettingRow.Battery, SettingRow.GameBoost, SettingRow.Quiet, SettingRow.HomePerf)),
     Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.Cleanup)),
-    System("System", listOf(SettingRow.Updates, SettingRow.RootAccess, SettingRow.Handheld, SettingRow.AndroidSettings, SettingRow.About)),
+    System("System", listOf(SettingRow.WhatsNew, SettingRow.Updates, SettingRow.RootAccess, SettingRow.Handheld, SettingRow.AndroidSettings, SettingRow.About)),
 }
 
 /** A row in Settings: a fixed setting, or the emulator used for one system. */
@@ -84,7 +84,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -96,6 +96,7 @@ sealed interface Overlay {
     data class GameMenu(val game: Game) : Overlay
     data class CleanConfirm(val item: CleanupItem) : Overlay
     data class GetEmulator(val game: Game) : Overlay
+    data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
     data class LaunchFailed(val game: Game, val player: String, val hint: String) : Overlay
     data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null) : Overlay
     data class Confirm(val action: PowerAction) : Overlay
@@ -144,6 +145,7 @@ interface Effects {
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
+    fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun closeLast()
     fun loadCaptures()
     fun deleteCapture(path: String)
@@ -655,6 +657,7 @@ class Nav(private val fx: Effects) {
             SettingRow.HomePerf -> if (rootAvailable) s.copy(homePerf = cycle(PerfMode.entries, s.homePerf, dir)) else { toast = "Needs root"; null }
             SettingRow.RootAccess -> { if (pressed && !rootAvailable) { fx.sound(Sfx.Select); toast = "Asking for root…"; fx.askForRoot() }; null }
             SettingRow.Cleanup -> { if (pressed) openScreen(Screen.Cleanup); null }
+            SettingRow.WhatsNew -> { if (pressed) showWhatsNew(fx.whatsNew(all = true)); null }
             SettingRow.Haptics -> s.copy(haptics = !s.haptics)
             SettingRow.Capture -> if (rootAvailable) s.copy(captureButton = !s.captureButton) else { toast = "Needs root"; null }
             SettingRow.Quiet -> if (rootAvailable) s.copy(quietGames = !s.quietGames) else { toast = "Needs root"; null }
@@ -693,6 +696,7 @@ class Nav(private val fx: Effects) {
             is Overlay.GameMenu -> menuIndex = 0
             is Overlay.CleanConfirm -> confirmIndex = 1
             is Overlay.GetEmulator -> confirmIndex = 0
+            is Overlay.WhatsNew -> {}
             is Overlay.LaunchFailed -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(if (o.purpose == KbPurpose.ProfileName) settings.profileName else "")
             is Overlay.Confirm -> confirmIndex = 1
@@ -756,6 +760,7 @@ class Nav(private val fx: Effects) {
                     else -> {}
                 }
             }
+            is Overlay.WhatsNew -> { overlay = null; fx.sound(Sfx.Back) }
             is Overlay.GetEmulator -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
@@ -968,6 +973,8 @@ class Nav(private val fx: Effects) {
             else -> {}
         }
     }
+
+    fun showWhatsNew(items: List<Pair<String, String>>) { if (items.isNotEmpty()) openOverlay(Overlay.WhatsNew(items)) }
 
     fun launchFailedOptions() = listOf("Try again", "Try another emulator", "Set up emulators again")
 

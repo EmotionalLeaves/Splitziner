@@ -168,6 +168,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
     val s = nav.settings
     val needsRoot = if (nav.rootAvailable) "" else "Needs root"
     return when (row) {
+        SettingRow.WhatsNew -> Triple("What's new", "Open", "Recent changes to Lumen")
         SettingRow.Capture -> Triple("Capture button", if (nav.rootAvailable) (if (s.captureButton) "Select + R1" else "Off") else "Needs root", "Saves a screenshot from inside any game. See them in Quick menu → Captures.")
         SettingRow.Quiet -> Triple("Quiet while playing", if (nav.rootAvailable) onOff(s.quietGames) else "Needs root", "Do Not Disturb and no pop-ups during games, back to normal when you return")
         SettingRow.Haptics -> Triple("Vibration", onOff(s.haptics), "A light tick as you move through menus")

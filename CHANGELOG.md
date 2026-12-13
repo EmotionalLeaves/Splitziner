@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.12.0
+- After an update, Lumen shows a short What's new panel once. Any button closes it. See it any time in Settings → System → What's new.
+
 ## v3.11.0
 - Favorites: open a game's Options and choose Add to Favorites. Favorites get their own tab at the front of the Library, and a gold star on their tile.
 

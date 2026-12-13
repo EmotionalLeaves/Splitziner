@@ -59,6 +59,24 @@ class Updater(private val repo: String, private val current: String) {
             return false
         }
 
+        /**
+         * The changelog's points for every version newer than [since] up to [current], newest first.
+         * Each item is (version, line). Blank [since] means everything up to [current].
+         */
+        fun whatsNew(changelog: String, since: String, current: String, max: Int = 10): List<Pair<String, String>> {
+            val out = ArrayList<Pair<String, String>>()
+            var version: String? = null
+            for (raw in changelog.lines()) {
+                val line = raw.trimEnd()
+                Regex("""^## v(\d+\.\d+\.\d+)""").find(line)?.let { version = it.groupValues[1]; return@let }
+                val v = version ?: continue
+                if (line.startsWith("## ")) continue
+                val inRange = !isNewer(v, current) && (since.isBlank() || isNewer(v, since))
+                if (inRange && line.trimStart().startsWith("- ")) out += v to line.trimStart().removePrefix("- ").replace("**", "")
+            }
+            return out.take(max)
+        }
+
         /** First meaningful line of the release notes, without markdown symbols. */
         fun summary(body: String): String = body.lines()
             .map { it.trim() }

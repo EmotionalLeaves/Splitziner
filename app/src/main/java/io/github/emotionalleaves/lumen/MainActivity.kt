@@ -172,6 +172,7 @@ class MainActivity : ComponentActivity(), Effects {
         reloadApps()
         startRootServices()
         findHandheldSettings()
+        maybeShowWhatsNew()
         // Debug builds (the emulator test) carry no real version, so they don't look for updates.
         if (BuildConfig.AUTO_UPDATE && !BuildConfig.DEBUG) startUpdateChecks()
     }
@@ -352,6 +353,18 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
+
+    override fun whatsNew(all: Boolean): List<Pair<String, String>> {
+        val text = runCatching { assets.open("CHANGELOG.md").bufferedReader().readText() }.getOrDefault("")
+        return Updater.whatsNew(text, if (all) "" else prefs.lastSeenVersion, BuildConfig.VERSION_NAME, if (all) 40 else 10)
+    }
+
+    /** After an update (not a fresh install), show what changed, once. */
+    private fun maybeShowWhatsNew() {
+        val seen = prefs.lastSeenVersion
+        prefs.lastSeenVersion = BuildConfig.VERSION_NAME
+        if (seen.isNotBlank() && seen != BuildConfig.VERSION_NAME) lifecycleScope.launch { delay(2500); nav.showWhatsNew(whatsNew(all = false)) }
+    }
 
     override fun closeLast() {
         val pkg = session?.third?.component?.packageName ?: return

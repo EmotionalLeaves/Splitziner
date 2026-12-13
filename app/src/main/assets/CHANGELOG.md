@@ -1,0 +1,112 @@
+# Changelog
+
+The top heading is the version CI builds and releases.
+
+## v3.12.0
+- After an update, Lumen shows a short What's new panel once. Any button closes it. See it any time in Settings → System → What's new.
+
+## v3.11.0
+- Favorites: open a game's Options and choose Add to Favorites. Favorites get their own tab at the front of the Library, and a gold star on their tile.
+
+## v3.10.0
+- Volume and Brightness cards in the Quick menu, right after Power. Highlight one and press up or down to adjust; A on Volume mutes and unmutes. (Brightness needs root.)
+
+## v3.9.1
+- Fixed RetroArch freezing ("isn't responding") when Lumen started a game right after installing it. Lumen now lets RetroArch finish its own first-time setup in the background first (root).
+- Removed three RetroArch settings Lumen used to preset (graphics driver, audio latency, menu style) that could hang it on some devices. RetroArch's own defaults are used instead.
+
+## v3.9.0
+- Quiet while playing (root): Do Not Disturb and no pop-up notifications during games, back to normal when you return.
+- Capture button (root): press Select + R1 inside any game to save a screenshot. See them in Quick menu → Captures, where A opens one big and X deletes.
+- No pop-in: box art for the tiles around where you are loads ahead of time, and Home and the Library keep their place when you come back to them.
+- Holding a direction speeds up the longer you hold it, on the d-pad and the stick.
+
+## v3.8.0
+- Smoother: screens zoom and fade into each other, focused library tiles spring up, and starting a game zooms its art up to fill the screen.
+- The Retroid gives a light vibration tick as you move (Settings → Controllers → Vibration).
+- Root:
+  - Snappy animations: Android's own app-switching animations run twice as fast (Settings → Screen).
+  - Game boost: before each game Lumen closes background apps, frees memory and runs the CPU at full speed, then puts it back when you return (Settings → Power and performance).
+  - Close game: closes the game you were playing, from the Quick menu.
+
+## v3.7.1
+- With root, every emulator Lumen starts can read the game file, even ones that never ask for storage access (a common reason RetroArch opened and then failed).
+
+## v3.7.0
+- Emulators come set up. With root, on Wi-Fi, Lumen installs RetroArch from libretro's official server and the cores for every system you have games for, all by itself. It also gives RetroArch console-style settings: games auto-save and resume where you left off, Start + Select opens its menu, it runs full screen, and controllers are detected automatically.
+- Pressing Play when no emulator is installed now offers to set one up and then starts the game.
+- If an emulator closes right after starting a game, Lumen says so and offers to try again, try another emulator, or set things up again. Settings → Games and emulators → Last launch shows what was started.
+- Smoother: the background no longer redraws every frame, box art updates only its own tile, lists aren't re-sorted on every frame, tiles grow smoothly, and the app is optimized (13 MB → 2 MB).
+
+## v3.6.0
+- Finds ROMs anywhere on the device and SD card, at any depth: inside Download, unzipped archives, EmuDeck's Emulation/roms, folders named like "Nintendo - Game Boy Advance", and loose ROM files whose file type only one system uses (.gba, .sfc, .nds, .z64…).
+- New Settings → Games and emulators → Add a ROM folder, to point Lumen at a folder yourself.
+- When nothing is found, Settings shows where Lumen looked.
+
+## v3.5.4
+- The clock and top bar stay readable over bright game screenshots.
+
+## v3.5.3
+- The game hub only appears when you move down into it, instead of peeking out under the button hints.
+
+## v3.5.2
+- Games that showed no art on earlier versions get their box art now too.
+
+## v3.5.1
+- Box art now downloads from libretro's GitHub mirror (their thumbnail server was returning "not found").
+
+## v3.5.0
+- Console-style menus throughout:
+  - Press up on Home to reach Search, Settings and your profile in the top bar.
+  - Press down past Play to open the game hub: more games for that system, its emulator, and your play time.
+  - Settings now has sections down the left (Games and emulators, Home screen, Controllers, Sound, Screen, Network, Power and performance, Storage, System).
+- Lumen's own Wi-Fi (scan, enter a password, connect), Bluetooth, volume, brightness, battery and storage pages, so Android's settings are rarely needed (root for Wi-Fi and brightness).
+- "Match Android to Lumen": dark mode and Lumen's blue in Android's own screens (root).
+- Search games and apps with an on-screen keyboard.
+- Profile with your name, play time and most played games. Lumen now tracks play time.
+- "Return to game" at the top of the Quick menu takes you back to what you were playing.
+- Select sorts the game library: name, recently played, recently added or most played.
+- Every system's emulator can be chosen in Settings → Games and emulators.
+
+## v3.4.2
+- Fixed every game showing up four times (Android treats ROMs, Roms and roms as the same folder).
+- Fixed Genesis / Mega Drive games (.md files) being skipped.
+
+## v3.4.1
+- If RetroArch is missing the core a game needs, Lumen downloads it from libretro and installs it before starting the game (root).
+
+## v3.4.0
+- Lumen is now a game frontend: it finds your ROM folders on its own (ROMs, Emulation/roms, ES-DE's folder, SD cards) and lists every game.
+- Games show up on Home with box art, and the screenshot fills the background when one is focused. Play starts the game in the right emulator.
+- Picks an installed emulator for each system automatically (and a RetroArch core you actually have). Change it per system from a game's Options if you want.
+- Box art comes from ES-DE's scraped media if you have it, otherwise the free libretro thumbnail library. Turn downloads off in Settings.
+- The Library has a tab for every system you have games for.
+- With root, Lumen sets itself up: it asks for root on first start, then gives itself file access and usage access and makes itself the home screen.
+- New Clean up screen: apps you haven't used in the longest time come first with their size. Uninstall them, or turn off apps that came with the device (reversible), and clear app caches.
+- Emulator launch definitions come from Daijishou (MIT licence).
+
+## v3.3.0
+- Until Lumen is your home screen, the Quick menu starts with a "Make Lumen your home screen" card, and the first launch tells you where to find it.
+
+## v3.2.1
+- ES-DE box art now sits in the lower right instead of overlapping the tile row.
+
+## v3.2.0
+- Each emulator's performance mode now applies however it was opened, including games started from ES-DE (root).
+
+## v3.1.1
+- Tighter Home row: the other tiles sit right after the focused game's name.
+- Button hints like "L1 R1" are no longer cut off, and lists fade out under the hint bar.
+
+## v3.1.0
+- When ES-DE is focused on Home, your most recently played ES-DE games appear as box art, with the last game and when you played it.
+- Reads ES-DE's gamelists through root, or with file access on devices without root (Settings → Show ES-DE's recent games).
+
+## v3.0.0
+- Lumen, a console-style home screen for Android handhelds, replaces Splitziner in this repo.
+- Games and Media rows with the focused app's color filling the screen, a Play button and an options menu.
+- Library of everything installed, with Games, Emulators, Media and Apps filters.
+- Full controller navigation (d-pad, stick, A/B/X/Y, shoulders, Start), with a Nintendo-style button swap.
+- Quick menu on Start: power menu, CPU performance modes, Wi-Fi, settings and a controller test.
+- Root extras: sleep/restart/power off, per-app performance modes, a Select + Start combo that brings you back from any game, and full screen everywhere on Android 10 and older.
+- Updates itself: silently with root, otherwise through your browser.

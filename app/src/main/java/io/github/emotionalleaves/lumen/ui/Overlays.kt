@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -141,7 +143,21 @@ fun LumenApp(nav: Nav) {
             Overlay.Perf -> CenterPanel(dims) { PerfPanel(nav, dims) }
             is Overlay.Confirm -> CenterPanel(dims) { ConfirmPanel(nav, o, dims) }
             is Overlay.CleanConfirm -> CenterPanel(dims) { CleanConfirmPanel(nav, o, dims) }
-            is Overlay.GetEmulator -> CenterPanel(dims) {
+            is Overlay.WhatsNew -> CenterPanel(dims) {
+                Text("What's new in Lumen", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(dims.gap * 0.6f))
+                Column(Modifier.heightIn(max = dims.h * 0.6f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    o.items.forEach { (v, line) ->
+                        Row(Modifier.padding(vertical = 3.dp)) {
+                            Text("v$v", color = InkFaint, fontSize = dims.sp(0.028f), modifier = Modifier.width(dims.h * 0.13f))
+                            Text(line, color = InkSoft, fontSize = dims.sp(0.032f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(dims.gap * 0.6f))
+                Text("Press any button to continue", color = InkFaint, fontSize = dims.sp(0.03f))
+            }
+                        is Overlay.GetEmulator -> CenterPanel(dims) {
                 Text("No emulator for ${nav.systemName(o.game)} yet", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text(
                     if (nav.rootAvailable) "Lumen can install RetroArch, add what ${nav.systemName(o.game)} needs and set it up, then start ${o.game.title}. It's a big download, best on Wi-Fi."

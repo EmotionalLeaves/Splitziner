@@ -113,6 +113,10 @@ class Prefs(context: Context) {
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 
+    var lastSeenVersion: String
+        get() = sp.getString("lastSeenVersion", "")!!
+        set(v) = sp.edit().putString("lastSeenVersion", v).apply()
+
     var autoHomeDone: Boolean
         get() = sp.getBoolean("autoHomeDone", false)
         set(v) = sp.edit().putBoolean("autoHomeDone", v).apply()

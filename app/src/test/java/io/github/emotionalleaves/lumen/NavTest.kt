@@ -75,6 +75,7 @@ class FakeFx : Effects {
     override fun pickRomFolder() {}
     override fun closeLast() {}
     override fun favoritesChanged(keys: Set<String>) {}
+    override fun whatsNew(all: Boolean) = listOf("1.0.0" to "x")
     override fun loadCaptures() {}
     val deletedCaptures = mutableListOf<String>()
     override fun deleteCapture(path: String) { deletedCaptures += path }
@@ -467,6 +468,13 @@ class LogicTest {
         assertEquals(Kind.Game, Classifier.classify("com.foo", "Foo", true, 0))
         assertEquals(Kind.Media, Classifier.classify("com.netflix.mediaclient", "Netflix", false, -1))
         assertEquals(Kind.App, Classifier.classify("com.android.chrome", "Chrome", false, -1))
+    }
+
+    @Test fun whatsNewPicksTheRightVersions() {
+        val log = "# Changelog\n\n## v3.2.0\n- New thing\n  - detail\n\n## v3.1.0\n- Older thing\n\n## v3.0.0\n- First\n"
+        val items = Updater.whatsNew(log, since = "3.0.0", current = "3.2.0")
+        assertEquals(listOf("3.2.0" to "New thing", "3.2.0" to "detail", "3.1.0" to "Older thing"), items)
+        assertTrue(Updater.whatsNew(log, "3.2.0", "3.2.0").isEmpty())
     }
 
     @Test fun versions() {
