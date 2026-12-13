@@ -142,7 +142,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
      * Adds Lumen's settings to RetroArch's own settings file (root), keeping everything already there.
      * Only once RetroArch has created that file on its first run.
      */
-    fun writeConfig(pkg: String = RA): Boolean {
+    fun writeConfig(pkg: String = RA, forGame: Map<String, String> = emptyMap()): Boolean {
         if (!Root.available()) return false
         val path = raConfigRootPath(pkg)
         val existing = Root.run("cat '$path'").takeIf { it.ok }?.out ?: return false
@@ -153,7 +153,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
         val tunedBefore = TUNED.keys.filter { prefs.flag("tuned_${pkg}_$it") }.toSet()
         val tuned = tunedSettings(existing, tunedBefore)
-        val want = configText(existing, safeMode(pkg), controlSettings(style, swap) + tuned)
+        val want = configText(existing, safeMode(pkg), controlSettings(style, swap) + tuned + forGame)
         installRunAhead(pkg, existing)
         // Every tuned key is looked at once: set now, or left alone for good because you'd already changed it.
         fun markTuned() = TUNED.keys.forEach { prefs.setFlag("tuned_${pkg}_$it") }
@@ -214,17 +214,22 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
     /** Adds the run-ahead overrides (see [RUN_AHEAD_CORES]) once per core, where RetroArch has none yet (root). */
     private fun installRunAhead(pkg: String, config: String) {
         val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
-        val todo = RUN_AHEAD_CORES.filter { !prefs.flag("runahead_${pkg}_$it") }
+        val todo = RUN_AHEAD_CORES.filter { !prefs.flag("runahead2_${pkg}_$it") }
         if (todo.isEmpty()) return
         val set = Regex("""(?m)^rgui_config_directory\s*=\s*"([^"]*)"""").find(config)?.groupValues?.get(1)
-        val dir = rootPath(set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") } ?: "/storage/emulated/0/Android/data/$pkg/files/config")
+        // RetroArch with full storage access (which Lumen gives it) keeps its config in /RetroArch/config; otherwise
+        // in its app folder. An explicit setting wins. Writing to a folder it doesn't use is harmless.
+        val dirs = set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") }?.let { listOf(rootPath(it) to rootPath(it).substringBeforeLast('/')) }
+            ?: listOf("/data/media/0/RetroArch/config" to "/data/media/0/RetroArch", rootPath("/storage/emulated/0/Android/data/$pkg/files/config") to rootPath("/storage/emulated/0/Android/data/$pkg"))
         val tmp = File(context.cacheDir, "runahead.cfg").apply { writeText(RUN_AHEAD_OVERRIDE) }
-        val owner = rootPath("/storage/emulated/0/Android/data/$pkg")
-        val cmds = todo.joinToString("; ") { core -> "mkdir -p '$dir/$core' && [ -e '$dir/$core/$core.cfg' ] || cp '${tmp.absolutePath}' '$dir/$core/$core.cfg'" }
-        // Files must belong to RetroArch, or it can't read them.
-        val ok = Root.run("$cmds; o=\$(stat -c %u:%g '$owner' 2>/dev/null) && chown -R \$o '$dir' 2>/dev/null; chmod -R a+rX '$dir' 2>/dev/null; true", 15).ok
+        val script = dirs.joinToString("; ") { (dir, base) ->
+            val cmds = todo.joinToString("; ") { core -> "mkdir -p '$dir/$core' && { [ -e '$dir/$core/$core.cfg' ] || cp '${tmp.absolutePath}' '$dir/$core/$core.cfg'; }" }
+            // Only where RetroArch's folder exists. Files must belong to RetroArch, or it can't read them.
+            "if [ -d '$base' ]; then $cmds; o=\$(stat -c %u:%g '$base' 2>/dev/null) && chown -R \$o '$dir' 2>/dev/null; chmod -R a+rX '$dir' 2>/dev/null; fi"
+        }
+        val ok = Root.run("$script; true", 15).ok
         tmp.delete()
-        if (ok) todo.forEach { prefs.setFlag("runahead_${pkg}_$it") }
+        if (ok) todo.forEach { prefs.setFlag("runahead2_${pkg}_$it") }
     }
 
     /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */

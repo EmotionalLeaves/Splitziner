@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.59.0
+- **Stick sensitivity and dead zone in the game menu:** press both sticks in during a RetroArch game and use **Stick sensitivity** (50–200%) and **Stick dead zone** (0–30%) with ← →. They're saved for that game. Each starts on **Auto**, tuned for its system: a little extra sensitivity for N64 (its games expect a shorter stick throw) and the 3D consoles, and a small dead zone that hides jitter without making small movements sticky. Changes apply the next time the game starts, because RetroArch on Android can't take new stick settings mid-game.
+- **Fix (v3.58.0):** the run-ahead settings went to RetroArch's app folder, but with the full storage access Lumen gives it, RetroArch reads its config from /RetroArch/config. Lumen now writes them where RetroArch actually looks, so the lower input lag really applies. Includes everything from v3.58.0 (Most popular sort, RetroArch tuning).
+
 ## v3.58.0
 - **Most popular sort:** press Select in the Library until it says "Most popular". The best-known games come first: Super Mario World, Chrono Trigger, Pokémon FireRed and the like. Popularity is how many Wikipedia languages have an article about the game, from Wikidata (free to use), for about 57,000 console games and 8,000 Steam games. It's built into the app, so it works offline. Games it doesn't know (ROM hacks, homebrew) come after, by name. Game info shows a game's score.
 - **RetroArch tuned for the Retroid:** RetroArch's on-screen touch buttons no longer cover the game (the Retroid has real buttons), fast-forward runs at 4x instead of as fast as possible, and there are fewer pop-ups when a game starts. Each setting is set once, and only if it's still at RetroArch's default, so anything you've changed stays yours.

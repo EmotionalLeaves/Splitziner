@@ -67,10 +67,13 @@ import java.net.InetAddress
 
 /** What's being played right now, so the in-game menu knows which emulator it's over. */
 object NowPlaying {
-    fun set(context: Context, title: String, pkg: String, retroArch: Boolean) {
+    fun set(context: Context, title: String, pkg: String, retroArch: Boolean, gameKey: String? = null, platform: String? = null) {
         context.getSharedPreferences("lumen", Context.MODE_PRIVATE).edit()
-            .putString("np_title", title).putString("np_pkg", pkg).putBoolean("np_ra", retroArch).apply()
+            .putString("np_title", title).putString("np_pkg", pkg).putBoolean("np_ra", retroArch)
+            .putString("np_key", gameKey).putString("np_platform", platform).apply()
     }
+    fun gameKey(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_key", null)
+    fun platform(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_platform", null)
     fun clear(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).edit().remove("np_pkg").remove("np_title").apply()
     fun title(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_title", null)
     fun pkg(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_pkg", null)
@@ -127,6 +130,8 @@ enum class InGame(val label: String, val raOnly: Boolean = false, val rootOnly: 
     Shader("Next screen filter", raOnly = true),
     Reset("Restart game", raOnly = true),
     Perf("Performance", rootOnly = true),
+    StickSensitivity("Stick sensitivity", raOnly = true),
+    StickDeadZone("Stick dead zone", raOnly = true),
     Volume("Volume"),
     Brightness("Brightness", rootOnly = true),
     Screenshot("Screenshot", rootOnly = true),
@@ -144,13 +149,19 @@ class GameMenuActivity : ComponentActivity() {
     private var items: List<InGame> = emptyList()
     private var root = false
     private var lastMove = 0L
+    private var gameKey: String? = null
+    private var platform: String? = null
+    private var stick by mutableStateOf(io.github.emotionalleaves.lumen.input.StickSetting())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         system = SystemControls(this)
         root = Root.available()
         val ra = NowPlaying.retroArch(this)
+        gameKey = NowPlaying.gameKey(this); platform = NowPlaying.platform(this)
+        stick = io.github.emotionalleaves.lumen.input.StickSetting.decode(gameKey?.let { Prefs(this).stickFor(it) })
         items = InGame.entries.filter { (!it.raOnly || ra) && (!it.rootOnly || root) }
+            .filter { (it != InGame.StickSensitivity && it != InGame.StickDeadZone) || gameKey != null }
         volume = system.volume(); brightness = system.brightness()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -180,6 +191,8 @@ class GameMenuActivity : ComponentActivity() {
                             val f = i == index
                             val value = when (item) {
                                 InGame.Perf -> perf.label
+                                InGame.StickSensitivity -> io.github.emotionalleaves.lumen.input.Stick.label(stick.sensitivity, io.github.emotionalleaves.lumen.input.Stick.auto(platform).first)
+                                InGame.StickDeadZone -> io.github.emotionalleaves.lumen.input.Stick.label(stick.deadZone, io.github.emotionalleaves.lumen.input.Stick.auto(platform).second)
                                 InGame.Volume -> "${(volume * 100).toInt()}%"
                                 InGame.Brightness -> "${(brightness * 100).toInt()}%"
                                 else -> null
@@ -243,6 +256,16 @@ class GameMenuActivity : ComponentActivity() {
                 lifecycleScope.launch(Dispatchers.IO) { Root.applyPerf(m) }
                 note = "Performance: ${m.label}"; tick()
             }
+            InGame.StickSensitivity, InGame.StickDeadZone -> {
+                val key = gameKey ?: return
+                val S = io.github.emotionalleaves.lumen.input.Stick
+                val (aSens, aDead) = S.auto(platform)
+                stick = if (item == InGame.StickSensitivity) stick.copy(sensitivity = S.step(stick.sensitivity, dir, S.SENSITIVITY, aSens))
+                else stick.copy(deadZone = S.step(stick.deadZone, dir, S.DEAD_ZONE, aDead))
+                Prefs(this).setStickFor(key, stick.encode())
+                note = "Saved for this game. Applies the next time it starts."
+                tick()
+            }
             else -> {}
         }
     }
@@ -266,7 +289,7 @@ class GameMenuActivity : ComponentActivity() {
             InGame.Fps -> raAndResume("FPS_TOGGLE", "FPS display toggled")
             InGame.Shader -> raAndResume("SHADER_NEXT", "Next screen filter")
             InGame.Reset -> raAndResume("RESET", "Game restarted")
-            InGame.Perf, InGame.Volume, InGame.Brightness -> adjust(item, 1)
+            InGame.Perf, InGame.Volume, InGame.Brightness, InGame.StickSensitivity, InGame.StickDeadZone -> adjust(item, 1)
             InGame.Screenshot -> {
                 finish()
                 Thread {

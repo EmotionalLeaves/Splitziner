@@ -1142,7 +1142,11 @@ class MainActivity : ComponentActivity(), Effects {
             val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
             val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, path, uri?.toString() ?: path))
             // RetroArch keeps its own settings file (Lumen's preferences are added to it during setup).
-            if (player.isRetroArch && nav.rootAvailable) withContext(Dispatchers.IO) { setup.writeConfig(player.pkg); setup.mirrorBios(player.pkg) }
+            if (player.isRetroArch && nav.rootAvailable) withContext(Dispatchers.IO) {
+                // This game's stick sensitivity and dead zone (from the in-game menu, or Auto for its system).
+                val (sens, dead) = io.github.emotionalleaves.lumen.input.Stick.effective(io.github.emotionalleaves.lumen.input.StickSetting.decode(prefs.stickFor(game.key)), game.platform)
+                setup.writeConfig(player.pkg, io.github.emotionalleaves.lumen.input.Stick.retroArch(sens, dead)); setup.mirrorBios(player.pkg)
+            }
             else if (nav.rootAvailable) withContext(Dispatchers.IO) { setup.fixStandaloneControls(player.pkg) }?.let { launchSteps += "$it\n" }
             mark("RetroArch settings and BIOS")
             val intent = GameLauncher.toIntent(spec, if (player.args.contains("{file.uri}")) uri else null)
@@ -1192,7 +1196,7 @@ class MainActivity : ComponentActivity(), Effects {
                 sessionGame = game to player
                 if (player.isRetroArch) watchRetroArch(game, player)
                 if (resumeNext.remove(game.key) && player.isRetroArch && nav.rootAvailable) loadStateWhenReady(game)
-                NowPlaying.set(this@MainActivity, game.title, player.pkg, player.isRetroArch)
+                NowPlaying.set(this@MainActivity, game.title, player.pkg, player.isRetroArch, game.key, game.platform)
                 nav.lastLaunch = "${game.title} → ${player.name}" + (player.core?.let { " ($it core)" } ?: "")
             } catch (e: Exception) {
                 nav.launching = null

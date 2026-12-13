@@ -79,9 +79,12 @@ class RootedLaunchTest {
             assertTrue("the old Vulkan setting is still in RetroArch's settings", !cfg.contains("video_driver = \"vulkan\""))
             assertTrue("save states still load automatically", cfg.contains("savestate_auto_load = \"false\""))
             // Lumen's RetroArch tuning: no touch buttons over the game, and run-ahead for the light cores.
-            val runAhead = Root.run("cat '/data/media/0/Android/data/com.retroarch/files/config/Gambatte/Gambatte.cfg' 2>&1; ls -ln /data/media/0/Android/data/com.retroarch/files/config/ 2>&1 | head -5", 10).out
+            val runAhead = Root.run("cat /data/media/0/RetroArch/config/Gambatte/Gambatte.cfg /data/media/0/Android/data/com.retroarch/files/config/Gambatte/Gambatte.cfg 2>&1; ls -ln /data/media/0/RetroArch/config/Gambatte 2>&1 | head -3", 10).out
             log("retroarch tuning: overlay=" + cfg.lines().firstOrNull { it.startsWith("input_overlay_enable ") } + " ff=" + cfg.lines().firstOrNull { it.startsWith("fastforward_ratio") } + " runahead=" + runAhead.replace("\n", " | "))
             assertTrue("RetroArch's touch buttons are still on", cfg.contains("input_overlay_enable = \"false\""))
+            // The game's stick settings (Auto for this system) go into RetroArch when it starts.
+            log("stick: " + cfg.lines().filter { it.startsWith("input_analog_sensitivity") || it.startsWith("input_analog_deadzone") }.joinToString("; "))
+            assertTrue("stick dead zone not set for the game", cfg.contains("input_analog_deadzone = \"0.080000\""))
             assertTrue("no run-ahead override for Gambatte: $runAhead", runAhead.contains("run_ahead_enabled = \"true\""))
             // Retroid controller profiles: does this RetroArch already have them, and can Lumen add them?
             val before = Root.run("ls /data/data/$pkg/autoconfig/android 2>&1 | grep -i -c retroid_pocket_5; ls -d /data/data/$pkg/autoconfig 2>&1", 10).out.replace('\n', ' ')

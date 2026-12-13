@@ -156,6 +156,14 @@ class Prefs(context: Context) {
         get() = sp.getString("controllerStyle", null)
         set(v) = sp.edit().putString("controllerStyle", v).apply()
 
+    /** Each game's stick sensitivity and dead zone from the in-game menu (see StickSetting.encode); unset = Auto. */
+    fun stickFor(gameKey: String): String? = readMap("stick") { it.toString() }[gameKey]
+    fun setStickFor(gameKey: String, value: String) {
+        val m = readMap("stick") { it.toString() }.toMutableMap()
+        if (value == "a,a") m.remove(gameKey) else m[gameKey] = value
+        writeMap("stick", m)
+    }
+
     /** The Library's sort order, kept across restarts (Name when unset or unknown). */
     var sortMode: String
         get() = sp.getString("sortMode", "Name") ?: "Name"
