@@ -80,6 +80,8 @@ sealed interface LibTab {
     val label: String
     data class Games(val platform: String?, override val label: String) : LibTab
     data object Favorites : LibTab { override val label = "Favorites" }
+    /** Games you've played, most recent first: the quickest way back to something. */
+    data object Recent : LibTab { override val label = "Recent" }
     data object Tools : LibTab { override val label = "Lumen apps" }
     data class Apps(val filter: LibFilter, override val label: String = filter.label) : LibTab
 }
@@ -414,7 +416,8 @@ class Nav(private val fx: Effects) {
         val systems = vg.groupBy { it.platform }.keys.sortedBy { platformNames[it] ?: it }
             .map { LibTab.Games(it, platformNames[it] ?: it) }
         val fav = if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()
-        return listOf(LibTab.Games(null, "All games")) + fav + systems +
+        val recent = if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()
+        return listOf(LibTab.Games(null, "All games")) + recent + fav + systems +
             listOf(LibTab.Apps(LibFilter.All, "Apps")) + (if (apps.any { it.kind == Kind.Cloud }) listOf(LibTab.Apps(LibFilter.Cloud)) else emptyList()) +
             listOf(LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media), LibTab.Tools)
     }
@@ -438,7 +441,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (sortMode == SortMode.Name || sortMode == SortMode.Added) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
@@ -447,6 +450,7 @@ class Nav(private val fx: Effects) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
         is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
         LibTab.Favorites -> sortGames(visibleGames().filter { it.key in favorites }).map { LibItem.G(it) }
+        LibTab.Recent -> visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.map { LibItem.G(it) }
         LibTab.Tools -> Tool.entries.map { LibItem.T(it) }
     }
 

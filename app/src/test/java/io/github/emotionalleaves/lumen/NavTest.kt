@@ -514,6 +514,18 @@ class NavTest {
         assertFalse(nav.libSummary().contains("by "))
     }
 
+    @Test fun recentTabListsPlayedGamesNewestFirst() {
+        val a = g("Alpha", "snes"); val b = g("Bravo", "gba"); val c = g("Charlie", "gba")
+        nav.games = listOf(a, b, c)
+        assertFalse(io.github.emotionalleaves.lumen.ui.LibTab.Recent in nav.libTabs()) // nothing played yet
+        nav.lastUsed = mapOf(a.key to 100L, c.key to 300L)
+        val tabs = nav.libTabs()
+        assertEquals(io.github.emotionalleaves.lumen.ui.LibTab.Recent, tabs[1]) // right after All games
+        assertEquals(listOf(c, a), nav.libraryItems(io.github.emotionalleaves.lumen.ui.LibTab.Recent).map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
+        nav.lastUsed = mapOf(a.key to 500L, c.key to 300L)
+        assertEquals(listOf(a, c), nav.libraryItems(io.github.emotionalleaves.lumen.ui.LibTab.Recent).map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

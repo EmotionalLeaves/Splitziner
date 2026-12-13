@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.41.0
+- **Recent tab:** the Library now has a **Recent** tab right after All games, with the games you've played, newest first. Press L1/R1 once from All games to get back to what you were playing, without changing the sort.
+
 ## v3.40.0
 - **Library line:** under the Library tabs, a quiet line shows how many games are here, which one you're on and the sort order, for example "42 games · 7 of 42 · by name".
 - **Launch screen note:** when a game starts, a line under its name says what's opening it ("Starting in RetroArch"), "Continuing from your save" when you picked Continue, or that GameNative will download a PC game first.
