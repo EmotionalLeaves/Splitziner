@@ -98,8 +98,10 @@ class RetroArchLaunchTest {
             assertTrue("round $round: RetroArch isn't on screen ($top)", top.contains(pkg))
             assertTrue("round $round: the screen is black", bright > 30)
             // Back to Lumen, as when you leave a game, then start it again.
-            inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            Thread.sleep(2500)
+            // Lumen is a single-instance home screen, so just bring it back (no new window to wait for).
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            Thread.sleep(3500)
+            log("round $round back in Lumen: " + foreground())
         }
     }
 }
