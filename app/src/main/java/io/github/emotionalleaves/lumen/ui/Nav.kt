@@ -1,5 +1,6 @@
 package io.github.emotionalleaves.lumen.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +108,14 @@ fun surprisePick(games: List<Game>, lastUsed: Map<String, Long>, now: Long, prev
     return rested.ifEmpty { pool }.randomOrNull(rnd)
 }
 
+/** A file size the way people say it: "740 KB", "12.4 MB", "1.6 GB". */
+fun sizeText(bytes: Long): String {
+    val units = listOf("bytes", "KB", "MB", "GB", "TB")
+    var v = bytes.toDouble(); var u = 0
+    while (v >= 1024 && u < units.lastIndex) { v /= 1024; u++ }
+    return if (u == 0) "$bytes bytes" else if (v >= 100 || u == 1) "${v.roundToInt()} ${units[u]}" else "${"%.1f".format(java.util.Locale.US, v)} ${units[u]}"
+}
+
 /** Two weeks: long enough that a surprise feels like a rediscovery, short enough that small libraries still qualify. */
 const val SURPRISE_REST_MS = 14L * 24 * 3600 * 1000
 
@@ -116,7 +125,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Emulator, EmulatorForAll, Favorite, Hide, Delete }
+enum class GameAction { Play, Continue, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -137,6 +146,7 @@ sealed interface Overlay {
     data class CleanConfirm(val item: CleanupItem) : Overlay
     data class GetEmulator(val game: Game) : Overlay
     data class DeleteGame(val game: Game) : Overlay
+    data class GameInfo(val game: Game) : Overlay
     data object ReinstallConfirm : Overlay
     data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
@@ -556,6 +566,22 @@ class Nav(private val fx: Effects) {
 
     fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
 
+    /** Label and value rows for a game's Info card: where its file is, what plays it, and your history with it. */
+    fun gameInfo(game: Game, now: Long = System.currentTimeMillis()): List<Pair<String, String>> = buildList {
+        val pc = io.github.emotionalleaves.lumen.games.PcGames.isPc(game)
+        add("System" to systemName(game))
+        if (pc) add("Runs in" to "GameNative" + if (game.region != null) "  ·  not downloaded yet" else "")
+        else {
+            add("File" to game.fileName)
+            add("Folder" to game.path.substringBeforeLast('/', "").ifEmpty { "?" })
+            add("Emulator" to (chosenPlayer(game)?.second ?: "None installed"))
+        }
+        add("Play time" to (playTime[game.key]?.takeIf { it > 0 }?.let { hours(it) } ?: "Not played yet"))
+        lastUsed[game.key]?.let { add("Last played" to ago(it, now)) }
+        if (game.key in saveStates) add("Save state" to ago(saveStates.getValue(game.key), now))
+        firstSeen[game.key]?.takeIf { it > 0 }?.let { add("Found" to ago(it, now)) }
+    }
+
     fun gameActions(game: Game): List<GameAction> = GameAction.entries.filter {
         // Steam/Epic/GOG games belong to GameNative: no emulator choice, and GameNative uninstalls them.
         if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator && it != GameAction.EmulatorForAll
@@ -966,6 +992,7 @@ class Nav(private val fx: Effects) {
             is Overlay.GetEmulator -> confirmIndex = 0
             is Overlay.RestoreConfirm -> confirmIndex = 1
             is Overlay.DeleteGame -> confirmIndex = 1
+            is Overlay.GameInfo -> {}
             Overlay.ReinstallConfirm -> confirmIndex = 1
             is Overlay.WhatsNew -> {}
             is Overlay.Report -> {}
@@ -982,8 +1009,10 @@ class Nav(private val fx: Effects) {
             overlay = when (o) {
                 Overlay.Power, Overlay.Perf -> Overlay.Quick
                 is Overlay.Confirm -> Overlay.Power
+                is Overlay.GameInfo -> Overlay.GameMenu(o.game)
                 else -> null
             }
+            if (o is Overlay.GameInfo) menuIndex = gameActions(o.game).indexOf(GameAction.Info).coerceAtLeast(0)
             return
         }
         when (o) {
@@ -1039,6 +1068,10 @@ class Nav(private val fx: Effects) {
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
                 Pad.Confirm -> { overlay = null; if (confirmIndex == 0) { fx.sound(Sfx.Select); fx.reinstallEmulators() } else fx.sound(Sfx.Back) }
                 else -> {}
+            }
+            is Overlay.GameInfo -> if (p == Pad.Back || p == Pad.Confirm) {
+                fx.sound(Sfx.Back)
+                overlay = Overlay.GameMenu(o.game); menuIndex = gameActions(o.game).indexOf(GameAction.Info).coerceAtLeast(0)
             }
             is Overlay.DeleteGame -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
@@ -1123,6 +1156,7 @@ class Nav(private val fx: Effects) {
                             if (!on && libTab == LibTab.Favorites) { overlay = null; clampFocus() }
                         }
                         GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
+                        GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
                         GameAction.Hide -> {
                             hidden = hidden + o.game.key
                             fx.hiddenChanged(hidden)

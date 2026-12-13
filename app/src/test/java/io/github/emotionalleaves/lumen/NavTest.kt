@@ -526,6 +526,35 @@ class NavTest {
         assertEquals(listOf(a, c), nav.libraryItems(io.github.emotionalleaves.lumen.ui.LibTab.Recent).map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
     }
 
+    @Test fun gameInfoShowsFileFolderAndHistory() {
+        val game = io.github.emotionalleaves.lumen.games.Game("/storage/emulated/0/ROMs/gba/Golden Sun.gba", "gba", "Golden Sun", null, "Golden Sun.gba", 0L)
+        nav.games = listOf(game); nav.platformNames = mapOf("gba" to "GBA")
+        val now = 10L * 24 * 3600_000
+        nav.lastUsed = mapOf(game.key to now - 3600_000)
+        nav.playTime = mapOf(game.key to 90 * 60_000L)
+        val info = nav.gameInfo(game, now).toMap()
+        assertEquals("GBA", info["System"])
+        assertEquals("Golden Sun.gba", info["File"])
+        assertEquals("/storage/emulated/0/ROMs/gba", info["Folder"])
+        assertEquals("1 h 30 min", info["Play time"])
+        assertEquals("1 h ago", info["Last played"])
+        // Reached from the game's Options menu, and B goes back to that menu.
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Games(null, "All games"))
+        keys(Pad.Options)
+        nav.menuIndex = nav.gameActions(game).indexOf(io.github.emotionalleaves.lumen.ui.GameAction.Info)
+        keys(Pad.Confirm)
+        assertTrue(nav.overlay is Overlay.GameInfo)
+        keys(Pad.Back)
+        assertTrue(nav.overlay is Overlay.GameMenu)
+    }
+
+    @Test fun fileSizesReadNaturally() {
+        assertEquals("512 bytes", io.github.emotionalleaves.lumen.ui.sizeText(512))
+        assertEquals("740 KB", io.github.emotionalleaves.lumen.ui.sizeText(740 * 1024L))
+        assertEquals("12.4 MB", io.github.emotionalleaves.lumen.ui.sizeText((12.4 * 1024 * 1024).toLong()))
+        assertEquals("1.6 GB", io.github.emotionalleaves.lumen.ui.sizeText((1.6 * 1024 * 1024 * 1024).toLong()))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

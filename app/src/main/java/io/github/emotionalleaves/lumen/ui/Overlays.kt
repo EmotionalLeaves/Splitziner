@@ -182,6 +182,27 @@ fun LumenApp(nav: Nav) {
                     Pill("Cancel", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
                 }
             }
+            is Overlay.GameInfo -> CenterPanel(dims) {
+                Text(o.game.title, color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(dims.gap * 0.8f))
+                // The file size is read off the main thread (SD cards can be slow).
+                val size = androidx.compose.runtime.produceState<String?>(null, o.game.path) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { java.io.File(o.game.path).length().takeIf { it > 0 } }.getOrNull()
+                            ?.let { sizeText(it) }
+                    }
+                }
+                val rows = nav.gameInfo(o.game).toMutableList()
+                size.value?.let { s -> rows.add(rows.indexOfFirst { it.first == "Folder" } + 1, "Size" to s) }
+                rows.forEach { (k, v) ->
+                    Row(Modifier.padding(vertical = 2.dp)) {
+                        Text(k, color = InkFaint, fontSize = dims.sp(0.032f), modifier = Modifier.width(dims.w * 0.12f))
+                        Text(v, color = Ink, fontSize = dims.sp(0.032f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Spacer(Modifier.height(dims.gap))
+                Text("A or B goes back", color = InkSoft, fontSize = dims.sp(0.028f))
+            }
             is Overlay.DeleteGame -> CenterPanel(dims) {
                 Text("Delete ${o.game.title}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text("The game file is removed from this device" + (if (o.game.fileName.substringAfterLast('.').lowercase() in setOf("cue", "gdi", "m3u")) ", with all its disc tracks" else "") +
@@ -489,6 +510,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 )
                 GameAction.EmulatorForAll -> MenuRow(Icons.Rounded.DoneAll, "Use it for every ${nav.systemName(game)} game", f, dims, onClick = click)
                 GameAction.Favorite -> MenuRow(Icons.Rounded.Star, if (game.key in nav.favorites) "Remove from Favorites" else "Add to Favorites", f, dims, onClick = click)
+                GameAction.Info -> MenuRow(Icons.Rounded.Info, "Game info", f, dims, sub = "File, folder, size and play history", onClick = click)
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
                 GameAction.Delete -> MenuRow(Icons.Rounded.Delete, "Delete game", f, dims, onClick = click)
             }

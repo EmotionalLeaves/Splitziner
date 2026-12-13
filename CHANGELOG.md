@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.42.0
+- **Game info:** press X on a game and choose **Game info** to see its file name, the folder it's in, its size, which emulator plays it, your play time, when you last played, when your save state was made and when Lumen found it. B goes back to the menu.
+
 ## v3.41.0
 - **Recent tab:** the Library now has a **Recent** tab right after All games, with the games you've played, newest first. Press L1/R1 once from All games to get back to what you were playing, without changing the sort.
 
