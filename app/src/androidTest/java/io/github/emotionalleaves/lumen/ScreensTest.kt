@@ -230,6 +230,9 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 6)
         key(KeyEvent.KEYCODE_BUTTON_A)
         shot("16-search")
+        // A query that matches a game, a setting and an action, to see mixed results.
+        inst.runOnMainSync { act.nav.keyboard.reset("s") }
+        shot("16b-search-mixed")
         key(KeyEvent.KEYCODE_BACK)
         key(KeyEvent.KEYCODE_DPAD_UP)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
