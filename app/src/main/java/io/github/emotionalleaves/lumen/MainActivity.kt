@@ -242,6 +242,7 @@ class MainActivity : ComponentActivity(), Effects {
         refreshSystemState()
         val access = library.hasFileAccess()
         if (access != nav.fileAccess || System.currentTimeMillis() - lastScanAt > 3 * 60_000) { nav.fileAccess = access; rescanGames(quiet = true) }
+        else refreshPcGames()
         val perf = nav.settings.homePerf
         lifecycleScope.launch(Dispatchers.IO) {
             if (Root.available()) {
@@ -400,6 +401,25 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
+
+    /**
+     * Back from GameNative (signed in, installed or removed a game): re-read its library, which is quick,
+     * and swap Lumen's Steam/Epic/GOG entries without rescanning every ROM folder.
+     */
+    private fun refreshPcGames() {
+        if ("app.gamenative" !in installed() || !nav.rootAvailable) return
+        lifecycleScope.launch {
+            val pc = withContext(Dispatchers.IO) { runCatching { io.github.emotionalleaves.lumen.games.PcGames.read(this@MainActivity) }.getOrNull() } ?: return@launch
+            val others = nav.games.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }
+            val old = nav.games.filter { io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }
+            if (old.map { it.path to it.region } != pc.map { it.path to it.region }) {
+                val newlyInstalled = pc.count { g -> g.region == null && old.any { it.path == g.path && it.region != null } }
+                nav.games = (others + pc).sortedBy { it.title.lowercase() }
+                if (newlyInstalled > 0) nav.toast = "$newlyInstalled PC game${if (newlyInstalled == 1) "" else "s"} ready to play"
+                prefetchArt(pc)
+            }
+        }
+    }
 
     /** Steam/Epic/GOG games run in GameNative: Lumen hands it the game (GameNative downloads it first if needed). */
     private fun launchPcGame(game: Game) {

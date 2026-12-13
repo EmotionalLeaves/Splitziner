@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.30.0
+- Back from GameNative (after signing in, or installing or removing a game), Lumen re-reads your Steam, Epic and GOG library right away, without rescanning every ROM folder, and says when a game just finished installing.
+- PC games that aren't downloaded yet show a "Not installed" label on their tiles and are dimmed, so you can tell at a glance what's ready to play.
+
 ## v3.29.2
 - **Fixed: cores Lumen installed didn't appear in RetroArch's Load Core list** until you used "Install or Restore a Core". RetroArch keeps a cache of its cores and ignores ones added from outside, so Lumen now clears that cache whenever it adds cores (and before a game if any core is newer), and RetroArch rebuilds it with every core.
 

@@ -127,7 +127,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                                 is LibItem.T -> { ToolTile(item.tool, f, cell, dims); item.tool.label }
                                 is LibItem.G -> {
                                     Box {
-                                        GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), f, cell, dims.corner, fit = true)
+                                        GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), f, cell, dims.corner, fit = true, note = item.game.region.takeIf { io.github.emotionalleaves.lumen.games.PcGames.isPc(item.game) })
                                         if (item.game.key in nav.favorites) androidx.compose.material3.Icon(
                                             androidx.compose.material.icons.Icons.Rounded.Star, "Favorite", tint = Color(0xFFFFD45C),
                                             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(dims.h * 0.045f),
