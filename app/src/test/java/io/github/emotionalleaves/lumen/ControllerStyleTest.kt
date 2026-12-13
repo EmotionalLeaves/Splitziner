@@ -70,4 +70,18 @@ class ControllerStyleTest {
         assertEquals("Retro mode  ·  B confirms (bottom)  ·  swapped", io.github.emotionalleaves.lumen.ui.buttonsValue(ControllerStyle.Retro, true))
         assertEquals("A confirms", io.github.emotionalleaves.lumen.ui.buttonsValue(ControllerStyle.Other, false))
     }
+
+    @Test fun retroArchIsTunedOnceAndOnlyWhereYouHaventChangedIt() {
+        val cfg = "input_overlay_enable = \"true\"\nfastforward_ratio = \"0.000000\"\nnotification_show_remap_load = \"false\"\n"
+        val t = EmulatorSetup.tunedSettings(cfg, emptySet())
+        assertEquals("false", t["input_overlay_enable"])                  // touch buttons off
+        assertEquals("4.000000", t["fastforward_ratio"])
+        assertEquals("true", t["input_overlay_hide_when_gamepad_connected"]) // missing from the file: set
+        assertNull(t["notification_show_remap_load"])                    // not at RetroArch's default: left as it is
+        // Changed by you: left alone.
+        assertTrue(EmulatorSetup.tunedSettings("fastforward_ratio = \"2.000000\"\n", emptySet())["fastforward_ratio"] == null)
+        // Tuned before: never touched again, whatever it says now.
+        assertTrue(EmulatorSetup.tunedSettings(cfg, setOf("input_overlay_enable"))["input_overlay_enable"] == null)
+        assertTrue(EmulatorSetup.RUN_AHEAD_OVERRIDE.contains("run_ahead_frames = \"1\""))
+    }
 }

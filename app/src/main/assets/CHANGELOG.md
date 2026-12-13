@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.58.0
+- **Most popular sort:** press Select in the Library until it says "Most popular". The best-known games come first: Super Mario World, Chrono Trigger, Pokémon FireRed and the like. Popularity is how many Wikipedia languages have an article about the game, from Wikidata (free to use), for about 57,000 console games and 8,000 Steam games. It's built into the app, so it works offline. Games it doesn't know (ROM hacks, homebrew) come after, by name. Game info shows a game's score.
+- **RetroArch tuned for the Retroid:** RetroArch's on-screen touch buttons no longer cover the game (the Retroid has real buttons), fast-forward runs at 4x instead of as fast as possible, and there are fewer pop-ups when a game starts. Each setting is set once, and only if it's still at RetroArch's default, so anything you've changed stays yours.
+- **Less input lag on retro systems:** run-ahead (one frame) is turned on for the light cores, Snes9x, Genesis Plus GX, Mesen, FCEUmm, Nestopia, Gambatte, SameBoy, PicoDrive, SMS Plus GX and Beetle PCE Fast, as RetroArch per-core settings, only where you don't already have your own.
+
 ## v3.57.0
 - **More box art found:** when online, Lumen now also finds art for ROMs that aren't named exactly the way the libretro art library names them. "Super Mario World.sfc" finds "Super Mario World (USA)", and spelling, punctuation and region tags don't matter. Lumen fetches the library's list of pictures once per system (from its GitHub mirror), keeps it for a month, and prefers USA, then World, Europe and Japan art, never betas or demos.
 - **A cover for every game:** games with no art anywhere (ROM hacks, homebrew, or while offline) get a cover drawn for them instead of a plain tile: their system's colour, the system name on a band, a big initial and the title. Every game has a picture, even with no internet.

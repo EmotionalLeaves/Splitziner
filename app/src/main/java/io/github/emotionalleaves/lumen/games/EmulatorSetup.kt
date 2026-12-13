@@ -84,6 +84,37 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
                 "menu_swap_ok_cancel_buttons" to io.github.emotionalleaves.lumen.input.ButtonLabels.retroArchSwapOk(style, swap).toString(),
             )
 
+        /**
+         * RetroArch settings tuned for the Retroid: key to (RetroArch's own default, Lumen's value). Each is set once
+         * per RetroArch install, and only while it's still at RetroArch's default, so anything you change stays.
+         * Defaults from RetroArch's source (config.def.h, configuration.c).
+         */
+        val TUNED = linkedMapOf(
+            // On phones RetroArch draws touch buttons over the game; the Retroid has real ones.
+            "input_overlay_enable" to ("true" to "false"),
+            "input_overlay_hide_when_gamepad_connected" to ("false" to "true"),
+            // Fast-forward at 4x instead of "as fast as possible", which makes games hard to follow.
+            "fastforward_ratio" to ("0.000000" to "4.000000"),
+            // Fewer pop-ups when a game starts.
+            "notification_show_remap_load" to ("true" to "false"),
+            "notification_show_config_override_load" to ("true" to "false"),
+        )
+
+        /** The tuned settings to write now, given the current file and the keys already tuned before. */
+        fun tunedSettings(existing: String, alreadyTuned: Set<String>): Map<String, String> = TUNED.filterKeys { it !in alreadyTuned }
+            .filter { (k, v) ->
+                val cur = Regex("""(?m)^\s*${Regex.escape(k)}\s*=\s*"([^"]*)"""").find(existing)?.groupValues?.get(1)
+                cur == null || cur == v.first || cur.toDoubleOrNull()?.let { n -> v.first.toDoubleOrNull() == n } == true
+            }.mapValues { it.value.second }
+
+        /**
+         * Run-ahead (one frame) for the light 8- and 16-bit cores: removes a frame of input lag, which the Retroid's
+         * Snapdragon 865 runs easily. Written as RetroArch per-core overrides (config/<core>/<core>.cfg), only where
+         * no override exists yet. Core names from libretro-core-info.
+         */
+        val RUN_AHEAD_CORES = listOf("Snes9x", "Genesis Plus GX", "Mesen", "FCEUmm", "Nestopia", "Gambatte", "SameBoy", "PicoDrive", "SMS Plus GX", "Beetle PCE Fast")
+        const val RUN_AHEAD_OVERRIDE = "run_ahead_enabled = \"true\"\nrun_ahead_frames = \"1\"\nrun_ahead_secondary_instance = \"true\"\n"
+
         /** RetroArch's official Pocket 5 profiles (Retro and Xbox mode), bundled in Lumen's assets/autoconfig. */
         val PAD_PROFILES = listOf("Retroid_Pocket_5.cfg", "Retroid_Pocket_5_Xbox.cfg")
 
@@ -119,11 +150,18 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val style = io.github.emotionalleaves.lumen.input.ButtonLabels.style
         val swap = runCatching { io.github.emotionalleaves.lumen.data.Prefs(context).settings().nintendoLayout }.getOrDefault(false)
         if (style != io.github.emotionalleaves.lumen.input.ControllerStyle.Other) installPadProfiles(pkg, existing)
-        val want = configText(existing, safeMode(pkg), controlSettings(style, swap))
-        if (want.lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) return true
+        val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
+        val tunedBefore = TUNED.keys.filter { prefs.flag("tuned_${pkg}_$it") }.toSet()
+        val tuned = tunedSettings(existing, tunedBefore)
+        val want = configText(existing, safeMode(pkg), controlSettings(style, swap) + tuned)
+        installRunAhead(pkg, existing)
+        // Every tuned key is looked at once: set now, or left alone for good because you'd already changed it.
+        fun markTuned() = TUNED.keys.forEach { prefs.setFlag("tuned_${pkg}_$it") }
+        if (want.lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) { markTuned(); return true }
         val tmp = File(context.cacheDir, "retroarch.cfg").apply { writeText(want) }
         val ok = Root.run("cat '${tmp.absolutePath}' > '$path'").ok
         tmp.delete()
+        if (ok) markTuned()
         return ok
     }
 
@@ -171,6 +209,22 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             path.takeIf { ok }
         }
         return if (changed.isEmpty()) null else "$name buttons set for ${style.label} mode"
+    }
+
+    /** Adds the run-ahead overrides (see [RUN_AHEAD_CORES]) once per core, where RetroArch has none yet (root). */
+    private fun installRunAhead(pkg: String, config: String) {
+        val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
+        val todo = RUN_AHEAD_CORES.filter { !prefs.flag("runahead_${pkg}_$it") }
+        if (todo.isEmpty()) return
+        val set = Regex("""(?m)^rgui_config_directory\s*=\s*"([^"]*)"""").find(config)?.groupValues?.get(1)
+        val dir = rootPath(set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") } ?: "/storage/emulated/0/Android/data/$pkg/files/config")
+        val tmp = File(context.cacheDir, "runahead.cfg").apply { writeText(RUN_AHEAD_OVERRIDE) }
+        val owner = rootPath("/storage/emulated/0/Android/data/$pkg")
+        val cmds = todo.joinToString("; ") { core -> "mkdir -p '$dir/$core' && [ -e '$dir/$core/$core.cfg' ] || cp '${tmp.absolutePath}' '$dir/$core/$core.cfg'" }
+        // Files must belong to RetroArch, or it can't read them.
+        val ok = Root.run("$cmds; o=\$(stat -c %u:%g '$owner' 2>/dev/null) && chown -R \$o '$dir' 2>/dev/null; chmod -R a+rX '$dir' 2>/dev/null; true", 15).ok
+        tmp.delete()
+        if (ok) todo.forEach { prefs.setFlag("runahead_${pkg}_$it") }
     }
 
     /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */
