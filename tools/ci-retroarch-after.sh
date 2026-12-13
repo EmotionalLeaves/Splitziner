@@ -29,6 +29,15 @@ echo "-- UDP sockets (55355 = D86B):"; adb shell "cat /proc/net/udp /proc/net/ud
 adb logcat -c
 timeout 10 adb shell "echo -n SAVE_STATE | timeout 3 toybox nc -u -w 1 127.0.0.1 55355 </dev/null" || echo "(nc timed out)"; sleep 3
 echo "-- after shell SAVE_STATE:"; adb logcat -d | grep -E 'RetroArch' | grep -iE 'state|command|network' | cut -c33-200 | head -10
+echo "== hotkey variants (which key press does RetroArch notice?)"
+launch 3-for-hotkeys
+sleep 2
+for v in "keyevent KEYCODE_F2" "keyevent --longpress KEYCODE_F2" "keyevent --duration 300 KEYCODE_F2" "keyboard keyevent --longpress KEYCODE_F2" "gamepad keyevent KEYCODE_F2"; do
+  adb logcat -c
+  timeout 10 adb shell "input $v" 2>&1 | head -2
+  sleep 3
+  if adb logcat -d | grep -E 'RetroArch' | grep -qiE 'sav(ed|ing) state|state.*slot'; then echo "HOTKEY [$v]: WORKS"; else echo "HOTKEY [$v]: no reaction"; fi
+done
 echo "== reinstall RetroArch with Lumen's reinstall script (as Settings → Reinstall emulators does)"
 adb shell 'stat -c %Y /data/data/com.retroarch; ls /data/data/com.retroarch/cores | head -3'
 adb push app/src/main/assets/reinstall-emulator.sh /data/local/tmp/re.sh
