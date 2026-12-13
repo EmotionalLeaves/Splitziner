@@ -619,6 +619,14 @@ class NavTest {
         println("PERF library x20: ${(System.nanoTime() - t2) / 1_000_000} ms")
     }
 
+    @Test fun newGamesAreAnnouncedByName() {
+        fun text(vararg names: String) = io.github.emotionalleaves.lumen.ui.newGamesText(names.map { g(it, "gba") })
+        assertNull(text())
+        assertEquals("New: Golden Sun", text("Golden Sun"))
+        assertEquals("New: Golden Sun and Advance Wars", text("Golden Sun", "Advance Wars"))
+        assertEquals("3 new games, like Golden Sun", text("Golden Sun", "Advance Wars", "F-Zero"))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

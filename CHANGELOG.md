@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.48.0
+- **New games are announced:** when you copy games onto the device and come back to Lumen, it tells you what it found, for example "New: Golden Sun" or "3 new games, like Golden Sun". A rescan from Settings also says how many are new.
+
 ## v3.47.0
 - **Faster Search with big libraries:** Lumen now cleans up each game's name once instead of on every key press, and reuses results while nothing changes. With 6,000 games, each letter takes about a quarter of the time it did, so typing keeps up on the handheld.
 

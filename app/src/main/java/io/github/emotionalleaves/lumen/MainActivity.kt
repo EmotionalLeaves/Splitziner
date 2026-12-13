@@ -932,14 +932,18 @@ class MainActivity : ComponentActivity(), Effects {
                     (if ("app.gamenative" in installed()) runCatching { io.github.emotionalleaves.lumen.games.PcGames.read(this@MainActivity) }.getOrDefault(emptyList()) else emptyList())
             }
             lastScanAt = System.currentTimeMillis()
+            val before = withContext(Dispatchers.IO) { prefs.firstSeen() }
             nav.firstSeen = withContext(Dispatchers.IO) { prefs.noteSeen(found.map { it.key }, System.currentTimeMillis()) }
+            // Games that just appeared (not on Lumen's very first scan, when everything is "new").
+            val fresh = if (before.isEmpty()) emptyList() else found.filter { it.key !in before }
             nav.games = found
             nav.searchedPlaces = library.searched
             nav.romFolders = library.folders.map { it.dir.absolutePath.removePrefix("/storage/emulated/0/") }.distinct()
             nav.fileAccess = library.hasFileAccess()
             nav.gamesScanning = false
             nav.clampFocus()
-            if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games"
+            if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games" + if (fresh.isNotEmpty()) ", ${fresh.size} new" else ""
+            else io.github.emotionalleaves.lumen.ui.newGamesText(fresh)?.let { nav.toast = it }
             prefetchArt(found)
             maybeAutoSetup(found)
             maybeAutoBackup()

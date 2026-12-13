@@ -119,6 +119,14 @@ fun launchTip(rootAvailable: Boolean, gameMenu: Boolean, isRetroArch: Boolean, s
     else -> null
 }
 
+/** What to say when a scan turns up games that weren't there before ("New: Golden Sun"), or null for none. */
+fun newGamesText(fresh: List<Game>): String? = when (fresh.size) {
+    0 -> null
+    1 -> "New: ${fresh[0].title}"
+    2 -> "New: ${fresh[0].title} and ${fresh[1].title}"
+    else -> "${fresh.size} new games, like ${fresh[0].title}"
+}
+
 /** A file size the way people say it: "740 KB", "12.4 MB", "1.6 GB". */
 fun sizeText(bytes: Long): String {
     val units = listOf("bytes", "KB", "MB", "GB", "TB")
