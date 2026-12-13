@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.21.0
+- **Box art without internet.** Lumen now finds art already on your device: images next to your games (a same-name picture, or media, boxart, covers or Imgs folders), RetroArch's downloaded thumbnails (copied out of RetroArch's hidden folder with root) and ES-DE's media, before ever trying to download.
+- Fixed: with no connection, Lumen used to decide a game had no art and not look again for a week. Now a game is only marked as having no art when the art library actually says so, and nothing is tried while offline.
+- Game files shows the same short system names as the Library.
+
 ## v3.20.0
 - **New Lumen app: Game files.** See how many games each system has and how much space they take, biggest first.
 - **Sort loose games:** games lying outside a system folder (in Download, say) are moved into the right system's folder in one press. Disc games keep their track files together.

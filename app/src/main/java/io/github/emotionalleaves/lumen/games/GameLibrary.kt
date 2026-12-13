@@ -12,7 +12,22 @@ import java.util.concurrent.ConcurrentHashMap
 class GameLibrary(private val context: Context) {
     val platforms: Platforms = Platforms(context.assets.open("platforms.json").bufferedReader().readText())
     private val scanner = GameScanner(platforms)
-    val art = ArtStore(File(context.filesDir, "art"), { esdeMediaDirs() })
+    val art = ArtStore(File(context.filesDir, "art"), { esdeMediaDirs() }).apply {
+        thumbnailRoots = { storageRoots().flatMap { listOf(File(it, "RetroArch/thumbnails"), File(it, "retroarch/thumbnails")) }.filter { it.isDirectory } + raThumbMirror() }
+        online = { this@GameLibrary.online() }
+    }
+
+    /** RetroArch's own thumbnails folder sits in its hidden Android/data; with root, Lumen keeps a readable copy. */
+    private fun raThumbMirror(): List<File> = File(context.filesDir, "ra-thumbnails").takeIf { it.isDirectory }?.let { listOf(it) } ?: emptyList()
+
+    /** With root: copies RetroArch's downloaded thumbnails where Lumen can read them (offline box art). */
+    fun mirrorRetroArchThumbnails() {
+        if (!Root.available()) return
+        val dst = File(context.filesDir, "ra-thumbnails").apply { mkdirs() }
+        val uid = context.applicationInfo.uid
+        Root.run("for p in com.retroarch.aarch64 com.retroarch; do s=/data/media/0/Android/data/\$p/files/thumbnails; [ -d \$s ] && cp -rn \$s/. '${dst.absolutePath}'/ 2>/dev/null; done; " +
+            "chown -R $uid:$uid '${dst.absolutePath}'; restorecon -R '${dst.absolutePath}' 2>/dev/null; true", 120)
+    }
     private val coresCache = ConcurrentHashMap<String, Set<String>>()
 
     @Volatile var folders: List<RomFolder> = emptyList(); private set

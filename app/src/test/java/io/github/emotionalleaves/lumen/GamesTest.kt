@@ -249,6 +249,28 @@ class GamesTest {
         assertEquals(0, File(roms, "psx").list()!!.size)
     }
 
+    @Test fun boxArtKeptNextToGamesIsFoundOffline() {
+        val dir = Files.createTempDirectory("roms").toFile()
+        val rom = File(dir, "Tetris (World).gb").apply { writeText("x") }
+        assertNull(ArtStore.localNextToGame(rom, "Tetris (World)", ArtKind.Box))
+        File(dir, "media/covers").mkdirs()
+        val cover = File(dir, "media/covers/Tetris (World).png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        assertEquals(cover, ArtStore.localNextToGame(rom, "Tetris (World)", ArtKind.Box))
+        val same = File(dir, "Tetris (World).jpg").apply { writeBytes(byteArrayOf(1)) }
+        assertEquals(same, ArtStore.localNextToGame(rom, "Tetris (World)", ArtKind.Box)) // a same-name image wins
+        assertNull(ArtStore.localNextToGame(rom, "Tetris (World)", ArtKind.Snap))
+    }
+
+    @Test fun offlineArtIsNeverMarkedMissing() {
+        val cache = Files.createTempDirectory("art").toFile()
+        val store = ArtStore(cache, { emptyList() })
+        store.online = { false }
+        val game = Game("/nope/Tetris (World).gb", "gb", "Tetris", "World", "Tetris (World).gb", 0)
+        val p = Platforms(File("src/main/assets/platforms.json").readText())
+        assertFalse(store.ensure(game, p["gb"], ArtKind.Box))
+        assertTrue(cache.walkTopDown().none { it.name.endsWith(".miss2") })
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

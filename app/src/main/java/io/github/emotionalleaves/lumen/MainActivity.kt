@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity(), Effects {
     override fun loadFileStats() {
         lifecycleScope.launch {
             val games = nav.games
-            val stats = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.GameFiles.stats(games) { id -> library.platforms[id]?.name ?: id } }
+            val stats = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.GameFiles.stats(games) { id -> nav.platformNames[id] ?: library.platforms[id]?.name ?: id } }
             nav.fileStats = stats
             nav.looseGames = library.loose.size
         }
@@ -706,6 +706,7 @@ class MainActivity : ComponentActivity(), Effects {
             maybeAutoSetup(found)
             maybeAutoBackup()
             installBundledCores()
+            lifecycleScope.launch(Dispatchers.IO) { library.mirrorRetroArchThumbnails() }
         }
     }
 

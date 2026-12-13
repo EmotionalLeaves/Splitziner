@@ -20,6 +20,11 @@ enum class ArtKind(val folder: String, val libretro: String) {
  * downloaded twice.
  */
 class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<File>, var downloads: Boolean = true) {
+    /** Thumbnail folders RetroArch keeps (its "thumbnails" folder), searched before going online. */
+    var thumbnailRoots: () -> List<File> = { emptyList() }
+    /** Whether there's an internet connection right now; offline, nothing is downloaded or marked missing. */
+    var online: () -> Boolean = { true }
+
     private val memory = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
@@ -41,11 +46,19 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
     private fun memKey(g: Game, k: ArtKind) = "${k.name}:${g.path}"
 
     private fun find(game: Game, platform: Platform?, kind: ArtKind): File? {
+        // 0. Art kept next to the games (a same-name image, or media / boxart / covers folders).
+        localNextToGame(File(game.path), game.setName, kind)?.let { return it }
         // 1. ES-DE's own scraped media, if the person uses ES-DE too.
         for (media in esdeMedia()) {
             val dirName = File(game.path).parentFile?.name ?: continue
             for (ext in listOf("png", "jpg")) {
                 File(media, "$dirName/${kind.folder}/${game.setName}.$ext").takeIf { it.isFile }?.let { return it }
+            }
+        }
+        // 1b. RetroArch's downloaded thumbnails.
+        platform?.libretro?.let { sys ->
+            for (root in thumbnailRoots()) for (name in libretroNames(game)) {
+                File(root, "$sys/${kind.libretro}/${libretroSafe(name)}.png").takeIf { it.isFile }?.let { return it }
             }
         }
         // 2. Lumen's own cache, then the libretro thumbnail library.
@@ -55,28 +68,37 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         val miss = File(dir, safe(game.setName) + ".miss2") // ".miss" files from before the GitHub mirror are ignored
         if (miss.isFile && System.currentTimeMillis() - miss.lastModified() < WEEK) return null
         val system = platform?.libretro ?: return null
-        if (!downloads) return null
+        if (!downloads || !online()) return null
+        var definite = true
         for (name in libretroNames(game)) {
-            for (url in libretroUrls(system, kind, name)) if (download(url, hit)) return hit
+            for (url in libretroUrls(system, kind, name)) when (download(url, hit)) {
+                Fetch.Got -> return hit
+                Fetch.Failed -> definite = false
+                Fetch.NotThere -> {}
+            }
         }
-        runCatching { miss.writeText("") ; miss.setLastModified(System.currentTimeMillis()) }
+        // Remember the miss only when the library really answered "not there", never for a dropped connection.
+        if (definite) runCatching { miss.writeText(""); miss.setLastModified(System.currentTimeMillis()) }
         return null
     }
 
     /** The last download problem, for diagnosing art that never shows up. */
     @Volatile var lastError: String? = null
 
-    private fun download(url: String, to: File): Boolean = runCatching {
+    private enum class Fetch { Got, NotThere, Failed }
+
+    private fun download(url: String, to: File): Fetch = runCatching {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 6000; readTimeout = 10000; instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Lumen/3 (Android game launcher; +https://github.com/EmotionalLeaves/Splitziner)")
             setRequestProperty("Accept", "image/png,image/*")
         }
-        if (c.responseCode != 200) { lastError = "HTTP ${c.responseCode} for $url"; return false }
+        val code = c.responseCode
+        if (code != 200) { lastError = "HTTP $code for $url"; return if (code == 404) Fetch.NotThere else Fetch.Failed }
         val tmp = File(to.parentFile, to.name + ".part")
         c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }
-        tmp.length() > 0 && tmp.renameTo(to)
-    }.getOrElse { lastError = "${it.javaClass.simpleName}: ${it.message} for $url"; false }
+        if (tmp.length() > 0 && tmp.renameTo(to)) Fetch.Got else Fetch.Failed
+    }.getOrElse { lastError = "${it.javaClass.simpleName}: ${it.message} for $url"; Fetch.Failed }
 
     private fun decode(f: File, maxSize: Int): ImageBitmap? = runCatching {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -87,6 +109,24 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
     }.getOrNull()
 
     companion object {
+        /** Folders next to ROMs where other frontends and scrapers keep images, per kind. */
+        private val LOCAL_FOLDERS = mapOf(
+            ArtKind.Box to listOf("media/covers", "media/boxart", "media/box2dfront", "media/images", "boxart", "covers", "images", "Imgs", "box2dfront"),
+            ArtKind.Snap to listOf("media/screenshots", "media/snaps", "snaps", "screenshots", "snap"),
+        )
+
+        fun localNextToGame(rom: File, setName: String, kind: ArtKind): File? {
+            val dir = rom.parentFile ?: return null
+            val names = listOf(setName, rom.name).distinct()
+            val folders = (if (kind == ArtKind.Box) listOf("") else emptyList()) + LOCAL_FOLDERS.getValue(kind)
+            for (f in folders) {
+                val d = if (f.isEmpty()) dir else File(dir, f)
+                if (f.isNotEmpty() && !d.isDirectory) continue
+                for (n in names) for (ext in listOf("png", "jpg", "jpeg", "webp")) File(d, "$n.$ext").takeIf { it.isFile && it.length() > 0 }?.let { return it }
+            }
+            return null
+        }
+
         private const val WEEK = 7L * 24 * 3600 * 1000
 
         private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").take(150)
