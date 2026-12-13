@@ -103,7 +103,9 @@ sealed interface SearchHit {
  * previous surprise is skipped so pressing it again always shows something different.
  */
 fun surprisePick(games: List<Game>, lastUsed: Map<String, Long>, now: Long, previous: String?, rnd: kotlin.random.Random): Game? {
-    val pool = games.filter { it.key != previous }.ifEmpty { games }
+    // Only games that start right away: not PC games GameNative still has to download.
+    val ready = games.filter { !notDownloaded(it) }
+    val pool = ready.filter { it.key != previous }.ifEmpty { ready }
     val rested = pool.filter { (lastUsed[it.key] ?: 0L) < now - SURPRISE_REST_MS }
     return rested.ifEmpty { pool }.randomOrNull(rnd)
 }
@@ -134,6 +136,9 @@ fun sizeText(bytes: Long): String {
     while (v >= 1024 && u < units.lastIndex) { v /= 1024; u++ }
     return if (u == 0) "$bytes bytes" else if (v >= 100 || u == 1) "${v.roundToInt()} ${units[u]}" else "${"%.1f".format(java.util.Locale.US, v)} ${units[u]}"
 }
+
+/** A Steam/Epic/GOG game you own but GameNative hasn't downloaded (its region field carries that note). */
+fun notDownloaded(g: Game) = io.github.emotionalleaves.lumen.games.PcGames.isPc(g) && g.region != null
 
 /** Two weeks: long enough that a surprise feels like a rediscovery, short enough that small libraries still qualify. */
 const val SURPRISE_REST_MS = 14L * 24 * 3600 * 1000
@@ -352,7 +357,7 @@ class Nav(private val fx: Effects) {
     /** "New" for games added in the last 3 days that haven't been played yet. */
     fun badgeFor(g: Game): String? {
         val t = firstSeen[g.key] ?: return null
-        return if (t > 0 && System.currentTimeMillis() - t < NEW_FOR_MS && g.key !in lastUsed) "New" else null
+        return if (t > 0 && System.currentTimeMillis() - t < NEW_FOR_MS && g.key !in lastUsed && !notDownloaded(g)) "New" else null
     }
 
     var screen by mutableStateOf(Screen.Home)

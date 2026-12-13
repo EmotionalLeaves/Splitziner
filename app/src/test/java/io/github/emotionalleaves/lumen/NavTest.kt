@@ -662,6 +662,17 @@ class NavTest {
         assertEquals(tab, nav.libTab)
     }
 
+    @Test fun steamGamesNotDownloadedArentSurprisesOrNew() {
+        val owned = io.github.emotionalleaves.lumen.games.Game(io.github.emotionalleaves.lumen.games.PcGames.runUri("steam", "1"), "steam", "Big Game", "not installed", "1", 0L)
+        val installed = owned.copy(path = io.github.emotionalleaves.lumen.games.PcGames.runUri("steam", "2"), title = "Ready Game", region = null, fileName = "2")
+        assertTrue(io.github.emotionalleaves.lumen.ui.notDownloaded(owned))
+        assertFalse(io.github.emotionalleaves.lumen.ui.notDownloaded(installed))
+        repeat(20) { seed -> assertEquals(installed, io.github.emotionalleaves.lumen.ui.surprisePick(listOf(owned, installed), emptyMap(), 0L, null, kotlin.random.Random(seed))) }
+        nav.firstSeen = mapOf(owned.key to System.currentTimeMillis(), installed.key to System.currentTimeMillis())
+        assertNull(nav.badgeFor(owned))
+        assertEquals("New", nav.badgeFor(installed))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

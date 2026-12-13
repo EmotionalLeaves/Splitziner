@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.50.1
+- Fix: Surprise me no longer picks a Steam, Epic or GOG game that GameNative still has to download. It only picks games that start right away.
+- Fix: when GameNative first shares your Steam library, the games you own but haven't downloaded don't all get a "New" tag or a "300 new games" message.
+
 ## v3.50.0
 - The **Library** tile on Home takes you back to the tab you were last on (a system, Recent or Favorites) instead of always starting at All games.
 

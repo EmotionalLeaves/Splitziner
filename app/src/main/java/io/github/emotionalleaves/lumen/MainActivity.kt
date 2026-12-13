@@ -937,7 +937,7 @@ class MainActivity : ComponentActivity(), Effects {
             val before = withContext(Dispatchers.IO) { prefs.firstSeen() }
             nav.firstSeen = withContext(Dispatchers.IO) { prefs.noteSeen(found.map { it.key }, System.currentTimeMillis()) }
             // Games that just appeared (not on Lumen's very first scan, when everything is "new").
-            val fresh = if (before.isEmpty()) emptyList() else found.filter { it.key !in before }
+            val fresh = if (before.isEmpty()) emptyList() else found.filter { it.key !in before && !io.github.emotionalleaves.lumen.ui.notDownloaded(it) }
             nav.games = found
             nav.searchedPlaces = library.searched
             nav.romFolders = library.folders.map { it.dir.absolutePath.removePrefix("/storage/emulated/0/") }.distinct()
