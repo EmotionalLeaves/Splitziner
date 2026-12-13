@@ -84,6 +84,15 @@ class RootedLaunchTest {
             val after = Root.run("ls -lZ /data/data/$pkg/autoconfig/android/Retroid_Pocket_5*.cfg 2>&1", 10).out.replace("\n", " | ")
             log("pad profiles: before=[$before] installed=$installed after=[$after]")
             assertTrue("Lumen couldn't put the Pocket 5 controller profiles in RetroArch's folder: $after", installed)
+            // Standalone emulator buttons: a PPSSPP mapping made in Retro mode gets fixed for Xbox mode (root read/write).
+            val ini = "/data/media/0/PSP/SYSTEM/controls.ini"
+            Root.run("mkdir -p /data/media/0/PSP/SYSTEM && printf '[ControlMapping]\\nCircle = 1-38,10-96\\nCross = 1-39,10-97\\nSquare = 1-37,10-100\\nTriangle = 1-49,10-99\\n' > $ini", 10)
+            io.github.emotionalleaves.lumen.input.ButtonLabels.style = io.github.emotionalleaves.lumen.input.ControllerStyle.Xbox
+            val fixedNote = io.github.emotionalleaves.lumen.games.EmulatorSetup(act, io.github.emotionalleaves.lumen.games.GameLibrary(act)).fixStandaloneControls("org.ppsspp.ppsspp")
+            io.github.emotionalleaves.lumen.input.ButtonLabels.style = io.github.emotionalleaves.lumen.input.ControllerStyle.Other
+            val fixedIni = Root.run("cat $ini; rm -rf /data/media/0/PSP", 10).out
+            log("ppsspp fix: $fixedNote / " + fixedIni.replace("\n", " | "))
+            assertTrue("PPSSPP's Cross wasn't moved for Xbox mode: $fixedIni", fixedIni.contains("Cross = 1-39,10-96"))
             val raLog = sh("logcat -d -s RetroArch:*")
             val top = foreground()
             log("top=$top lastLaunch=${act.nav.lastLaunch} toast=${act.nav.toast} overlay=${act.nav.overlay}")

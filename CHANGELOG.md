@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.55.1
+- The first time Lumen sees your Retroid's controller style, and whenever you switch it, a short message says which button confirms, for example "Xbox mode: B confirms (bottom)".
+- The test device now also checks that Lumen really rewrites an emulator's button file with root (PPSSPP), not only the logic behind it.
+
 ## v3.55.0
 - **melonDS follows Xbox and Retro mode:** melonDS's default buttons assume Xbox mode, so in Retro mode the DS A and B were swapped. Before a DS game starts, Lumen now keeps A, B, X and Y where a DS has them (A on the right) in either mode. Buttons you remapped yourself are left alone.
 

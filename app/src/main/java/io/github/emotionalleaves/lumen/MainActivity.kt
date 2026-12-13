@@ -1326,7 +1326,8 @@ class MainActivity : ComponentActivity(), Effects {
         nav.controllerStyle = style
         val known = prefs.controllerStyle != null
         prefs.controllerStyle = style.name
-        if (known && before != style) nav.toast = "${style.label} mode: buttons and hints updated"
+        if (style != io.github.emotionalleaves.lumen.input.ControllerStyle.Other && (!known || before != style))
+            nav.toast = io.github.emotionalleaves.lumen.ui.buttonsValue(style, nav.settings.nintendoLayout).replace("  ·  ", ": ")
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
