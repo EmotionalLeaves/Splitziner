@@ -151,6 +151,11 @@ class Prefs(context: Context) {
     fun discChoice(): Map<String, Int> = readMap("discChoice") { it.toString().toIntOrNull() ?: 0 }
     fun setDiscChoice(m: Map<String, Int>) = writeMap("discChoice", m.filterValues { it > 0 })
 
+    /** The Library's sort order, kept across restarts (Name when unset or unknown). */
+    var sortMode: String
+        get() = sp.getString("sortMode", "Name") ?: "Name"
+        set(v) = sp.edit().putString("sortMode", v).apply()
+
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 

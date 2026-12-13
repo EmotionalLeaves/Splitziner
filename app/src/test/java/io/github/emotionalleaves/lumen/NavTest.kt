@@ -77,6 +77,8 @@ class FakeFx : Effects {
     var gameMenus = 0
     override fun openGameMenu() { gameMenus++ }
     override fun favoritesChanged(keys: Set<String>) {}
+    val sorts = mutableListOf<io.github.emotionalleaves.lumen.ui.SortMode>()
+    override fun sortChanged(mode: io.github.emotionalleaves.lumen.ui.SortMode) { sorts += mode }
     override fun whatsNew(all: Boolean) = listOf("1.0.0" to "x")
     override fun startMonitor() {}
     override fun loadBios() {}
@@ -634,6 +636,14 @@ class NavTest {
         nav.lastUsed = mapOf(old.key to 10L, recent.key to 500L)
         nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.Unplayed
         assertEquals(listOf(newUnplayed, oldUnplayed, old, recent), nav.sortGames(nav.games))
+    }
+
+    @Test fun sortChoiceIsSavedForNextTime() {
+        nav.games = listOf(g("Alpha", "gba"), g("Bravo", "gba"))
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Games(null, "All games"))
+        keys(Pad.Alt)
+        assertEquals(listOf(nav.sortMode), fx.sorts)
+        assertTrue(nav.sortMode != io.github.emotionalleaves.lumen.ui.SortMode.Name)
     }
 
     @Test fun searchTypesAndFindsGames() {

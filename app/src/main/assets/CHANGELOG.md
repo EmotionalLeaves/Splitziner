@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.49.1
+- The Library remembers the sort order you picked with Select (Name, Recently played, Recently added, Most played or Not played yet), even after a restart.
+
 ## v3.49.0
 - **Not played yet sort:** press Select in the Library until it says "Not played yet". Games you've never started come first, newest additions on top, then the ones you haven't touched in the longest time. A quick way to work through your backlog.
 

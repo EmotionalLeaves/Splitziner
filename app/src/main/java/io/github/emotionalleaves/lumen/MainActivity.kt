@@ -145,6 +145,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playLog = prefs.playLog()
         nav.favorites = prefs.favorites()
         nav.discChoice = prefs.discChoice()
+        nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.entries.firstOrNull { it.name == prefs.sortMode } ?: io.github.emotionalleaves.lumen.ui.SortMode.Name
         nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName } + io.github.emotionalleaves.lumen.games.PcGames.PLATFORMS
         library.art.downloads = nav.settings.boxArt
@@ -430,6 +431,7 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
     override fun discChoiceChanged(choice: Map<String, Int>) = prefs.setDiscChoice(choice)
+    override fun sortChanged(mode: io.github.emotionalleaves.lumen.ui.SortMode) { prefs.sortMode = mode.name }
 
     /**
      * Back from GameNative (signed in, installed or removed a game): re-read its library, which is quick,

@@ -219,6 +219,7 @@ interface Effects {
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
     fun discChoiceChanged(choice: Map<String, Int>) {}
+    fun sortChanged(mode: SortMode) {}
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
     fun usePlayerForSystem(game: Game)
@@ -881,7 +882,7 @@ class Nav(private val fx: Effects) {
     fun jumpLetter(dir: Int) {
         // Letters only make sense in A–Z order: switch to it first if the list is sorted another way.
         if ((libTab is LibTab.Games || libTab == LibTab.Favorites) && sortMode != SortMode.Name) {
-            sortMode = SortMode.Name; libIndex = 0; toast = "Sorted by name"
+            sortMode = SortMode.Name; libIndex = 0; toast = "Sorted by name"; fx.sortChanged(sortMode)
         }
         val items = libraryItems()
         fun title(i: LibItem) = when (i) { is LibItem.G -> i.game.title; is LibItem.A -> i.app.label; is LibItem.T -> i.tool.label }
@@ -921,7 +922,7 @@ class Nav(private val fx: Effects) {
             Pad.Down -> if (libIndex + cols <= items.lastIndex) { libIndex += cols; fx.sound(Sfx.Move) }
                 else if (libIndex / cols < items.lastIndex / cols) { libIndex = items.lastIndex; fx.sound(Sfx.Move) }
             Pad.Alt -> if (libTab is LibTab.Games || libTab == LibTab.Favorites) {
-                sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]; libIndex = 0; fx.sound(Sfx.Move)
+                sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]; libIndex = 0; fx.sound(Sfx.Move); fx.sortChanged(sortMode)
                 toast = "Sorted by ${sortMode.label.lowercase()}"
             }
             Pad.Search, Pad.L2, Pad.R2 -> {} // handled before this (Search, letter jumps)
