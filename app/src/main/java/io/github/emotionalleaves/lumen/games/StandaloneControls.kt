@@ -125,6 +125,30 @@ object StandaloneControls {
         "/data/media/0/citra-emu/config/config.ini", "/data/media/0/lime3ds/config/config.ini",
     )
 
+    /**
+     * melonDS (files/controller_config.json in its private folder: `{"inputMapper":[{"input":"A","assignment":
+     * {"type":"key","deviceId":null,"keyCode":97},...}]}`). Per its source (DefaultControllerConfigurationFactory)
+     * the default is the Xbox table (DS A on BUTTON_B), right in Xbox mode and swapped in Retro mode. Same rule as
+     * the others: DS A stays on the right-hand button; custom mappings are left alone.
+     */
+    fun melonDs(json: String, style: ControllerStyle): String? {
+        if (style == ControllerStyle.Other) return null
+        val retro = mapOf("A" to A, "B" to B, "X" to X, "Y" to Y)
+        val want = if (style == ControllerStyle.Retro) retro else retro.mapValues { SWAP.getValue(it.value) }
+        fun re(input: String) = Regex(""""input"\s*:\s*"$input"\s*,\s*"assignment"\s*:\s*\{[^{}]*?"keyCode"\s*:\s*(\d+)""")
+        val found = retro.keys.associateWith { k -> re(k).find(json) }
+        if (found.values.any { it == null }) return null
+        val codes = found.mapValues { it.value!!.groupValues[1].toInt() }
+        if (codes.all { (k, v) -> v == want.getValue(k) }) return null
+        if (!codes.all { (k, v) -> v == SWAP.getValue(want.getValue(k)) }) return null
+        var out = json
+        retro.keys.forEach { k -> out = re(k).replace(out) { m -> m.value.substring(0, m.groups[1]!!.range.first - m.range.first) + want.getValue(k) } }
+        return out
+    }
+
+    fun isMelonDs(pkg: String) = pkg.startsWith("me.magnum.melonds")
+    fun melonDsPaths(pkg: String) = listOf("/data/data/$pkg/files/controller_config.json")
+
     /** PPSSPP's packages and where each keeps controls.ini (paths as root sees them). */
     val PPSSPP_PACKAGES = listOf("org.ppsspp.ppsspp", "org.ppsspp.ppssppgold")
     fun ppssppIniPaths(pkg: String) = listOf(

@@ -97,4 +97,16 @@ class StandaloneControlsTest {
         assertNull(StandaloneControls.azahar(azaharXboxTable.replace("code:100", "code:102"), ControllerStyle.Retro)) // custom
         assertTrue(StandaloneControls.isCitraFamily("org.azahar_emu.azahar") && !StandaloneControls.isCitraFamily("org.ppsspp.ppsspp"))
     }
+
+    private val melonDefault = """{"inputMapper":[{"input":"A","assignment":{"type":"key","deviceId":null,"keyCode":97},"altAssignment":{"type":"none","deviceId":null}},{"input":"B","assignment":{"type":"key","deviceId":null,"keyCode":96}},{"input":"SELECT","assignment":{"type":"key","deviceId":null,"keyCode":109}},{"input":"X","assignment":{"type":"key","deviceId":null,"keyCode":100}},{"input":"Y","assignment":{"type":"key","deviceId":null,"keyCode":99}}]}"""
+
+    @Test fun melonDsKeepsDsAOnTheRight() {
+        assertNull(StandaloneControls.melonDs(melonDefault, ControllerStyle.Xbox))
+        val retro = StandaloneControls.melonDs(melonDefault, ControllerStyle.Retro)!!
+        assertTrue(retro.contains(""""input":"A","assignment":{"type":"key","deviceId":null,"keyCode":96}"""))
+        assertTrue(retro.contains(""""input":"Y","assignment":{"type":"key","deviceId":null,"keyCode":100}"""))
+        assertTrue(retro.contains(""""keyCode":109"""))
+        assertEquals(melonDefault, StandaloneControls.melonDs(retro, ControllerStyle.Xbox))
+        assertNull(StandaloneControls.melonDs(melonDefault.replace(""""keyCode":99""", """"keyCode":102"""), ControllerStyle.Retro))
+    }
 }
