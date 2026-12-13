@@ -1032,6 +1032,8 @@ class MainActivity : ComponentActivity(), Effects {
         lifecycleScope.launch {
             val found = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.SaveStates.find(game) }
             nav.saveStates = if (found != null) nav.saveStates + (game.key to found.time) else nav.saveStates - game.key
+            val shot = found?.let { withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.SaveStates.thumbnail(it, cacheDir) } }
+            nav.saveShots = if (shot != null) nav.saveShots + (game.key to shot) else nav.saveShots - game.key
         }
     }
 

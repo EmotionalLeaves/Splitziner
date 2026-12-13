@@ -334,6 +334,8 @@ class Nav(private val fx: Effects) {
     var gameHasOwnPlayer: (Game) -> Boolean = { false }
     /** Games that have a save state to continue from (game key -> when it was saved). */
     var saveStates by mutableStateOf<Map<String, Long>>(emptyMap())
+    /** The picture saved with each game's state (a readable file path), for the Continue card. */
+    var saveShots by mutableStateOf<Map<String, String>>(emptyMap())
     /** When each game was first found (see Prefs.firstSeen). */
     var firstSeen by mutableStateOf<Map<String, Long>>(emptyMap())
 

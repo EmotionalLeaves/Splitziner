@@ -39,6 +39,8 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
          */
         val FORCED = linkedMapOf(
             "savestate_auto_load" to "false", "savestate_auto_save" to "false",
+            // A small picture saved with each state, shown on the Continue card so you can see where you left off.
+            "savestate_thumbnail_enable" to "true",
             // RetroArch's own log, so a failed start can be explained (it's off by default).
             "log_verbosity" to "true", "frontend_log_level" to "1", "libretro_log_level" to "1", "log_to_file" to "false",
         )

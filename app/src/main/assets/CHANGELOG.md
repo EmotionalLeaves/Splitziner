@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.45.0
+- **See where you left off:** RetroArch now saves a small picture with each save state, and the **Continue** card under a game on Home shows it, like a console's resume card. (It starts with your next save.)
+
 ## v3.44.0
 - **Multi-disc games are one game:** PlayStation, Sega CD and other games split over discs ("Final Fantasy VII (Disc 1/2/3)") now show once instead of once per disc.
 - **Start from any disc:** press X on such a game and use **Start from** (← →) to pick a disc, then Play. The launch screen says which disc is starting.

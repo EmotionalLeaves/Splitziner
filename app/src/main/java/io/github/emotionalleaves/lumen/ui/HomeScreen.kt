@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -379,16 +380,28 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                 }
                 else -> ""
             }
+            // The Continue card shows the picture saved with the state, like a console's resume card.
+            val shotPath = if (label == "Continue" && item is HomeItem.GameTile) nav.saveShots[item.game.key] else null
+            val shot = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, shotPath) {
+                this.value = shotPath?.let { p -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(p)?.asImageBitmap() }.getOrNull() } }
+            }.value
+            Box(Modifier.width(cardW).height(dims.h * 0.24f).clip(RoundedCornerShape(dims.corner))) {
+            if (shot != null) {
+                Image(shot, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x33000000), Color(0xCC000000)))))
+            }
             Column(
-                Modifier.width(cardW).height(dims.h * 0.24f).clip(RoundedCornerShape(dims.corner))
-                    .background(if (f) Ink else Glass)
-                    .border(1.dp, if (f) Ink else Color(0x22FFFFFF), RoundedCornerShape(dims.corner))
+                Modifier.matchParentSize().clip(RoundedCornerShape(dims.corner))
+                    .background(if (f && shot == null) Ink else if (shot != null) Color.Transparent else Glass)
+                    .border(if (f && shot != null) 3.dp else 1.dp, if (f) Ink else Color(0x22FFFFFF), RoundedCornerShape(dims.corner))
                     .clickable { nav.zone = Zone.Hub; nav.hubIndex = i; nav.tap(Pad.Confirm) }
                     .padding(dims.gap),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(label, color = if (f) Night.copy(alpha = 0.7f) else InkSoft, fontSize = dims.sp(0.032f), maxLines = 2)
-                Text(value, color = if (f) Night else Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val dark = f && shot == null
+                Text(label, color = if (dark) Night.copy(alpha = 0.7f) else InkSoft, fontSize = dims.sp(0.032f), maxLines = 2)
+                Text(value, color = if (dark) Night else Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             }
         }
     }

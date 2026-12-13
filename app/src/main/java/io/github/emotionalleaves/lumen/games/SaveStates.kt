@@ -19,6 +19,21 @@ object SaveStates {
         .filter { (p, t) -> t > 0 && p.substringAfterLast('/') == fileName(game) }
         .maxByOrNull { it.second }?.let { Found(it.first, it.second) }
 
+    /**
+     * The picture RetroArch saves beside a state ("<state>.png"), as a file Lumen can read: used in place when it
+     * can be read directly, otherwise copied into [cache] with root. Null when there isn't one.
+     */
+    fun thumbnail(found: Found, cache: File): String? {
+        val png = File(found.path + ".png")
+        if (png.canRead()) return png.path
+        if (!Root.available()) return null
+        val out = File(cache, "state-" + Integer.toHexString(found.path.hashCode()) + ".png")
+        if (out.isFile && out.lastModified() >= found.time) return out.path
+        val q = (found.path + ".png").replace("'", "'\\''")
+        val r = Root.run("[ -f '$q' ] && cp '$q' '${out.path}' && chmod 644 '${out.path}'", 8)
+        return out.path.takeIf { r.ok && out.isFile }
+    }
+
     /** Slow (disk, maybe root): call off the main thread. */
     fun find(game: Game): Found? {
         if (PcGames.isPc(game)) return null

@@ -431,4 +431,21 @@ Abort message: 'Scudo ERROR: corrupted chunk header'
             ArtStore.githubUrl("Sega - Mega Drive - Genesis", ArtKind.Box, "Sonic The Hedgehog (USA, Europe)"),
         )
     }
+
+    @Test fun saveStateThumbnailBesideTheStateIsUsedInPlace() {
+        val dir = kotlin.io.path.createTempDirectory("states").toFile()
+        val state = java.io.File(dir, "Golden Sun.state").apply { writeText("x") }
+        val found = io.github.emotionalleaves.lumen.games.SaveStates.Found(state.path, state.lastModified())
+        val cache = kotlin.io.path.createTempDirectory("cache").toFile()
+        val before = io.github.emotionalleaves.lumen.root.Root.su
+        io.github.emotionalleaves.lumen.root.Root.su = "/nonexistent-su"
+        try { org.junit.Assert.assertNull(io.github.emotionalleaves.lumen.games.SaveStates.thumbnail(found, cache)) }
+        finally { io.github.emotionalleaves.lumen.root.Root.su = before }
+        java.io.File(dir, "Golden Sun.state.png").writeText("png")
+        org.junit.Assert.assertEquals(state.path + ".png", io.github.emotionalleaves.lumen.games.SaveStates.thumbnail(found, cache))
+    }
+
+    @Test fun retroArchSavesAPictureWithEachState() {
+        org.junit.Assert.assertEquals("true", io.github.emotionalleaves.lumen.games.EmulatorSetup.FORCED["savestate_thumbnail_enable"])
+    }
 }

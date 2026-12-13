@@ -100,6 +100,11 @@ class RootedLaunchTest {
             for (i in 0 until 10) { Thread.sleep(1000); saved = sh("logcat -d -s RetroArch:*"); if (saved.contains("Saving state", true)) break }
             log("save state: " + saved.lines().filter { it.contains("tate") }.takeLast(3).joinToString(" | "))
             assertTrue("Save state from the in-game menu didn't reach RetroArch", saved.contains("Saving state", true))
+            // The picture saved with the state, for the Continue card (logged; not every RetroArch build writes one).
+            Thread.sleep(1500)
+            inst.runOnMainSync { act.findSaveState(game) }
+            Thread.sleep(4000)
+            log("save picture: " + (act.nav.saveShots[game.key] ?: "none") + "  state: " + act.nav.saveStates[game.key])
 
             // Continue from your save: close the game, start it with Continue, and RetroArch loads the state.
             sh("am force-stop $pkg")
