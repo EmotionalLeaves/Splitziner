@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.24.0
+- **Fixed: Save state, Load state, Fast-forward, Show FPS, Next screen filter and Restart game in the in-game menu (L3 + R3) did nothing in RetroArch.** RetroArch on Android never opens the command port Lumen was sending to. Lumen now presses RetroArch's own hotkeys with root instead (F2 save, F4 load, Space fast-forward, F3 FPS, M filter, H restart), and makes sure those hotkeys are set in RetroArch.
+- Reinstall emulators is now tested on a real Android device in every build: RetroArch is fully uninstalled and reinstalled with Lumen's own script.
+
 ## v3.23.0
 - **New: Settings → Games → Reinstall emulators.** With root, Lumen backs up your saves, completely uninstalls every emulator, installs each one fresh, sets them all up again (first run, storage access, cores, BIOS, settings) and puts your saves back.
 - RetroArch comes back as the newest version (downloaded on Wi-Fi, or from a RetroArch APK in Download). Other emulators are reinstalled from their own app files, so they need no download. Nothing is uninstalled unless its replacement is ready.

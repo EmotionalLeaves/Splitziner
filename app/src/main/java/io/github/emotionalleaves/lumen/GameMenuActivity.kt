@@ -81,6 +81,27 @@ object NowPlaying {
  * RetroArch's network commands: plain text sent to UDP port 55355 on the device itself. Lumen turns this
  * on in RetroArch's settings, so the in-game menu can save, load, fast-forward and more without RetroArch's own menu.
  */
+/**
+ * RetroArch's own keyboard hotkeys (its defaults), pressed with root. RetroArch on Android doesn't open its
+ * network command port, so this is how the in-game menu reaches the running game.
+ */
+object RetroArchKeys {
+    val FOR_COMMAND = mapOf(
+        "SAVE_STATE" to "KEYCODE_F2", "LOAD_STATE" to "KEYCODE_F4", "FAST_FORWARD" to "KEYCODE_SPACE",
+        "FPS_TOGGLE" to "KEYCODE_F3", "SHADER_NEXT" to "KEYCODE_M", "RESET" to "KEYCODE_H",
+    )
+    /** Matching RetroArch settings, written into its config so the keys work even if they'd been unbound. */
+    val CONFIG = mapOf(
+        "input_save_state" to "f2", "input_load_state" to "f4", "input_toggle_fast_forward" to "space",
+        "input_fps_toggle" to "f3", "input_shader_next" to "m", "input_reset" to "h",
+    )
+
+    fun press(cmd: String): Boolean {
+        val key = FOR_COMMAND[cmd] ?: return false
+        return Root.available() && Root.run("input keyevent $key").ok
+    }
+}
+
 object RetroArchCommand {
     const val PORT = 55355
     fun send(cmd: String): Boolean = runCatching {
@@ -224,7 +245,8 @@ class GameMenuActivity : ComponentActivity() {
     /** RetroArch actions close the menu first, so they act on the running game. */
     private fun raAndResume(cmd: String, message: String) {
         finish()
-        Thread { Thread.sleep(350); RetroArchCommand.send(cmd) }.start()
+        // Once RetroArch has its window (and focus) back, press its hotkey; without root, try its command port.
+        Thread { Thread.sleep(600); if (!RetroArchKeys.press(cmd)) RetroArchCommand.send(cmd) }.start()
         runCatching { android.widget.Toast.makeText(applicationContext, message, android.widget.Toast.LENGTH_SHORT).show() }
     }
 

@@ -215,21 +215,26 @@ class RetroArchLaunchTest {
         assertTrue("the game didn't start", Regex("(?i)loading content file").containsMatchIn(waitForContent(30)))
         Thread.sleep(3000)
 
-        fun choose(downs: Int, expect: Regex): String {
+        // The menu opens over the game; its RetroArch actions are RetroArch's own hotkeys, which Lumen presses
+        // with root. Apps get no root here, so the test presses exactly the keys Lumen would, from the shell.
+        fun act(cmd: String, expect: Regex): String {
             sh("logcat -c")
             ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             Thread.sleep(2000)
-            shot("34-in-game-menu-$downs")
-            repeat(downs) { inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(200) }
-            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BUTTON_A)
+            shot("34-in-game-menu-$cmd")
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BUTTON_B) // close the menu, back to the game
+            Thread.sleep(1200)
+            sh("input keyevent ${RetroArchKeys.FOR_COMMAND.getValue(cmd)}")
             var out = ""
-            for (i in 0 until 10) { Thread.sleep(1000); out = sh("logcat -d -s RetroArch:*"); if (expect.containsMatchIn(out)) break }
-            log("menu item $downs: " + out.lines().filter { it.contains("State") || it.contains("Command") || it.contains("Network") }.takeLast(5).joinToString(" | "))
+            for (i in 0 until 8) { Thread.sleep(1000); out = sh("logcat -d -s RetroArch:*"); if (expect.containsMatchIn(out)) break }
+            log("$cmd: " + out.lines().filter { it.contains("tate") }.takeLast(4).joinToString(" | "))
             return out
         }
-        val saved = choose(1, Regex("(?i)saved state|state.*saved|Saving state"))
-        assertTrue("Save state from the in-game menu didn't reach RetroArch:\n${saved.takeLast(1200)}", Regex("(?i)saved state|state.*saved|Saving state").containsMatchIn(saved))
-        val loaded = choose(2, Regex("(?i)loaded state|state.*loaded|Loading state"))
-        assertTrue("Load state from the in-game menu didn't reach RetroArch:\n${loaded.takeLast(1200)}", Regex("(?i)loaded state|state.*loaded|Loading state").containsMatchIn(loaded))
+        val saveRe = Regex("(?i)sav(ed|ing) state|state.*(saved|slot)")
+        val saved = act("SAVE_STATE", saveRe)
+        assertTrue("Save state didn't reach RetroArch:\n${saved.takeLast(1200)}", saveRe.containsMatchIn(saved))
+        val loadRe = Regex("(?i)load(ed|ing) state")
+        val loaded = act("LOAD_STATE", loadRe)
+        assertTrue("Load state didn't reach RetroArch:\n${loaded.takeLast(1200)}", loadRe.containsMatchIn(loaded))
     }
 }

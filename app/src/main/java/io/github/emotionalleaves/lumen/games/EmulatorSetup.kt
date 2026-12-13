@@ -30,7 +30,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             "notification_show_autoconfig" to "false",
             "network_cmd_enable" to "true", // lets Lumen's in-game menu save, load and fast-forward
             "network_cmd_port" to "55355",
-        )
+        ) + io.github.emotionalleaves.lumen.RetroArchKeys.CONFIG
 
         /** Settings earlier versions preset that can hang RetroArch on some devices; removed if Lumen put them there. */
         /**
