@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.53.0
+- **Dolphin follows Xbox and Retro mode:** Dolphin ties its button mapping to the controller's name, and the Retroid uses a different name in each mode ("Retroid Pocket Controller" or "Xbox Wireless Controller"). So switching modes made Dolphin lose your controls entirely. Before a GameCube or Wii game starts, Lumen now moves the mapping to the right controller name and swaps A/B and X/Y, so every button stays in the same physical spot. That includes mappings you made yourself, and it works for Dolphin's Android forks too.
+
 ## v3.52.0
 - **PPSSPP follows Xbox and Retro mode:** PPSSPP picks a Retroid button layout once, the first time it runs, and keeps it. In Xbox mode that put Cross on the right-hand button. Now, before a PSP game starts, Lumen sets PPSSPP's Cross, Circle, Square and Triangle for the mode you're in, so Cross is always where PlayStation games expect it. Buttons you remapped by hand in PPSSPP are left alone.
 - Checked on the test device: RetroArch already has both official Pocket 5 profiles, and Lumen's copies keep RetroArch's own file owner and security label.

@@ -153,18 +153,22 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
     fun fixStandaloneControls(pkg: String): String? {
         val style = io.github.emotionalleaves.lumen.input.ButtonLabels.style
         if (style == io.github.emotionalleaves.lumen.input.ControllerStyle.Other || !Root.available()) return null
-        if (pkg !in StandaloneControls.PPSSPP_PACKAGES) return null
-        val changed = StandaloneControls.ppssppIniPaths(pkg).mapNotNull { path ->
+        val (name, paths, fix) = when {
+            pkg in StandaloneControls.PPSSPP_PACKAGES -> Triple("PPSSPP", StandaloneControls.ppssppIniPaths(pkg)) { s: String -> StandaloneControls.ppsspp(s, style) }
+            StandaloneControls.isDolphin(pkg) -> Triple("Dolphin", StandaloneControls.dolphinIniPaths(pkg)) { s: String -> StandaloneControls.dolphin(s, style) }
+            else -> return null
+        }
+        val changed = paths.mapNotNull { path ->
             val ini = Root.run("cat '$path' 2>/dev/null", 5).takeIf { it.ok && it.out.isNotBlank() }?.out ?: return@mapNotNull null
-            val fixed = StandaloneControls.ppsspp(ini, style) ?: return@mapNotNull null
-            // PPSSPP saves its mapping when it closes, so it must not be running while the file changes.
+            val fixed = fix(ini) ?: return@mapNotNull null
+            // Emulators save their mapping when they close, so it must not be running while the file changes.
             Root.run("am force-stop $pkg", 5)
-            val tmp = File(context.cacheDir, "controls.ini").apply { writeText(fixed) }
+            val tmp = File(context.cacheDir, "pad.ini").apply { writeText(fixed) }
             val ok = Root.run("cat '${tmp.absolutePath}' > '$path'", 5).ok
             tmp.delete()
             path.takeIf { ok }
         }
-        return if (changed.isEmpty()) null else "PPSSPP buttons set for ${style.label} mode"
+        return if (changed.isEmpty()) null else "$name buttons set for ${style.label} mode"
     }
 
     /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */

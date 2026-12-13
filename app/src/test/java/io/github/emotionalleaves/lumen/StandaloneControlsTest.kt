@@ -44,4 +44,35 @@ class StandaloneControlsTest {
         assertNull(StandaloneControls.ppsspp(custom, ControllerStyle.Xbox))
         assertNull(StandaloneControls.ppsspp("[General]\nFoo = 1\n", ControllerStyle.Xbox))
     }
+
+    private val dolphinRetro = """
+        [GCPad1]
+        Device = Android/0/Retroid Pocket Controller
+        Buttons/A = `Button A`
+        Buttons/B = `Button B`
+        Buttons/X = `Button Y`
+        Buttons/Y = `Button X`
+        Buttons/Z = `Button R1`
+        Buttons/Start = `Button Start`
+        Main Stick/Up = `Axis 1-`
+        Triggers/L = `Button L2` | `Android/0/Retroid Pocket Controller:Button B`
+        [GCPad2]
+        Device = Android/1/Some Other Pad
+        Buttons/A = `Button A`
+    """.trimIndent()
+
+    @Test fun dolphinMappingsFollowTheModeSwitch() {
+        val xbox = StandaloneControls.dolphin(dolphinRetro, ControllerStyle.Xbox)!!
+        assertTrue(xbox.contains("Device = Android/0/Xbox Wireless Controller"))
+        assertTrue(xbox.contains("Buttons/A = `Button B`"))   // the right-hand button sends BUTTON_B in Xbox mode
+        assertTrue(xbox.contains("Buttons/B = `Button A`"))
+        assertTrue(xbox.contains("Buttons/X = `Button X`"))
+        assertTrue(xbox.contains("Buttons/Y = `Button Y`"))
+        assertTrue(xbox.contains("Buttons/Start = `Button Start`")) // not a face button
+        assertTrue(xbox.contains("`Button L2` | `Android/0/Xbox Wireless Controller:Button A`"))
+        assertTrue(xbox.contains("[GCPad2]\nDevice = Android/1/Some Other Pad\nButtons/A = `Button A`")) // other pads untouched
+        assertEquals(dolphinRetro, StandaloneControls.dolphin(xbox, ControllerStyle.Retro))         // and back
+        assertNull(StandaloneControls.dolphin(dolphinRetro, ControllerStyle.Retro))
+        assertNull(StandaloneControls.dolphin(dolphinRetro, ControllerStyle.Other))
+    }
 }
