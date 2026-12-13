@@ -14,6 +14,14 @@ for perm in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do
     cmd package set-permission-flags "$P" android.permission.$perm restriction-installer-exempt 2>/dev/null
   pm grant "$P" android.permission.$perm 2>/dev/null
 done
+# RetroArch cores copied in with root must carry RetroArch's own owner and SELinux label (the label of its
+# data folder, with its private categories), or RetroArch isn't allowed to load them and dies at launch.
+for D in /data/data/"$P"/cores /data/user/0/"$P"/cores; do
+  [ -d "$D" ] || continue
+  u=$(stat -c %u /data/data/"$P"); c=$(stat -c %C /data/data/"$P")
+  chown -R "$u:$u" "$D"; chmod 755 "$D"; chmod 644 "$D"/* 2>/dev/null
+  [ -n "$c" ] && chcon -R "$c" "$D" 2>/dev/null
+done
 # A process keeps the storage view it started with: stop it so the next start sees the files.
 am force-stop "$P"
 true

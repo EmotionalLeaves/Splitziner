@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.29.1
+- **Fixed: RetroArch couldn't use the cores Lumen installed** (they only worked after "Install or Restore a Core" in RetroArch). Cores copied in with root now get RetroArch's own owner and SELinux security label, so RetroArch is allowed to load them, and every core already there is repaired before each game.
+- Includes v3.29.0: Steam, Epic and GOG games through GameNative, plus GeForce NOW and Boosteroid.
+
 ## v3.29.0
 - **Steam & PC games (Lumen apps):** Lumen installs GameNative, an open-source app that signs into Steam (and Epic, GOG), downloads your PC games and runs them on this device, no streaming. Sign in once in GameNative; you never give Lumen your password.
 - **Your Steam library inside Lumen:** with root, Lumen reads GameNative's library. Your Steam, Epic and GOG games show up on Home and in their own Library tabs, with Steam box art. Installed games come first. Press Play to start one; for a game that isn't installed yet, GameNative downloads it first.

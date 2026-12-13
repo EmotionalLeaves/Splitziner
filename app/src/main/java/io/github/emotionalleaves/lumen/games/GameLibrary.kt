@@ -145,7 +145,9 @@ class GameLibrary(private val context: Context) {
         val dest = "/data/data/$pkg/cores"
         val r = Root.run(
             "mkdir -p $dest && cp '${so.absolutePath}' $dest/$name && u=\$(stat -c %u /data/data/$pkg) && " +
-                "chown \$u:\$u $dest $dest/$name && chmod 755 $dest && chmod 644 $dest/$name && (restorecon -R $dest 2>/dev/null; true)",
+                "chown \$u:\$u $dest $dest/$name && chmod 755 $dest && chmod 644 $dest/$name && " +
+                // RetroArch's own SELinux label (with its private categories), so it's allowed to load the core.
+                "c=\$(stat -c %C /data/data/$pkg) && chcon -R \"\$c\" $dest; true",
             60,
         )
         // Also where RetroArch's own settings say its cores are (its "Load Core" list reads that folder),
