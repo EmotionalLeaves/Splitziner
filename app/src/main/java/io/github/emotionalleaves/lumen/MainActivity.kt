@@ -354,6 +354,22 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
 
+    private var monitorJob: Job? = null
+
+    override fun startMonitor() {
+        monitorJob?.cancel()
+        monitorJob = lifecycleScope.launch {
+            while (isActive) {
+                val v = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Monitor.read(nav.rootAvailable) }
+                nav.vitals = (nav.vitals + v).takeLast(60)
+                if (nav.screen != io.github.emotionalleaves.lumen.ui.Screen.Monitor) break
+                delay(1000)
+            }
+        }
+    }
+
+    override fun stopMonitor() { monitorJob?.cancel() }
+
     override fun whatsNew(all: Boolean): List<Pair<String, String>> {
         val text = runCatching { assets.open("CHANGELOG.md").bufferedReader().readText() }.getOrDefault("")
         return Updater.whatsNew(text, if (all) "" else prefs.lastSeenVersion, BuildConfig.VERSION_NAME, if (all) 40 else 10)

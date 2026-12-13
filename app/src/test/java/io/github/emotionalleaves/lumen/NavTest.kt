@@ -76,6 +76,8 @@ class FakeFx : Effects {
     override fun closeLast() {}
     override fun favoritesChanged(keys: Set<String>) {}
     override fun whatsNew(all: Boolean) = listOf("1.0.0" to "x")
+    override fun startMonitor() {}
+    override fun stopMonitor() {}
     override fun loadCaptures() {}
     val deletedCaptures = mutableListOf<String>()
     override fun deleteCapture(path: String) { deletedCaptures += path }
@@ -270,7 +272,7 @@ class NavTest {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
         val tabs = nav.libTabs().map { it.label }
-        assertEquals(listOf("All games", "GBA", "SNES", "Apps", "Emulators", "Media"), tabs)
+        assertEquals(listOf("All games", "GBA", "SNES", "Apps", "Emulators", "Media", "Lumen apps"), tabs)
         nav.openLibrary(nav.libTabs().first())
         assertEquals(3, nav.libraryItems().size)
         keys(Pad.R1, Pad.R1)
@@ -406,6 +408,16 @@ class NavTest {
         assertEquals(listOf<Any>(io.github.emotionalleaves.lumen.ui.LibItem.G(a)), nav.libraryItems(io.github.emotionalleaves.lumen.ui.LibTab.Favorites))
     }
 
+    @Test fun lumenAppsOpenFromTheLibrary() {
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Tools)
+        assertEquals(4, nav.libraryItems().size)
+        keys(Pad.Confirm)
+        assertEquals(Screen.Monitor, nav.screen)
+        keys(Pad.Back)
+        assertEquals(Screen.Library, nav.screen)
+        assertEquals(io.github.emotionalleaves.lumen.ui.LibTab.Tools, nav.libTab)
+    }
+
     @Test fun quickMenuAdjustsVolume() {
         nav.volume = 0.5f
         keys(Pad.Menu, Pad.Right) // Power, then Volume
@@ -475,6 +487,40 @@ class LogicTest {
         val items = Updater.whatsNew(log, since = "3.0.0", current = "3.2.0")
         assertEquals(listOf("3.2.0" to "New thing", "3.2.0" to "detail", "3.1.0" to "Older thing"), items)
         assertTrue(Updater.whatsNew(log, "3.2.0", "3.2.0").isEmpty())
+    }
+
+    @Test fun monitorParsesKernelReadings() {
+        val out = """300000
+1804800
+2841600
+@@
+cpu-0-0-usr 41200
+cpu-1-3-usr 48900
+gpuss-0-usr 39100
+battery 31000
+xo-therm 35
+@@
+42
+@@
+587000000
+@@
+-850000
+4012000
+@@
+3200
+@@
+MemTotal:        7864320 kB
+MemFree:          302104 kB
+MemAvailable:    3932160 kB"""
+        val v = io.github.emotionalleaves.lumen.data.Monitor.parse(out)
+        assertEquals(listOf(300, 1804, 2841), v.cpuMhz)
+        assertEquals(48.9f, v.cpuTemp!!, 0.01f)
+        assertEquals(39.1f, v.gpuTemp!!, 0.01f)
+        assertEquals(31f, v.batteryTemp!!, 0.01f)
+        assertEquals(42, v.gpuLoad); assertEquals(587, v.gpuMhz)
+        assertEquals(3.41f, v.watts!!, 0.02f)
+        assertEquals(3200, v.fanRpm)
+        assertEquals(3840, v.memUsedMb); assertEquals(7680, v.memTotalMb)
     }
 
     @Test fun versions() {

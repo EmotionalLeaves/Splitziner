@@ -203,6 +203,20 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BACK)
         assertEquals(Screen.Home, act.nav.screen)
 
+        // Lumen's own apps: Quick menu → Lumen apps → Device monitor.
+        inst.runOnMainSync { act.nav.goHome() }
+        key(KeyEvent.KEYCODE_BUTTON_START)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 6)
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Screen.Library, act.nav.screen)
+        shot("18-lumen-apps")
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals(Screen.Monitor, act.nav.screen)
+        Thread.sleep(3500)
+        log("monitor: ${act.nav.vitals.lastOrNull()}")
+        shot("19-device-monitor")
+        key(KeyEvent.KEYCODE_BUTTON_B)
+
         // The game hub under Play, then the top bar's Search and Profile.
         inst.runOnMainSync { act.nav.goHome() }
         key(KeyEvent.KEYCODE_DPAD_DOWN, 2)

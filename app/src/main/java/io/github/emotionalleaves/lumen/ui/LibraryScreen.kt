@@ -55,6 +55,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
     val focused = items.getOrNull(nav.libIndex)
     val tint = when (focused) {
         is LibItem.A -> focused.app.tint
+        is LibItem.T -> AppRepository.DEFAULT_TINT
         is LibItem.G -> nav.tint(focused.game) ?: systemTint(focused.game.platform)
         null -> AppRepository.DEFAULT_TINT
     }
@@ -114,7 +115,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                     horizontalArrangement = Arrangement.spacedBy(dims.gap),
                     verticalArrangement = Arrangement.spacedBy(dims.gap * 0.8f),
                 ) {
-                    itemsIndexed(items, key = { _, it -> when (it) { is LibItem.A -> it.app.key; is LibItem.G -> it.game.key } }) { i, item ->
+                    itemsIndexed(items, key = { _, it -> when (it) { is LibItem.A -> it.app.key; is LibItem.G -> it.game.key; is LibItem.T -> "tool:" + it.tool.name } }) { i, item ->
                         val f = i == nav.libIndex && nav.overlay == null
                         val lift by androidx.compose.animation.core.animateFloatAsState(if (f) 1.07f else 1f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
                         Column(
@@ -123,6 +124,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                         ) {
                             val label = when (item) {
                                 is LibItem.A -> { AppTile(item.app.icon, item.app.tint, f, cell, dims.corner); item.app.label }
+                                is LibItem.T -> { ToolTile(item.tool, f, cell, dims); item.tool.label }
                                 is LibItem.G -> {
                                     Box {
                                         GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), f, cell, dims.corner, fit = true)

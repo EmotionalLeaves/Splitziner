@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.13.0
+- Lumen apps: Lumen's own built-in apps, in a new Library tab and a Quick menu card.
+- Device monitor: live CPU speed, CPU and GPU temperature, GPU load, memory, battery draw and fan speed, each with a one-minute graph. Handy for tuning emulator settings. Some readings need root.
+
 ## v3.12.0
 - After an update, Lumen shows a short What's new panel once. Any button closes it. See it any time in Settings → System → What's new.
 

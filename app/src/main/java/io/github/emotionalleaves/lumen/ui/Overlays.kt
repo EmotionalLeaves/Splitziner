@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -105,6 +106,8 @@ fun LumenApp(nav: Nav) {
             Screen.Cleanup -> CleanupScreen(nav, dims)
             Screen.Search -> SearchScreen(nav, dims)
             Screen.Captures -> CapturesScreen(nav, dims)
+            Screen.Monitor -> MonitorScreen(nav, dims)
+            Screen.Bios, Screen.Backup, Screen.Files -> ToolScreen(nav, dims, shown)
             Screen.Profile -> ProfileScreen(nav, dims)
             Screen.Wifi -> WifiScreen(nav, dims)
             Screen.Bluetooth -> BluetoothScreen(nav, dims)
@@ -216,6 +219,7 @@ private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.CloseGame -> Icons.Rounded.Close
     QuickCard.Captures -> Icons.Rounded.PhotoLibrary
     QuickCard.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
+    QuickCard.LumenApps -> Icons.Rounded.Apps
     QuickCard.Brightness -> Icons.Rounded.BrightnessMedium
     QuickCard.Update -> Icons.Rounded.SystemUpdate
     QuickCard.SetHome -> Icons.Rounded.Home

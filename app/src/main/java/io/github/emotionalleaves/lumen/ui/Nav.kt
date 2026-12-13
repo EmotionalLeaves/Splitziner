@@ -17,7 +17,15 @@ import io.github.emotionalleaves.lumen.input.Pad
 import io.github.emotionalleaves.lumen.update.UpdateInfo
 
 enum class Tab(val label: String) { Games("Games"), Media("Media") }
-enum class Screen { Captures, Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
+/** Lumen's own built-in apps. */
+enum class Tool(val label: String, val blurb: String) {
+    Monitor("Device monitor", "Live CPU, GPU, temperature, memory, battery draw and fan"),
+    Bios("BIOS check", "What your systems still need, found and put in place"),
+    Backup("Save backup", "Every emulator's saves in one backup, and restore"),
+    Files("Game files", "Sort loose ROMs, space per system, delete games"),
+}
+
+enum class Screen { Monitor, Bios, Backup, Files, Captures, Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
 enum class Zone { Top, Row, Actions, Hub }
 enum class TopItem(val label: String) { Search("Search"), Settings("Settings"), Profile("Profile") }
 enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played") }
@@ -68,19 +76,21 @@ sealed interface LibTab {
     val label: String
     data class Games(val platform: String?, override val label: String) : LibTab
     data object Favorites : LibTab { override val label = "Favorites" }
+    data object Tools : LibTab { override val label = "Lumen apps" }
     data class Apps(val filter: LibFilter, override val label: String = filter.label) : LibTab
 }
 
 sealed interface LibItem {
     data class G(val game: Game) : LibItem
     data class A(val app: AppEntry) : LibItem
+    data class T(val tool: Tool) : LibItem
 }
 
 enum class GameAction { Play, Emulator, Favorite, Hide }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
-    Volume("Volume"), Brightness("Brightness"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
+    Volume("Volume"), Brightness("Brightness"), LumenApps("Lumen apps"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
@@ -146,6 +156,8 @@ interface Effects {
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
+    fun startMonitor()
+    fun stopMonitor()
     fun closeLast()
     fun loadCaptures()
     fun deleteCapture(path: String)
@@ -217,6 +229,8 @@ class Nav(private val fx: Effects) {
     var nowPlaying by mutableStateOf<String?>(null)
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())
+    /** Device monitor readings, oldest first (about the last minute). */
+    var vitals by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Vitals>>(emptyList())
     var setupStatus by mutableStateOf<String?>(null)
     var lastLaunch by mutableStateOf("Nothing launched yet")
     /** Shown full screen for a moment while a game starts. */
@@ -318,12 +332,12 @@ class Nav(private val fx: Effects) {
 
     fun libTabs(): List<LibTab> {
         val vg = visibleGames()
-        if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) }
+        if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) } + LibTab.Tools
         val systems = vg.groupBy { it.platform }.keys.sortedBy { platformNames[it] ?: it }
             .map { LibTab.Games(it, platformNames[it] ?: it) }
         val fav = if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()
         return listOf(LibTab.Games(null, "All games")) + fav + systems +
-            listOf(LibTab.Apps(LibFilter.All, "Apps"), LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media))
+            listOf(LibTab.Apps(LibFilter.All, "Apps"), LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media), LibTab.Tools)
     }
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
@@ -337,6 +351,7 @@ class Nav(private val fx: Effects) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
         is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
         LibTab.Favorites -> sortGames(visibleGames().filter { it.key in favorites }).map { LibItem.G(it) }
+        LibTab.Tools -> Tool.entries.map { LibItem.T(it) }
     }
 
     fun sortGames(list: List<Game>): List<Game> = when (sortMode) {
@@ -369,7 +384,7 @@ class Nav(private val fx: Effects) {
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
         if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
-        val special = setOf(QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        val special = setOf(QuickCard.LumenApps, QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
         addAll(QuickCard.entries.filter { it !in special })
         // Sound and screen right after Power, adjusted with up and down like a console's control center.
         add(indexOf(QuickCard.Power) + 1, QuickCard.Volume)
@@ -377,6 +392,7 @@ class Nav(private val fx: Effects) {
         if (handheldSettings) add(indexOf(QuickCard.Performance) + 1, QuickCard.Handheld)
         add(indexOf(QuickCard.Performance) + 1, QuickCard.Cleanup)
         if (rootAvailable && settings.captureButton) add(indexOf(QuickCard.Cleanup) + 1, QuickCard.Captures)
+        add(indexOf(QuickCard.LumenSettings) + 1, QuickCard.LumenApps)
     }
 
     fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
@@ -408,6 +424,7 @@ class Nav(private val fx: Effects) {
             screen == Screen.Cleanup -> handleCleanup(p)
             screen == Screen.Search -> handleSearch(p)
             screen == Screen.Captures -> handleCaptures(p)
+            screen == Screen.Monitor -> if (p == Pad.Back || p == Pad.Menu || p == Pad.Home) { fx.stopMonitor(); if (p == Pad.Back) backToTools() else openOverlay(Overlay.Quick) }
             screen == Screen.Profile -> handleProfile(p)
             screen == Screen.Wifi -> handleWifi(p)
             screen == Screen.Bluetooth -> handleBluetooth(p)
@@ -428,6 +445,7 @@ class Nav(private val fx: Effects) {
             Screen.Bluetooth -> { listIndex = 0; fx.loadBluetooth() }
             Screen.Cleanup -> { cleanupIndex = 0; fx.loadCleanup() }
             Screen.Captures -> { captureIndex = 0; captureOpen = false; fx.loadCaptures() }
+            Screen.Monitor -> { vitals = emptyList(); fx.startMonitor() }
             Screen.ControllerTest -> testLog.clear()
             else -> {}
         }
@@ -585,12 +603,15 @@ class Nav(private val fx: Effects) {
             Pad.Options -> when (val it = items.getOrNull(libIndex)) {
                 is LibItem.A -> openOverlay(Overlay.AppMenu(it.app))
                 is LibItem.G -> openOverlay(Overlay.GameMenu(it.game))
-                null -> {}
+                else -> {}
             }
         }
     }
 
+    fun openTool(t: Tool) = openScreen(when (t) { Tool.Monitor -> Screen.Monitor; Tool.Bios -> Screen.Bios; Tool.Backup -> Screen.Backup; Tool.Files -> Screen.Files })
+
     private fun activateLib(item: LibItem?) = when (item) {
+        is LibItem.T -> openTool(item.tool)
         is LibItem.A -> launch(item.app)
         is LibItem.G -> launchGame(item.game)
         null -> {}
@@ -856,6 +877,7 @@ class Nav(private val fx: Effects) {
             QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
             QuickCard.Cleanup -> { overlay = null; openCleanup() }
             QuickCard.Captures -> openScreen(Screen.Captures)
+            QuickCard.LumenApps -> openLibrary(LibTab.Tools)
             QuickCard.Volume -> { if (volume > 0f) { mutedVolume = volume; volume = 0f } else volume = mutedVolume.takeIf { it > 0f } ?: 0.5f; fx.setVolume(volume) }
             QuickCard.Brightness -> changeSetting(SettingRow.Brightness, 1)
             QuickCard.Handheld -> { overlay = null; fx.openHandheldSettings() }
@@ -885,11 +907,14 @@ class Nav(private val fx: Effects) {
             Pad.Down -> if (searchIndex < results.lastIndex) { searchIndex++; fx.sound(Sfx.Move) }
             Pad.Confirm -> activateLib(results.getOrNull(searchIndex))
             Pad.Options -> when (val it = results.getOrNull(searchIndex)) {
-                is LibItem.A -> openOverlay(Overlay.AppMenu(it.app)); is LibItem.G -> openOverlay(Overlay.GameMenu(it.game)); null -> {}
+                is LibItem.A -> openOverlay(Overlay.AppMenu(it.app)); is LibItem.G -> openOverlay(Overlay.GameMenu(it.game)); else -> {}
             }
             else -> {}
         }
     }
+
+    /** Built-in apps go back to the Lumen apps tab they were opened from. */
+    fun backToTools() { fx.sound(Sfx.Back); libTab = LibTab.Tools; libIndex = 0; screen = Screen.Library }
 
     private fun handleCaptures(p: Pad) {
         val cols = 4

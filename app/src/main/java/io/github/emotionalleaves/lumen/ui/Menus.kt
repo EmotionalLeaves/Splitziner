@@ -36,6 +36,10 @@ import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -206,11 +210,12 @@ fun SearchScreen(nav: Nav, dims: Dims) {
                         when (item) {
                             is LibItem.G -> GameTile(nav.art(item.game), item.game.title, nav.systemName(item.game), nav.tint(item.game) ?: systemTint(item.game.platform), false, dims.h * 0.1f, dims.corner * 0.5f, fit = true)
                             is LibItem.A -> AppTile(item.app.icon, item.app.tint, false, dims.h * 0.1f, dims.corner * 0.5f)
+                            is LibItem.T -> ToolTile(item.tool, false, dims.h * 0.1f, dims)
                         }
                         Spacer(Modifier.width(dims.gap))
                         Column {
-                            Text(when (item) { is LibItem.G -> item.game.title; is LibItem.A -> item.app.label }, color = Ink, fontSize = dims.sp(0.038f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(when (item) { is LibItem.G -> nav.systemName(item.game); is LibItem.A -> item.app.kind.label }, color = InkFaint, fontSize = dims.sp(0.03f))
+                            Text(when (item) { is LibItem.G -> item.game.title; is LibItem.A -> item.app.label; is LibItem.T -> item.tool.label }, color = Ink, fontSize = dims.sp(0.038f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(when (item) { is LibItem.G -> nav.systemName(item.game); is LibItem.A -> item.app.kind.label; is LibItem.T -> "Lumen app" }, color = InkFaint, fontSize = dims.sp(0.03f))
                         }
                     }
                 }
@@ -382,5 +387,87 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
             listOf(confirmGlyph(nav.settings.nintendoLayout) to (if (nav.captureOpen) "Close" else "View"), "X" to "Delete", backGlyph(nav.settings.nintendoLayout) to "Back"),
             dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
         )
+    }
+}
+
+
+fun toolIcon(t: Tool): ImageVector = when (t) {
+    Tool.Monitor -> Icons.Rounded.Speed
+    Tool.Bios -> Icons.Rounded.Memory
+    Tool.Backup -> Icons.Rounded.Backup
+    Tool.Files -> Icons.Rounded.FolderOpen
+}
+
+private fun toolTint(t: Tool) = when (t) { Tool.Monitor -> 0xFFC2453A; Tool.Bios -> 0xFF6A4BD0; Tool.Backup -> 0xFF1F8F6A; Tool.Files -> 0xFFC98A1E }.toInt()
+
+/** A built-in app's tile: its icon on its own color, same shape as every other tile. */
+@Composable
+fun ToolTile(t: Tool, focused: Boolean, size: androidx.compose.ui.unit.Dp, dims: Dims) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(dims.corner))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(toolTint(t)), androidx.compose.ui.graphics.lerp(Color(toolTint(t)), Night, 0.7f))))
+            .border(if (focused) 2.5.dp else 1.dp, if (focused) Ink else Color(0x26FFFFFF), RoundedCornerShape(dims.corner)),
+        contentAlignment = Alignment.Center,
+    ) { Icon(toolIcon(t), t.label, tint = Ink, modifier = Modifier.size(size * 0.45f)) }
+}
+
+/** A small line chart of recent values, for the Device monitor. */
+@Composable
+fun Sparkline(values: List<Float>, max: Float, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        if (values.size < 2) return@Canvas
+        val step = size.width / (60 - 1).coerceAtLeast(1)
+        val path = androidx.compose.ui.graphics.Path()
+        values.takeLast(60).forEachIndexed { i, v ->
+            val x = size.width - (values.takeLast(60).size - 1 - i) * step
+            val y = size.height * (1f - (v / max).coerceIn(0f, 1f))
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, Ink.copy(alpha = 0.85f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+    }
+}
+
+@Composable
+private fun VitalCard(title: String, value: String, sub: String, history: List<Float>?, max: Float, dims: Dims, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(dims.corner)).background(Glass).padding(dims.gap)) {
+        Text(title, color = InkSoft, fontSize = dims.sp(0.03f))
+        Text(value, color = Ink, fontSize = dims.sp(0.055f), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(sub, color = InkFaint, fontSize = dims.sp(0.027f), maxLines = 1)
+        if (history != null) { Spacer(Modifier.height(4.dp)); Sparkline(history, max, Modifier.fillMaxWidth().height(dims.h * 0.07f)) }
+    }
+}
+
+@Composable
+fun MonitorScreen(nav: Nav, dims: Dims) {
+    val v = nav.vitals.lastOrNull()
+    fun deg(f: Float?) = f?.let { "%.0f°C".format(it) } ?: "—"
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(0xFFC2453A.toInt(), null, dims, art = false)
+        Column(Modifier.fillMaxSize().padding(horizontal = dims.pad, vertical = dims.h * 0.05f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Device monitor", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+                Spacer(Modifier.weight(1f))
+                Text(if (nav.rootAvailable) "Live, every second" else "Live · some readings need root", color = InkFaint, fontSize = dims.sp(0.032f))
+            }
+            Spacer(Modifier.height(dims.gap))
+            if (v == null) { Text("Reading…", color = InkSoft, fontSize = dims.sp(0.04f)); return@Column }
+            val gap = Arrangement.spacedBy(dims.gap * 0.8f)
+            Row(horizontalArrangement = gap) {
+                VitalCard("CPU", v.cpuMhz.takeIf { it.isNotEmpty() }?.let { "${it.max()} MHz" } ?: "—",
+                    v.cpuMhz.joinToString(" / ") { "$it" }.ifEmpty { "Speeds unavailable" } + (nav.governor?.let { "  ·  $it" } ?: ""),
+                    nav.vitals.mapNotNull { it.cpuMhz.maxOrNull()?.toFloat() }, 3200f, dims, Modifier.weight(1f))
+                VitalCard("CPU temperature", deg(v.cpuTemp), "Hottest core", nav.vitals.mapNotNull { it.cpuTemp }, 100f, dims, Modifier.weight(1f))
+                VitalCard("GPU", v.gpuLoad?.let { "$it%" } ?: "—", v.gpuMhz?.let { "$it MHz" } ?: "Load", nav.vitals.mapNotNull { it.gpuLoad?.toFloat() }, 100f, dims, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(dims.gap * 0.8f))
+            Row(horizontalArrangement = gap) {
+                VitalCard("GPU temperature", deg(v.gpuTemp), "", nav.vitals.mapNotNull { it.gpuTemp }, 100f, dims, Modifier.weight(1f))
+                VitalCard("Memory", v.memUsedMb?.let { "%.1f GB".format(it / 1024f) } ?: "—", v.memTotalMb?.let { "of %.1f GB".format(it / 1024f) } ?: "", nav.vitals.mapNotNull { it.memUsedMb?.toFloat() }, (v.memTotalMb ?: 8192).toFloat(), dims, Modifier.weight(1f))
+                VitalCard("Battery", v.watts?.let { "%.1f W".format(it) } ?: (nav.battery?.percent?.let { "$it%" } ?: "—"),
+                    listOfNotNull(nav.battery?.percent?.let { "$it%" }, v.batteryTemp?.let { deg(it) }, v.fanRpm?.let { "Fan $it rpm" }).joinToString("  ·  "),
+                    nav.vitals.mapNotNull { it.watts }, 15f, dims, Modifier.weight(1f))
+            }
+        }
+        HintBar(listOf(backGlyph(nav.settings.nintendoLayout) to "Back"), dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f))
     }
 }
