@@ -21,5 +21,20 @@ adb shell 'mkdir -p /data/data/com.retroarch/cores && cp /data/local/tmp/*_libre
 # Turn on RetroArch's own logging (off by default) so the test can see what it does, plus the
 # network commands Lumen's in-game menu uses (Lumen adds those itself with root).
 adb shell 'd=/data/media/0/Android/data/com.retroarch/files; mkdir -p $d && printf "log_verbosity = \"true\"\nfrontend_log_level = \"0\"\nlibretro_log_level = \"0\"\nlog_to_file = \"false\"\nnetwork_cmd_enable = \"true\"\nnetwork_cmd_port = \"55355\"\n" > $d/retroarch.cfg && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/media/0/Android/data/com.retroarch && cat $d/retroarch.cfg'
+# --- What does RetroArch see? (SELinux enforcing, like the handheld) ---
+echo "== selinux: $(adb shell getenforce)"
+adb shell 'ls -lZ /data/data/com.retroarch/ /data/data/com.retroarch/cores/ 2>&1 | head -30'
+adb shell 'stat -c "%C %U %n" /data/data/com.retroarch /data/data/com.retroarch/cores /data/data/com.retroarch/cores/* 2>&1 | head'
+adb shell am force-stop com.retroarch
+adb shell am start -n com.retroarch/com.retroarch.browser.mainmenu.MainMenuActivity
+sleep 12
+adb shell "grep -E '^(libretro_directory|libretro_info_path|core_assets_directory|core_updater_buildbot|menu_driver)' /data/media/0/Android/data/com.retroarch/files/retroarch.cfg"
+mkdir -p shots; adb exec-out screencap -p > shots/50-ra-menu.png
+H="$(adb shell pm path io.github.emotionalleaves.lumen | head -1 | sed 's/^package://; s/base.apk$//' | tr -d '\r')lib/x86_64/liblumenkeys.so"
+adb shell "$H 28"; sleep 3
+adb exec-out screencap -p > shots/51-ra-load-core.png
+adb shell "$H 1"; sleep 1
+adb logcat -d | grep -E 'RetroArch' | grep -iE 'core info|Core\]|cores|libretro_directory|info' | cut -c33-200 | tail -25
+adb shell am force-stop com.retroarch
 adb unroot; sleep 3; adb wait-for-device
 adb shell pm list packages | grep retroarch
