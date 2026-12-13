@@ -107,7 +107,13 @@ class Prefs(context: Context) {
     fun setPlayer(platform: String, playerId: String) = writeMap("players", players() + (platform to playerId))
 
     fun playTime(): Map<String, Long> = readMap("playTime") { it.toString().toLongOrNull() ?: 0L }
-    fun addPlayTime(key: String, ms: Long) = writeMap("playTime", playTime().let { it + (key to (it[key] ?: 0L) + ms) })
+    fun addPlayTime(key: String, ms: Long) {
+        writeMap("playTime", playTime().let { it + (key to (it[key] ?: 0L) + ms) })
+        writeMap("playLog", PlayLog.add(playLog(), key, ms, java.time.LocalDate.now()))
+    }
+
+    /** Play time per day and game for the last two weeks (see [PlayLog]). */
+    fun playLog(): Map<String, Long> = readMap("playLog") { it.toString().toLongOrNull() ?: 0L }
 
     var androidTheme: Boolean
         get() = sp.getBoolean("androidTheme", false)

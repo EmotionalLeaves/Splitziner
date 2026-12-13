@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.31.0
+- **Your week (Profile):** a bar chart of how long you played on each of the last 7 days (today highlighted), the week's total, and your most played games this week.
+- Lumen now keeps two weeks of day-by-day play time for this. Older days are dropped automatically.
+
 ## v3.30.0
 - Back from GameNative (after signing in, or installing or removing a game), Lumen re-reads your Steam, Epic and GOG library right away, without rescanning every ROM folder, and says when a game just finished installing.
 - PC games that aren't downloaded yet show a "Not installed" label on their tiles and are dimmed, so you can tell at a glance what's ready to play.

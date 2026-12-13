@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.hidden = prefs.hidden()
         nav.perfModes = prefs.perfModes()
         nav.playTime = prefs.playTime()
+        nav.playLog = prefs.playLog()
         nav.favorites = prefs.favorites()
         nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName } + io.github.emotionalleaves.lumen.games.PcGames.PLATFORMS
@@ -347,7 +348,7 @@ class MainActivity : ComponentActivity(), Effects {
                     val crash = withContext(Dispatchers.IO) { setup.recentCrash(player.pkg) }
                     tryNext(game, player, crash ?: "RetroArch closed after ${ms / 1000}s")
                 }
-                if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
+                if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog() }
                 session = session?.copy(second = System.currentTimeMillis())
                 return
             }
@@ -362,7 +363,7 @@ class MainActivity : ComponentActivity(), Effects {
                 nav.launchFailed(game, player.name, if (err != null) "$hint\n\nWhat it said: $err" else hint)
             }
         }
-        if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime() }
+        if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog() }
         session = session?.copy(second = System.currentTimeMillis())
     }
 

@@ -235,6 +235,16 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.Profile, act.nav.screen)
+        // A sample week of play, so the week chart has something to show.
+        inst.runOnMainSync {
+            val today = java.time.LocalDate.now()
+            val g = act.nav.games
+            act.nav.playLog = buildMap {
+                listOf(0 to 95, 1 to 40, 2 to 0, 3 to 120, 4 to 25, 5 to 60, 6 to 15).forEach { (back, min) ->
+                    if (min > 0 && g.isNotEmpty()) put("${today.minusDays(back.toLong())}|${g[back % g.size].key}", min * 60_000L)
+                }
+            }
+        }
         shot("17-profile")
         key(KeyEvent.KEYCODE_BACK)
 

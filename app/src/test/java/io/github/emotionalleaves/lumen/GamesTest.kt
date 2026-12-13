@@ -362,6 +362,22 @@ Abort message: 'Scudo ERROR: corrupted chunk header'
         assertEquals(io.github.emotionalleaves.lumen.data.Kind.Cloud, io.github.emotionalleaves.lumen.data.Classifier.classify("com.nvidia.geforcenow", "GeForce NOW", true, 0))
     }
 
+    @Test fun playLogKeepsTwoWeeksAndRanksTheWeek() {
+        val pl = io.github.emotionalleaves.lumen.data.PlayLog
+        val today = java.time.LocalDate.of(2026, 12, 13)
+        var log = emptyMap<String, Long>()
+        log = pl.add(log, "game:old", 99_000_000, today.minusDays(20))
+        log = pl.add(log, "game:a", 3_600_000, today.minusDays(1))
+        log = pl.add(log, "game:a", 1_800_000, today)
+        log = pl.add(log, "game:b", 600_000, today)
+        log = pl.add(log, "game:c", 9_000_000, today.minusDays(9)) // last week: not this week's top
+        assertFalse(log.keys.any { it.contains("game:old") }) // older than two weeks: dropped
+        val week = pl.week(log, today)
+        assertEquals(7, week.size); assertEquals(today, week.last().first)
+        assertEquals(2_400_000L, week.last().second); assertEquals(3_600_000L, week[5].second)
+        assertEquals(listOf("game:a" to 5_400_000L, "game:b" to 600_000L), pl.topThisWeek(log, today))
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

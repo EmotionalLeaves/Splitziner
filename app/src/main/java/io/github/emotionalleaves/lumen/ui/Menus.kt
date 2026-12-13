@@ -237,7 +237,9 @@ fun hours(ms: Long): String {
 
 @Composable
 fun ProfileScreen(nav: Nav, dims: Dims) {
-    val top = nav.playTime.entries.sortedByDescending { it.value }.take(5)
+    val top = nav.playTime.entries.sortedByDescending { it.value }.take(3).map { it.key to it.value }
+    val weekTop = io.github.emotionalleaves.lumen.data.PlayLog.topThisWeek(nav.playLog, java.time.LocalDate.now(), 3)
+    val shown = weekTop.ifEmpty { top }
     Box(Modifier.fillMaxSize()) {
         HeroBackground(0xFF3A5BD9.toInt(), null, dims, art = false)
         Row(Modifier.fillMaxSize().padding(horizontal = dims.pad, vertical = dims.h * 0.08f)) {
@@ -257,11 +259,13 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
                     Stat("${nav.visibleGames().map { it.platform }.distinct().size}", "systems", dims, Modifier.weight(1f))
                     Stat(hours(nav.totalPlayTime()), "played", dims, Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(dims.gap * 1.2f))
-                Text("Most played", color = InkSoft, fontSize = dims.sp(0.036f))
+                Spacer(Modifier.height(dims.gap))
+                WeekChart(nav, dims)
+                Spacer(Modifier.height(dims.gap * 0.8f))
+                Text(if (weekTop.isNotEmpty()) "Most played this week" else "Most played", color = InkSoft, fontSize = dims.sp(0.036f))
                 Spacer(Modifier.height(6.dp))
-                if (top.isEmpty()) Text("Play something and it shows up here.", color = InkFaint, fontSize = dims.sp(0.034f))
-                top.forEach { (key, ms) ->
+                if (shown.isEmpty()) Text("Play something and it shows up here.", color = InkFaint, fontSize = dims.sp(0.034f))
+                shown.forEach { (key, ms) ->
                     val game = nav.games.firstOrNull { it.key == key }
                     val app = nav.apps.firstOrNull { it.key == key }
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -480,5 +484,34 @@ fun MonitorScreen(nav: Nav, dims: Dims) {
             }
         }
         HintBar(listOf(backGlyph(nav.settings.nintendoLayout) to "Back"), dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f))
+    }
+}
+
+/** The last 7 days of play as bars, today on the right and highlighted, with the week's total. */
+@Composable
+fun WeekChart(nav: Nav, dims: Dims) {
+    val today = java.time.LocalDate.now()
+    val week = io.github.emotionalleaves.lumen.data.PlayLog.week(nav.playLog, today)
+    val max = (week.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(30 * 60_000L)
+    val total = week.sumOf { it.second }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner * 0.6f)).background(Color(0x1FFFFFFF)).padding(dims.gap * 0.8f)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("Your week", color = Ink, fontSize = dims.sp(0.038f), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(if (total > 0) hours(total) + " played" else "Nothing played yet this week", color = InkSoft, fontSize = dims.sp(0.03f))
+        }
+        Spacer(Modifier.height(dims.gap * 0.6f))
+        Row(Modifier.fillMaxWidth().height(dims.h * 0.13f), horizontalArrangement = Arrangement.spacedBy(dims.gap * 0.5f), verticalAlignment = Alignment.Bottom) {
+            week.forEach { (day, ms) ->
+                val isToday = day == today
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Box(Modifier.fillMaxWidth(0.62f).fillMaxHeight((ms.toFloat() / max).coerceIn(0.03f, 1f) * 0.78f)
+                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                        .background(if (isToday) Ink else Color(0x80FFFFFF)))
+                    Spacer(Modifier.height(4.dp))
+                    Text(day.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
+                        color = if (isToday) Ink else InkFaint, fontSize = dims.sp(0.026f))
+                }
+            }
+        }
     }
 }

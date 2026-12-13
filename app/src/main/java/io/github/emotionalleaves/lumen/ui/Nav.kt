@@ -249,6 +249,7 @@ class Nav(private val fx: Effects) {
     var searchInResults by mutableStateOf(false)
     var searchIndex by mutableStateOf(0)
     var playTime by mutableStateOf<Map<String, Long>>(emptyMap())
+    var playLog by mutableStateOf<Map<String, Long>>(emptyMap())
     var nowPlaying by mutableStateOf<String?>(null)
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())
