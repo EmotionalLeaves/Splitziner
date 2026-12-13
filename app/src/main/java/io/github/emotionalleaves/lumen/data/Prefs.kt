@@ -147,6 +147,10 @@ class Prefs(context: Context) {
     fun setupSystems(): Set<String> = sp.getStringSet("setupSystems", emptySet())!!.toSet()
     fun addSetupSystems(ids: Collection<String>) = sp.edit().putStringSet("setupSystems", setupSystems() + ids).apply()
 
+    /** The disc each multi-disc game starts from (0 = disc 1); only games where another disc was picked. */
+    fun discChoice(): Map<String, Int> = readMap("discChoice") { it.toString().toIntOrNull() ?: 0 }
+    fun setDiscChoice(m: Map<String, Int>) = writeMap("discChoice", m.filterValues { it > 0 })
+
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 

@@ -13,6 +13,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -378,7 +380,7 @@ private fun CenterPanel(dims: Dims, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector?, text: String, focused: Boolean, dims: Dims, value: String? = null, sub: String? = null, onClick: () -> Unit) {
+private fun MenuRow(icon: ImageVector?, text: String, focused: Boolean, dims: Dims, value: String? = null, sub: String? = null, picture: androidx.compose.ui.graphics.ImageBitmap? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner))
             .background(if (focused) Ink else Color.Transparent)
@@ -395,7 +397,20 @@ private fun MenuRow(icon: ImageVector?, text: String, focused: Boolean, dims: Di
             if (sub != null) Text(sub, color = if (focused) Night.copy(alpha = 0.7f) else InkFaint, fontSize = dims.sp(0.029f), maxLines = 2)
         }
         if (value != null) Text(if (focused) "‹  $value  ›" else value, color = if (focused) Night else InkSoft, fontSize = dims.sp(0.036f))
+        if (picture != null) Image(
+            picture, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.padding(start = dims.gap).height(dims.h * 0.09f).aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1)).clip(RoundedCornerShape(dims.corner * 0.4f)),
+        )
     }
+}
+
+/** The picture saved with a game's state, decoded off the main thread; null while loading or when there's none. */
+@Composable
+fun savePicture(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game): androidx.compose.ui.graphics.ImageBitmap? {
+    val path = nav.saveShots[game.key]
+    return androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) {
+        this.value = path?.let { p -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(p)?.asImageBitmap() }.getOrNull() } }
+    }.value
 }
 
 @Composable
@@ -503,7 +518,8 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
             when (a) {
                 GameAction.Play -> MenuRow(Icons.Rounded.PlayArrow, "Play", f, dims, onClick = click)
                 GameAction.Continue -> MenuRow(Icons.Rounded.History, "Continue from your save", f, dims,
-                    sub = nav.saveStates[game.key]?.let { "Saved " + android.text.format.DateUtils.getRelativeTimeSpanString(it).toString().lowercase() } ?: "", onClick = click)
+                    sub = nav.saveStates[game.key]?.let { "Saved " + android.text.format.DateUtils.getRelativeTimeSpanString(it).toString().lowercase() } ?: "",
+                    picture = savePicture(nav, game), onClick = click)
                 GameAction.Emulator -> MenuRow(
                     Icons.Rounded.VideogameAsset, "Emulator", f, dims,
                     value = nav.chosenPlayer(game)?.second ?: "None installed",

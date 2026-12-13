@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playTime = prefs.playTime()
         nav.playLog = prefs.playLog()
         nav.favorites = prefs.favorites()
+        nav.discChoice = prefs.discChoice()
         nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName } + io.github.emotionalleaves.lumen.games.PcGames.PLATFORMS
         library.art.downloads = nav.settings.boxArt
@@ -428,6 +429,7 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
+    override fun discChoiceChanged(choice: Map<String, Int>) = prefs.setDiscChoice(choice)
 
     /**
      * Back from GameNative (signed in, installed or removed a game): re-read its library, which is quick,

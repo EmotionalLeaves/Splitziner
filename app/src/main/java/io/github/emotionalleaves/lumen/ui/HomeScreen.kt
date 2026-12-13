@@ -381,10 +381,7 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                 else -> ""
             }
             // The Continue card shows the picture saved with the state, like a console's resume card.
-            val shotPath = if (label == "Continue" && item is HomeItem.GameTile) nav.saveShots[item.game.key] else null
-            val shot = androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, shotPath) {
-                this.value = shotPath?.let { p -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { android.graphics.BitmapFactory.decodeFile(p)?.asImageBitmap() }.getOrNull() } }
-            }.value
+            val shot = if (label == "Continue" && item is HomeItem.GameTile) savePicture(nav, item.game) else null
             Box(Modifier.width(cardW).height(dims.h * 0.24f).clip(RoundedCornerShape(dims.corner))) {
             if (shot != null) {
                 Image(shot, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.matchParentSize())

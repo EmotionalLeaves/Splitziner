@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.46.0
+- The disc you pick for a multi-disc game is remembered, even after a restart.
+- The game menu's **Continue from your save** row shows the picture of where you saved.
+
 ## v3.45.0
 - **See where you left off:** RetroArch now saves a small picture with each save state, and the **Continue** card under a game on Home shows it, like a console's resume card. (It starts with your next save.)
 

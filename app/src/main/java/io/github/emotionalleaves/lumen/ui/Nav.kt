@@ -210,6 +210,7 @@ interface Effects {
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
+    fun discChoiceChanged(choice: Map<String, Int>) {}
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
     fun usePlayerForSystem(game: Game)
@@ -591,6 +592,7 @@ class Nav(private val fx: Effects) {
         if (n < 2) return
         val next = ((discChoice[game.key] ?: 0) + step + n) % n
         discChoice = discChoice + (game.key to next)
+        fx.discChoiceChanged(discChoice)
         fx.sound(Sfx.Move)
     }
 
