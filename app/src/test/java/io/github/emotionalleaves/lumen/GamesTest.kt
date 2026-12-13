@@ -95,13 +95,27 @@ class GamesTest {
         assertTrue(spec.extras.contains(StartSpec.Str("ROM", "/r/snes/a.sfc")))
     }
 
+    @Test fun retroArchBeatsSmallAppsButNotDolphin() {
+        val gb = platforms["gb"]!!
+        // Pizza Boy installed alongside RetroArch: RetroArch (Gambatte) wins for Game Boy.
+        val p = GameLauncher.choose(gb, "a.gb", setOf("it.dbtecno.pizzaboy", "com.retroarch.aarch64"), null) { null }!!
+        assertEquals("com.retroarch.aarch64", p.pkg); assertEquals("gambatte", p.core)
+        // Only Pizza Boy: it's still used.
+        assertEquals("it.dbtecno.pizzaboy", GameLauncher.choose(gb, "a.gb", setOf("it.dbtecno.pizzaboy"), null) { null }!!.pkg)
+        // GameCube keeps Dolphin first even with RetroArch installed.
+        assertEquals("org.dolphinemu.dolphinemu", GameLauncher.choose(platforms["gc"]!!, "a.rvz", setOf("org.dolphinemu.dolphinemu", "com.retroarch.aarch64"), null) { null }!!.pkg)
+        // Best cores: mGBA for GBA, a PS1 core that needs no BIOS.
+        assertEquals("mgba", GameLauncher.choose(platforms["gba"]!!, "a.gba", setOf("com.retroarch.aarch64"), null) { null }!!.core)
+        assertEquals("pcsx_rearmed", GameLauncher.choose(platforms["psx"]!!, "a.cue", setOf("com.retroarch.aarch64"), null) { null }!!.core)
+    }
+
     @Test fun picksAnInstalledEmulatorWithNoSetup() {
         val gc = platforms["gc"]!!
         assertEquals("gc.org.dolphinemu.dolphinemu", GameLauncher.choose(gc, "a.rvz", setOf("org.dolphinemu.dolphinemu", "com.retroarch.aarch64"), null) { null }!!.id)
         val snes = platforms["snes"]!!
         val ra = GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), null) { setOf("bsnes_libretro_android.so", "snes9x_libretro_android.so") }!!
         assertEquals("com.retroarch.aarch64", ra.pkg)
-        assertTrue(ra.core == "snes9x" || ra.core == "bsnes")
+        assertEquals("snes9x", ra.core)
         // The person's own choice wins.
         assertEquals("snes.ra64.higan_sfc", GameLauncher.choose(snes, "a.sfc", setOf("com.retroarch.aarch64"), "snes.ra64.higan_sfc") { null }!!.id)
         assertNull(GameLauncher.choose(gc, "a.rvz", setOf("com.whatever"), null) { null })

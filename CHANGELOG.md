@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.16.1
+- Fixed Game Boy games opening to a black screen. When RetroArch is installed, Lumen now uses it first for older systems (Game Boy, NES, SNES, Genesis, PS1 and more) instead of small standalone apps that often can't open a game handed to them. Dedicated apps stay first where they're clearly better (GameCube, Wii, PS2, PSP, 3DS, Switch).
+- Better default RetroArch cores, such as mGBA for GBA and a PlayStation core that doesn't need a BIOS.
+- If an emulator app still can't open a game, Lumen switches that system to RetroArch and tries again by itself.
+
 ## v3.16.0
 - Fixed RetroArch opening to a black screen and freezing. Lumen no longer gives RetroArch its own separate settings file (an old one held a graphics setting that could hang it). RetroArch uses its own settings again, with Lumen's few preferences added into them, and the old file is deleted.
 - If a game still fails to start, Lumen shows RetroArch's actual error message (root) and saves a full report to Lumen/last-launch.txt.

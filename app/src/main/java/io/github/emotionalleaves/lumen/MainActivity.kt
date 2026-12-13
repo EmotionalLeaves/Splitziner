@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity(), Effects {
     /** What was last started from Lumen, for play time and "Return to game". */
     private var session: Triple<String, Long, Intent>? = null
     private var sessionGame: Pair<Game, io.github.emotionalleaves.lumen.games.Player>? = null
+    private val autoSwitched = HashSet<String>()
     private lateinit var setup: io.github.emotionalleaves.lumen.games.EmulatorSetup
     private var setupJob: Job? = null
     /** The CPU governor from before Game boost, put back when you return to Lumen. */
@@ -325,6 +326,17 @@ class MainActivity : ComponentActivity(), Effects {
         if (sg != null && ms < 6000) {
             // Back within seconds of pressing Play: the emulator didn't manage to start the game.
             val (game, player) = sg
+            // A standalone app that couldn't open it: switch this system to RetroArch and try again, once.
+            val ra = library.platforms[game.platform]?.let { p ->
+                GameLauncher.options(p, game.fileName, installed()).firstOrNull { it.isRetroArch }
+            }
+            if (!player.isRetroArch && ra != null && game.platform !in autoSwitched) {
+                autoSwitched += game.platform
+                prefs.setPlayer(game.platform, ra.id)
+                nav.toast = "${player.name} couldn't open it. Switched ${nav.systemName(game)} to RetroArch."
+                lifecycleScope.launch { delay(900); launchGame(game) }
+                return
+            }
             val hint = when {
                 player.isRetroArch && !nav.rootAvailable -> "RetroArch may be missing what ${nav.systemName(game)} needs, and Lumen needs root to add it."
                 player.isRetroArch -> "Some systems also need BIOS files in RetroArch's system folder (PlayStation, Sega CD, PC Engine CD)."

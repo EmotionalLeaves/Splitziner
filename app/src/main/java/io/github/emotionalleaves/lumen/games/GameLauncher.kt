@@ -124,6 +124,37 @@ object GameLauncher {
      * first installed player in Daijishou's order (standalone emulators come before RetroArch there), and a
      * RetroArch player only if its core is installed when that can be checked.
      */
+    /**
+     * Systems where a dedicated app is clearly better than RetroArch, so it stays first when installed.
+     * Everywhere else RetroArch goes first: it opens games by file path, which works every time, while
+     * many small standalone apps (Game Boy ones especially) can't open a game handed over by another app.
+     */
+    val STANDALONE_FIRST = setOf("gc", "wii", "wiiu", "ps2", "psp", "3ds", "switch", "vita", "ps3", "xbox", "xbox360", "triforce", "namcops2")
+
+    /** RetroArch cores that work best (and need no BIOS where possible), tried before Daijishou's order. */
+    val BEST_CORES = mapOf(
+        "gb" to listOf("gambatte", "sameboy", "mgba"), "gbc" to listOf("gambatte", "sameboy", "mgba"),
+        "gba" to listOf("mgba", "vba_next", "gpsp"), "nes" to listOf("mesen", "fceumm", "nestopia"),
+        "snes" to listOf("snes9x", "bsnes"), "genesis" to listOf("genesis_plus_gx", "picodrive"),
+        "master" to listOf("genesis_plus_gx", "picodrive"), "gamegear" to listOf("genesis_plus_gx"),
+        "segacd" to listOf("genesis_plus_gx", "picodrive"), "psx" to listOf("pcsx_rearmed", "swanstation", "mednafen_psx_hw"),
+        "n64" to listOf("mupen64plus_next", "parallel_n64"), "nds" to listOf("melondsds", "melonds", "desmume"),
+        "dreamcast" to listOf("flycast"), "saturn" to listOf("yabasanshiro", "mednafen_saturn"),
+        "tg16" to listOf("mednafen_pce_fast", "mednafen_pce"), "tgcd" to listOf("mednafen_pce_fast", "mednafen_pce"),
+        "mame" to listOf("mame2003_plus", "fbneo", "mame"), "fbneo" to listOf("fbneo"), "ngp" to listOf("mednafen_ngp"),
+        "ngpc" to listOf("mednafen_ngp"), "ws" to listOf("mednafen_wswan"), "wsc" to listOf("mednafen_wswan"),
+        "lynx" to listOf("handy", "mednafen_lynx"), "atari2600" to listOf("stella", "stella2014"), "virtualboy" to listOf("mednafen_vb"),
+    )
+
+    /** Players in the order Lumen tries them for a system. */
+    fun ordered(platform: Platform, players: List<Player>): List<Player> {
+        val best = BEST_CORES[platform.id].orEmpty()
+        val ra = players.filter { it.isRetroArch }.sortedBy { p -> best.indexOf(p.core).let { if (it < 0) best.size else it } }
+            .sortedBy { if (it.pkg == "com.retroarch.aarch64") 0 else if (it.pkg == "com.retroarch") 1 else 2 }
+        val other = players.filter { !it.isRetroArch }
+        return if (platform.id in STANDALONE_FIRST || ra.isEmpty()) other + ra else ra + other
+    }
+
     fun choose(
         platform: Platform,
         fileName: String,
@@ -131,7 +162,7 @@ object GameLauncher {
         preferred: String?,
         retroArchCores: (String) -> Set<String>?,
     ): Player? {
-        val usable = platform.players.filter { it.pkg in installed && it.accepts(fileName) }
+        val usable = ordered(platform, platform.players.filter { it.pkg in installed && it.accepts(fileName) })
         usable.firstOrNull { it.id == preferred }?.let { return it }
         return usable.firstOrNull { p ->
             if (!p.isRetroArch) true
@@ -144,5 +175,5 @@ object GameLauncher {
 
     /** Every installed player that could run this file, for the "Emulator" choice. */
     fun options(platform: Platform, fileName: String, installed: Set<String>) =
-        platform.players.filter { it.pkg in installed && it.accepts(fileName) }
+        ordered(platform, platform.players.filter { it.pkg in installed && it.accepts(fileName) })
 }
