@@ -391,6 +391,24 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
 
+    override fun reinstallEmulators() {
+        if (setupJob?.isActive == true) { nav.toast = nav.setupStatus ?: "Already working"; return }
+        val found = nav.games
+        setupJob = lifecycleScope.launch {
+            nav.setupStatus = "Getting ready…"
+            val summary = withContext(Dispatchers.IO) {
+                setup.reinstallAll(found, prefs.players(), romDirs()) { st -> lifecycleScope.launch(Dispatchers.Main) { nav.setupStatus = st; nav.toast = st } }
+            }
+            // Fresh installs: forget what Lumen knew about the old ones.
+            listOf("com.retroarch.aarch64", "com.retroarch").forEach { prefs.clearWarmedUp(it) }
+            installedPkgs = emptySet()
+            library.forgetCores()
+            nav.setupStatus = null
+            nav.toast = summary
+            prefs.lastReport = "Reinstall: $summary"
+        }
+    }
+
     override fun loadFileStats() {
         lifecycleScope.launch {
             val games = nav.games

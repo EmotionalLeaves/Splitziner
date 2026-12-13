@@ -50,6 +50,19 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             .sortedWith(compareBy<File> { f -> if (Regex("(?i)aarch64|arm64").containsMatchIn(f.name)) 0 else if (Regex("(?i)ra32|armeabi|x86").containsMatchIn(f.name)) 2 else 1 }.thenByDescending { it.lastModified() })
             .firstOrNull()
 
+        /** Root script: copy the app's APKs aside, uninstall it, install it again from the copies. */
+        fun reinstallScript(pkg: String): String = """
+            D=/data/local/tmp/lumen-reinstall/$pkg; rm -rf ${'$'}D; mkdir -p ${'$'}D
+            for a in ${'$'}(pm path $pkg | sed 's/^package://'); do cp "${'$'}a" ${'$'}D/; done
+            ls ${'$'}D/*.apk >/dev/null 2>&1 || exit 2
+            pm uninstall $pkg >/dev/null 2>&1
+            T=0; for f in ${'$'}D/*.apk; do T=${'$'}((T + ${'$'}(stat -c %s "${'$'}f"))); done
+            S=${'$'}(pm install-create -r -S ${'$'}T | grep -oE '[0-9]+' | head -1)
+            i=0; for f in ${'$'}D/*.apk; do pm install-write -S ${'$'}(stat -c %s "${'$'}f") ${'$'}S ${'$'}i "${'$'}f" >/dev/null; i=${'$'}((i + 1)); done
+            if pm install-commit ${'$'}S >/dev/null 2>&1 || pm install -r ${'$'}D/base.apk >/dev/null 2>&1; then rm -rf ${'$'}D; exit 0; fi
+            exit 1
+        """.trimIndent()
+
         fun configText(existing: String?): String {
             val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }
                 ?.filter { l -> FORCED.keys.none { k -> l.substringBefore('=').trim() == k } }?.toMutableList() ?: mutableListOf()
@@ -167,6 +180,78 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         }
         total <= 0 || done == total
     }.getOrDefault(false)
+
+    /** Every installed app that Lumen knows as an emulator for some system. */
+    fun installedEmulators(): List<String> {
+        val installed = library.installedPackages()
+        return library.platforms.all.flatMap { p -> p.players.map { it.pkg } }.distinct().filter { it in installed && it != context.packageName }
+    }
+
+    /**
+     * Uninstalls every emulator and installs it again from scratch (root): saves are backed up first and put
+     * back after. RetroArch comes back as the newest version (downloaded, or a RetroArch APK on the device);
+     * other emulators are reinstalled from their own app files, so they need no download. Then everything
+     * is set up again. Returns a summary.
+     */
+    fun reinstallAll(games: List<Game>, preferred: Map<String, String>, romDirs: List<String>, status: (String) -> Unit): String {
+        if (!Root.available()) return "Reinstalling emulators needs root"
+        val emus = installedEmulators()
+        if (emus.isEmpty()) return "No emulators installed. Use Set up emulators instead."
+        status("Backing up your saves…")
+        val (backup, why) = io.github.emotionalleaves.lumen.data.Backups.backUp(romDirs)
+        if (backup == null && !why.contains("No saves", true)) return "Stopped before uninstalling anything: couldn't back up your saves ($why)"
+        val done = mutableListOf<String>(); val failed = mutableListOf<String>()
+        for ((i, pkg) in emus.withIndex()) {
+            val label = library.platforms.all.flatMap { it.players }.firstOrNull { it.pkg == pkg }?.name?.substringBefore(" - ") ?: pkg
+            status("Reinstalling $label (${i + 1} of ${emus.size})…")
+            val isRa = pkg == RA || pkg == "com.retroarch"
+            // RetroArch: get the newest one first, so nothing is uninstalled unless its replacement is in hand.
+            val fresh = if (isRa) freshRetroArchApk(pkg) { status("Downloading RetroArch… $it%") } else null
+            val ok = if (fresh != null) {
+                Root.run("pm uninstall $pkg >/dev/null 2>&1; true", 60)
+                Root.install(fresh).ok.also { if (it) fresh.delete() } || reinstallFromOwnApk(pkg)
+            } else reinstallFromOwnApk(pkg)
+            if (ok) { Root.run(prepareCommand(pkg), 30); done += label } else failed += label
+        }
+        library.forgetCores()
+        // RetroArch's first run, settings, cores and BIOS, before saves go back.
+        val installed = library.installedPackages()
+        for (pkg in listOf(RA, "com.retroarch").filter { it in installed }) {
+            warmUpRetroArch(pkg, status)
+            writeConfig(pkg)
+            status("Adding emulator cores…")
+            val have = library.cores(pkg).orEmpty()
+            library.bundledCores.filter { "${it}_libretro_android.so" !in have }.forEach { library.installCore(pkg, it) }
+            mirrorBios(pkg)
+        }
+        if (backup != null) { status("Putting your saves back…"); io.github.emotionalleaves.lumen.data.Backups.restore(backup.path) }
+        val rest = setUp(games, preferred, status)
+        return buildString {
+            append("Reinstalled ${done.size} emulator${if (done.size == 1) "" else "s"}")
+            if (failed.isNotEmpty()) append(". Couldn't reinstall: ${failed.joinToString()}")
+            if (backup != null) append(". Saves restored")
+            append(". ").append(rest)
+        }
+    }
+
+    /** The prepare script with its package filled in (the same file CI runs). */
+    private fun prepareCommand(pkg: String) =
+        "set -- '$pkg'\n" + runCatching { context.assets.open("prepare-emulator.sh").bufferedReader().readText() }.getOrDefault("")
+
+    /** A newer RetroArch APK: one on the device, or the newest stable download (aarch64 or universal to match [pkg]). */
+    private fun freshRetroArchApk(pkg: String, progress: (Int) -> Unit): File? {
+        if (pkg == RA) localRetroArchApk()?.let { return it }
+        val version = runCatching { newestVersion(URL(STABLE).readText()) }.getOrNull() ?: return null
+        val name = if (pkg == RA) "RetroArch_aarch64.apk" else "RetroArch.apk"
+        val apk = File(context.cacheDir, "fresh-$name")
+        return if (download("$STABLE$version/android/$name", apk, progress)) apk else { apk.delete(); null }
+    }
+
+    /**
+     * Uninstalls [pkg] completely and installs it again from a copy of its own APK files (split APKs included).
+     * The copy is kept until the install succeeds, and the plain base APK is tried if the full set fails.
+     */
+    fun reinstallFromOwnApk(pkg: String): Boolean = Root.run(reinstallScript(pkg), 300).ok
 
     /**
      * Everything needed for the games found: RetroArch if any system has no emulator yet, Lumen's RetroArch

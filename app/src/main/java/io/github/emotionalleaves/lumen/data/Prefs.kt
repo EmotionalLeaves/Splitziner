@@ -127,6 +127,7 @@ class Prefs(context: Context) {
     fun setFlag(name: String) = sp.edit().putBoolean("flag_$name", true).apply()
 
     fun warmedUp(pkg: String) = sp.getBoolean("warm_$pkg", false)
+    fun clearWarmedUp(pkg: String) = sp.edit().remove("warm_$pkg").apply()
     fun setWarmedUp(pkg: String) = sp.edit().putBoolean("warm_$pkg", true).apply()
 
     var lastReport: String

@@ -83,6 +83,8 @@ class FakeFx : Effects {
     override fun loadBackups() {}
     val deleted = mutableListOf<String>()
     override fun loadFileStats() {}
+    var reinstalls = 0
+    override fun reinstallEmulators() { reinstalls++ }
     override fun sortLooseGames() {}
     override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
     override fun lastLaunchReport() = ""
@@ -640,6 +642,7 @@ MemAvailable:    3932160 kB"""
             Root.comboScript(Combo.Off, "a/.B", capture = true, gameMenu = true),
             io.github.emotionalleaves.lumen.data.Backups.backupCommand("/x/out.tar.gz", listOf("/storage/emulated/0/ROMs/snes")),
             io.github.emotionalleaves.lumen.data.Backups.restoreCommand("/x/out.tar.gz"),
+            io.github.emotionalleaves.lumen.games.EmulatorSetup.reinstallScript("com.retroarch.aarch64"),
         ).forEach { script ->
             val f = java.io.File.createTempFile("lumen", ".sh").apply { writeText(script) }
             val p = ProcessBuilder("sh", "-n", f.absolutePath).redirectErrorStream(true).start()

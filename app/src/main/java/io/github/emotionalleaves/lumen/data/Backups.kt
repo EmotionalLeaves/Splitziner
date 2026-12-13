@@ -75,7 +75,10 @@ object Backups {
      */
     fun restoreCommand(path: String) = "cd /data/media/0 && tar -xzf '$path' && tar -tzf '$path' | cut -d/ -f1-3 | sort -u | while read p; do " +
         "case \"\$p\" in Android/data/*) d=\$(echo \"\$p\" | cut -d/ -f1-3) ;; *) d=. ;; esac; " +
-        "u=\$(stat -c %u \"\$d\"); g=\$(stat -c %g \"\$d\"); chown -R \$u:\$g \"\$p\" 2>/dev/null; done; " +
+        "u=\$(stat -c %u \"\$d\"); g=\$(stat -c %g \"\$d\"); " +
+        // A folder the restore itself created belongs to root: give it to the app that owns it instead.
+        "if [ \"\$u\" = 0 ] && [ \"\$d\" != . ]; then k=\$(stat -c %u \"/data/data/\${d##*/}\" 2>/dev/null) && [ -n \"\$k\" ] && u=\$k && g=\$k; fi; " +
+        "chown -R \$u:\$g \"\$p\" 2>/dev/null; done; " +
         "restorecon -R /data/media/0/Android/data 2>/dev/null; true"
 
     fun delete(path: String) { if (!File(path).delete()) Root.run("rm -f '$path'") }

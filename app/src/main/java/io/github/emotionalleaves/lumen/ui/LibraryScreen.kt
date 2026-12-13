@@ -190,6 +190,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
         SettingRow.Snappy -> Triple("Snappy animations", if (nav.rootAvailable) onOff(s.snappy) else "Needs root", "Speeds up Android's own app-switching animations")
         SettingRow.GameBoost -> Triple("Game boost", if (nav.rootAvailable) onOff(s.gameBoost) else "Needs root", "Before a game: close background apps, free memory, full CPU and GPU speed. Undone when you're back.")
         SettingRow.SetupEmus -> Triple("Set up emulators", nav.setupStatus ?: "Run", if (nav.rootAvailable) "Installs RetroArch if needed, its cores for your systems, and console-style settings. Runs by itself on Wi-Fi." else "Needs root")
+        SettingRow.Reinstall -> Triple("Reinstall emulators", if (nav.rootAvailable) "Start" else "Needs root", "Saves are backed up, every emulator is removed and installed fresh, then set up again")
         SettingRow.LastLaunch -> Triple("Last launch", "Report", nav.lastLaunch)
         SettingRow.AddFolder -> Triple("Add a ROM folder", "Choose", "If your games are somewhere Lumen didn't look, pick the folder they're in")
         SettingRow.Volume -> Triple("Volume", "${(nav.volume * 100).toInt()}%", "")

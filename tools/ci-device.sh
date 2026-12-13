@@ -22,4 +22,4 @@ adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shot
 # Gradle can report success when the test process crashes, so check the results ourselves.
 S=$(cat results/screens.xml 2>/dev/null); R=$(cat results/retroarch.xml 2>/dev/null)
 if [ -z "$S" ] || echo "$S" | grep -qE 'failures="[1-9]|testRunFailed' || ! echo "$S" | grep -q 'walkThroughEveryScreen'; then echo "Screen tests did not really pass:"; echo "$S" | head -30; echo 1 > device-exit.txt; fi
-if [ -z "$R" ] || echo "$R" | grep -qE 'failures="[1-9]|testRunFailed|<skipped' || ! echo "$R" | grep -q 'retroArchStartsAGameBoyGameTwice' || ! echo "$R" | grep -q 'everyCoreLumenShipsStartsAGame'; then echo "RetroArch launch test did not really pass:"; echo "$R" | head -40; echo 1 > device-exit.txt; fi
+if [ -z "$R" ] || echo "$R" | grep -qE 'failures="[1-9]|testRunFailed|<skipped' || ! echo "$R" | grep -q 'retroArchStartsAGameBoyGameTwice' || ! echo "$R" | grep -q 'everyCoreLumenShipsStartsAGame' || ! echo "$R" | grep -q 'inGameMenuSavesAndLoadsAState'; then echo "RetroArch launch test did not really pass:"; echo "$R" | head -40; echo 1 > device-exit.txt; fi

@@ -2,6 +2,13 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.23.0
+- **New: Settings → Games → Reinstall emulators.** With root, Lumen backs up your saves, completely uninstalls every emulator, installs each one fresh, sets them all up again (first run, storage access, cores, BIOS, settings) and puts your saves back.
+- RetroArch comes back as the newest version (downloaded on Wi-Fi, or from a RetroArch APK in Download). Other emulators are reinstalled from their own app files, so they need no download. Nothing is uninstalled unless its replacement is ready.
+- If your saves can't be backed up, nothing is uninstalled.
+- Restored saves are given back to the right app even when the app was just reinstalled.
+- Behind the scenes: the device test now checks that the in-game menu's Save state and Load state really reach RetroArch.
+
 ## v3.22.0
 - **RetroArch without Wi-Fi:** if RetroArch is missing, Lumen now looks for a RetroArch APK already on the device (in Download or on the SD card, copied over USB) and installs it from there with root. The 64-bit build is picked automatically.
 - **Lumen updates without Wi-Fi:** copy a newer Lumen-X.Y.Z.apk into Download and Lumen offers it in the Quick menu like any other update, then installs it with root.

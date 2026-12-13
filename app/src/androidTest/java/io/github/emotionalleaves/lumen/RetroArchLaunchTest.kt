@@ -196,4 +196,40 @@ class RetroArchLaunchTest {
         }
         assertTrue("These systems didn't start:\n" + failures.joinToString("\n\n"), failures.isEmpty())
     }
+
+    /** The in-game menu's Save state and Load state really reach RetroArch while a game runs. */
+    @Test
+    fun inGameMenuSavesAndLoadsAState() {
+        val pkg = "com.retroarch"
+        assumeTrue("RetroArch isn't installed on this emulator", runCatching { ctx.packageManager.getPackageInfo(pkg, 0) }.isSuccess)
+        val dir = File(ctx.getExternalFilesDir(null), "ra").apply { mkdirs() }
+        val staged = File(dir, "Lumen Test (World).gb").apply { writeBytes(tinyRom()) }
+        val path = "/sdcard/ROMs/gb/Lumen Test (World).gb"
+        sh("sh " + File(dir, "put-gb.sh").apply { writeText("mkdir -p /sdcard/ROMs/gb\ncp '${staged.absolutePath}' '$path'\n") }.absolutePath)
+        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+        val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        Thread.sleep(3000)
+        sh("am force-stop $pkg")
+        sh("logcat -c")
+        inst.runOnMainSync { act.launchGame(Game(path, "gb", "Lumen Test", "World", "Lumen Test (World).gb", 0L)) }
+        assertTrue("the game didn't start", Regex("(?i)loading content file").containsMatchIn(waitForContent(30)))
+        Thread.sleep(3000)
+
+        fun choose(downs: Int, expect: Regex): String {
+            sh("logcat -c")
+            ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Thread.sleep(2000)
+            shot("34-in-game-menu-$downs")
+            repeat(downs) { inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(200) }
+            inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BUTTON_A)
+            var out = ""
+            for (i in 0 until 10) { Thread.sleep(1000); out = sh("logcat -d -s RetroArch:*"); if (expect.containsMatchIn(out)) break }
+            log("menu item $downs: " + out.lines().filter { it.contains("State") || it.contains("Command") || it.contains("Network") }.takeLast(5).joinToString(" | "))
+            return out
+        }
+        val saved = choose(1, Regex("(?i)saved state|state.*saved|Saving state"))
+        assertTrue("Save state from the in-game menu didn't reach RetroArch:\n${saved.takeLast(1200)}", Regex("(?i)saved state|state.*saved|Saving state").containsMatchIn(saved))
+        val loaded = choose(2, Regex("(?i)loaded state|state.*loaded|Loading state"))
+        assertTrue("Load state from the in-game menu didn't reach RetroArch:\n${loaded.takeLast(1200)}", Regex("(?i)loaded state|state.*loaded|Loading state").containsMatchIn(loaded))
+    }
 }

@@ -32,7 +32,7 @@ enum class SortMode(val label: String) { Name("Name"), Recent("Recently played")
 
 /** Settings sections, in the order shown down the left side. */
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
-    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
+    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.Reinstall, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
     Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.GameMenu, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds)),
@@ -94,7 +94,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -107,6 +107,7 @@ sealed interface Overlay {
     data class CleanConfirm(val item: CleanupItem) : Overlay
     data class GetEmulator(val game: Game) : Overlay
     data class DeleteGame(val game: Game) : Overlay
+    data object ReinstallConfirm : Overlay
     data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
     data class Report(val text: String) : Overlay
@@ -160,6 +161,7 @@ interface Effects {
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
+    fun reinstallEmulators()
     fun loadFileStats()
     fun sortLooseGames()
     fun deleteGame(game: Game)
@@ -718,6 +720,7 @@ class Nav(private val fx: Effects) {
             SettingRow.Snappy -> if (rootAvailable) s.copy(snappy = !s.snappy) else { toast = "Needs root"; null }
             SettingRow.GameBoost -> if (rootAvailable) s.copy(gameBoost = !s.gameBoost) else { toast = "Needs root"; null }
             SettingRow.SetupEmus -> { if (pressed) { if (setupStatus != null) toast = setupStatus else { fx.sound(Sfx.Select); fx.setUpEmulators(null) } }; null }
+            SettingRow.Reinstall -> { if (pressed) { if (!rootAvailable) toast = "Needs root" else if (setupStatus != null) toast = setupStatus else openOverlay(Overlay.ReinstallConfirm) }; null }
             SettingRow.LastLaunch -> { if (pressed) fx.lastLaunchReport().takeIf { it.isNotBlank() }?.let { openOverlay(Overlay.Report(it)) } ?: run { toast = "No launch report yet" }; null }
             SettingRow.AddFolder -> { if (pressed) { fx.sound(Sfx.Select); fx.pickRomFolder() }; null }
             SettingRow.Games -> { if (pressed) { fx.sound(Sfx.Select); toast = "Looking for games…"; fx.rescanGames() }; null }
@@ -752,6 +755,7 @@ class Nav(private val fx: Effects) {
             is Overlay.GetEmulator -> confirmIndex = 0
             is Overlay.RestoreConfirm -> confirmIndex = 1
             is Overlay.DeleteGame -> confirmIndex = 1
+            Overlay.ReinstallConfirm -> confirmIndex = 1
             is Overlay.WhatsNew -> {}
             is Overlay.Report -> {}
             is Overlay.LaunchFailed -> menuIndex = 0
@@ -819,6 +823,12 @@ class Nav(private val fx: Effects) {
             }
             is Overlay.WhatsNew -> { overlay = null; fx.sound(Sfx.Back) }
             is Overlay.Report -> { overlay = null; fx.sound(Sfx.Back) }
+            Overlay.ReinstallConfirm -> when (p) {
+                Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
+                Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
+                Pad.Confirm -> { overlay = null; if (confirmIndex == 0) { fx.sound(Sfx.Select); fx.reinstallEmulators() } else fx.sound(Sfx.Back) }
+                else -> {}
+            }
             is Overlay.DeleteGame -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }

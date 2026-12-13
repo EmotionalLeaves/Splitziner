@@ -170,7 +170,17 @@ fun LumenApp(nav: Nav) {
                 Spacer(Modifier.height(dims.gap * 0.6f))
                 Text("Press any button to continue", color = InkFaint, fontSize = dims.sp(0.03f))
             }
-                        is Overlay.DeleteGame -> CenterPanel(dims) {
+                        Overlay.ReinstallConfirm -> CenterPanel(dims) {
+                Text("Reinstall all emulators?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Text("Lumen backs up your saves, uninstalls every emulator, installs each one fresh (the newest RetroArch is downloaded, so stay on Wi-Fi), " +
+                    "sets them all up again and puts your saves back. Emulator settings start over. It takes a few minutes.", color = InkSoft, fontSize = dims.sp(0.034f))
+                Spacer(Modifier.height(dims.gap * 1.4f))
+                Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+                    Pill("Reinstall", nav.confirmIndex == 0, dims, Modifier.clickable { nav.confirmIndex = 0; nav.tap(Pad.Confirm) })
+                    Pill("Cancel", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
+                }
+            }
+            is Overlay.DeleteGame -> CenterPanel(dims) {
                 Text("Delete ${o.game.title}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text("The game file is removed from this device" + (if (o.game.fileName.substringAfterLast('.').lowercase() in setOf("cue", "gdi", "m3u")) ", with all its disc tracks" else "") +
                     ". Your saves stay.", color = InkSoft, fontSize = dims.sp(0.034f))

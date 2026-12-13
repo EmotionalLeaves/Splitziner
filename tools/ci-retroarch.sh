@@ -18,7 +18,8 @@ for c in gambatte mgba mesen snes9x genesis_plus_gx; do curl -fsSL -o core.zip "
 adb root; sleep 3; adb wait-for-device
 for so in *_libretro_android.so; do adb push "$so" /data/local/tmp/; done
 adb shell 'mkdir -p /data/data/com.retroarch/cores && cp /data/local/tmp/*_libretro_android.so /data/data/com.retroarch/cores/ && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/data/com.retroarch/cores && chmod 755 /data/data/com.retroarch/cores && chmod 644 /data/data/com.retroarch/cores/* && restorecon -R /data/data/com.retroarch/cores; ls -l /data/data/com.retroarch/cores'
-# Turn on RetroArch's own logging (off by default) so the test can see what it does.
-adb shell 'd=/data/media/0/Android/data/com.retroarch/files; mkdir -p $d && printf "log_verbosity = \"true\"\nfrontend_log_level = \"0\"\nlibretro_log_level = \"0\"\nlog_to_file = \"false\"\n" > $d/retroarch.cfg && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/media/0/Android/data/com.retroarch && cat $d/retroarch.cfg'
+# Turn on RetroArch's own logging (off by default) so the test can see what it does, plus the
+# network commands Lumen's in-game menu uses (Lumen adds those itself with root).
+adb shell 'd=/data/media/0/Android/data/com.retroarch/files; mkdir -p $d && printf "log_verbosity = \"true\"\nfrontend_log_level = \"0\"\nlibretro_log_level = \"0\"\nlog_to_file = \"false\"\nnetwork_cmd_enable = \"true\"\nnetwork_cmd_port = \"55355\"\n" > $d/retroarch.cfg && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/media/0/Android/data/com.retroarch && cat $d/retroarch.cfg'
 adb unroot; sleep 3; adb wait-for-device
 adb shell pm list packages | grep retroarch
