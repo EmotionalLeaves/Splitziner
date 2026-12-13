@@ -256,6 +256,8 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun onResume() {
         super.onResume()
+        // Coming back (from a game, or the screen turning on) counts as activity: never wake up dimmed.
+        nav.lastInput = System.currentTimeMillis(); nav.dimmed = false
         detectControllerStyle()
         watchJob?.cancel()
         goImmersive()

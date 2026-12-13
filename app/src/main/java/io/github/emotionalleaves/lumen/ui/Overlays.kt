@@ -253,7 +253,7 @@ fun LumenApp(nav: Nav) {
                         if (o.purpose == KbPurpose.WifiPassword) "Password for ${o.wifi?.ssid}" else "Your name",
                         color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold,
                     )
-                    Text("X deletes  ·  Start or Done finishes  ·  ${backGlyph(nav.settings.nintendoLayout)} cancels", color = InkSoft, fontSize = dims.sp(0.032f))
+                    Text("${xGlyph()} deletes  ·  Start or Done finishes  ·  ${backGlyph(nav.settings.nintendoLayout)} cancels", color = InkSoft, fontSize = dims.sp(0.032f))
                     Spacer(Modifier.height(dims.gap))
                     KeyboardView(nav, nav.keyboard, true, dims, secret = false)
                 }
@@ -264,6 +264,28 @@ fun LumenApp(nav: Nav) {
         LaunchCard(nav, dims)
         Toast(nav, dims, Modifier.align(Alignment.BottomCenter))
         if (nav.showIntro) Intro(nav, dims)
+        IdleDim(nav, dims)
+    }
+}
+
+/** A dark screen after a few idle minutes; any button (or a tap) brings Lumen back. */
+@Composable
+private fun IdleDim(nav: Nav, dims: Dims) {
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) { kotlinx.coroutines.delay(15_000); nav.checkIdle(System.currentTimeMillis()) }
+    }
+    AnimatedVisibility(nav.dimmed, enter = fadeIn(tween(1500)), exit = fadeOut(tween(250))) {
+        // The hint drifts a little each minute so nothing stays on the same pixels.
+        val minute = (System.currentTimeMillis() / 60_000).toInt()
+        Box(
+            Modifier.fillMaxSize().background(Color(0xF2000000))
+                .clickable(remember { MutableInteractionSource() }, null) { nav.tap(Pad.Back) },
+        ) {
+            Text(
+                "Press any button", color = Color(0x55FFFFFF), fontSize = dims.sp(0.03f),
+                modifier = Modifier.align(Alignment.Center).padding(start = dims.w * ((minute * 37) % 30 / 100f), top = dims.h * ((minute * 53) % 30 / 100f)),
+            )
+        }
     }
 }
 

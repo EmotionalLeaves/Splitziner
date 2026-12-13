@@ -673,6 +673,22 @@ class NavTest {
         assertEquals("New", nav.badgeFor(installed))
     }
 
+    @Test fun idleScreenDimsAndTheFirstPressOnlyWakesIt() {
+        nav.games = listOf(g("Alpha", "gba"))
+        val t0 = nav.lastInput
+        nav.checkIdle(t0 + 60_000)
+        assertFalse(nav.dimmed)
+        nav.checkIdle(t0 + io.github.emotionalleaves.lumen.ui.IDLE_DIM_MS)
+        assertTrue(nav.dimmed)
+        val screen = nav.screen
+        keys(Pad.Confirm)
+        assertFalse(nav.dimmed)
+        assertEquals(screen, nav.screen) // the wake-up press did nothing else
+        nav.overlay = Overlay.Quick
+        nav.checkIdle(nav.lastInput + io.github.emotionalleaves.lumen.ui.IDLE_DIM_MS * 2)
+        assertFalse(nav.dimmed) // not over an open menu
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

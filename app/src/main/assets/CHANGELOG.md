@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.56.0
+- **Screen care:** after 3 minutes with no input, Lumen fades to a dark screen so a still picture doesn't sit on the Retroid's AMOLED screen. Press any button, or tap, to bring it back. That first press only wakes it, so it can't start anything by accident. It never dims over an open menu or while a game is starting.
+- The last on-screen hint with a fixed letter ("X deletes" on the keyboard) now follows Xbox/Retro mode too.
+
 ## v3.55.1
 - The first time Lumen sees your Retroid's controller style, and whenever you switch it, a short message says which button confirms, for example "Xbox mode: B confirms (bottom)".
 - The test device now also checks that Lumen really rewrites an emulator's button file with root (PPSSPP), not only the logic behind it.

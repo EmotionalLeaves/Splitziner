@@ -140,6 +140,9 @@ fun buttonsValue(style: io.github.emotionalleaves.lumen.input.ControllerStyle, s
     return "$mode$confirm confirms$where" + if (swap) "  ·  swapped" else ""
 }
 
+/** Three minutes: long enough not to dim while you read, short enough to protect the AMOLED screen. */
+const val IDLE_DIM_MS = 3L * 60 * 1000
+
 /** A file size the way people say it: "740 KB", "12.4 MB", "1.6 GB". */
 fun sizeText(bytes: Long): String {
     val units = listOf("bytes", "KB", "MB", "GB", "TB")
@@ -683,7 +686,22 @@ class Nav(private val fx: Effects) {
 
     // ---- Input --------------------------------------------------------------------------------------
 
+    /** When the last button was pressed, and whether the screen is dimmed for being left alone (see [checkIdle]). */
+    var lastInput = System.currentTimeMillis()
+    var dimmed by mutableStateOf(false)
+
+    /**
+     * Dims Lumen after [IDLE_DIM_MS] with no input, so a still picture doesn't sit on the AMOLED screen.
+     * Not while a menu, game launch or the controller test is showing.
+     */
+    fun checkIdle(now: Long) {
+        if (!dimmed && overlay == null && launching == null && screen != Screen.ControllerTest && now - lastInput >= IDLE_DIM_MS) dimmed = true
+    }
+
     fun handle(pad: Pad) {
+        lastInput = System.currentTimeMillis()
+        // The first press only wakes a dimmed screen, so it can't start anything by accident.
+        if (dimmed) { dimmed = false; return }
         if (showIntro) { showIntro = false; return }
         // Y (Search) opens Search from the main screens; anywhere else it's the same as X (Options).
         if (pad == Pad.Search && overlay == null && screen in setOf(Screen.Home, Screen.Library, Screen.Settings, Screen.Profile)) {
