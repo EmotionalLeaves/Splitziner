@@ -642,7 +642,7 @@ MemAvailable:    3932160 kB"""
             Root.comboScript(Combo.Off, "a/.B", capture = true, gameMenu = true),
             io.github.emotionalleaves.lumen.data.Backups.backupCommand("/x/out.tar.gz", listOf("/storage/emulated/0/ROMs/snes")),
             io.github.emotionalleaves.lumen.data.Backups.restoreCommand("/x/out.tar.gz"),
-            io.github.emotionalleaves.lumen.games.EmulatorSetup.reinstallScript("com.retroarch.aarch64"),
+            "set -- x\n" + java.io.File("src/main/assets/reinstall-emulator.sh").readText(),
         ).forEach { script ->
             val f = java.io.File.createTempFile("lumen", ".sh").apply { writeText(script) }
             val p = ProcessBuilder("sh", "-n", f.absolutePath).redirectErrorStream(true).start()

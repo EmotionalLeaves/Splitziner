@@ -16,6 +16,7 @@ tail -40 device-output-ra.txt
 cp $RES/*.xml results/retroarch.xml 2>/dev/null || true
 adb logcat -d > logcat-retroarch.txt || true
 sh tools/ci-retroarch-after.sh > retroarch-after.txt 2>&1 || true
+grep -q "RESULT reinstall: RetroArch back" retroarch-after.txt || { echo "Reinstall emulators script failed on the device:"; grep -A8 "== reinstall" retroarch-after.txt; echo 1 > device-exit.txt; }
 head -c 60000 retroarch-after.txt
 grep -E "RALAUNCH" logcat-retroarch.txt | cut -c1-400 | head -120 || true
 adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shots/ || true

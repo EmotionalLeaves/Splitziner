@@ -50,19 +50,6 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             .sortedWith(compareBy<File> { f -> if (Regex("(?i)aarch64|arm64").containsMatchIn(f.name)) 0 else if (Regex("(?i)ra32|armeabi|x86").containsMatchIn(f.name)) 2 else 1 }.thenByDescending { it.lastModified() })
             .firstOrNull()
 
-        /** Root script: copy the app's APKs aside, uninstall it, install it again from the copies. */
-        fun reinstallScript(pkg: String): String = """
-            D=/data/local/tmp/lumen-reinstall/$pkg; rm -rf ${'$'}D; mkdir -p ${'$'}D
-            for a in ${'$'}(pm path $pkg | sed 's/^package://'); do cp "${'$'}a" ${'$'}D/; done
-            ls ${'$'}D/*.apk >/dev/null 2>&1 || exit 2
-            pm uninstall $pkg >/dev/null 2>&1
-            T=0; for f in ${'$'}D/*.apk; do T=${'$'}((T + ${'$'}(stat -c %s "${'$'}f"))); done
-            S=${'$'}(pm install-create -r -S ${'$'}T | grep -oE '[0-9]+' | head -1)
-            i=0; for f in ${'$'}D/*.apk; do pm install-write -S ${'$'}(stat -c %s "${'$'}f") ${'$'}S ${'$'}i "${'$'}f" >/dev/null; i=${'$'}((i + 1)); done
-            if pm install-commit ${'$'}S >/dev/null 2>&1 || pm install -r ${'$'}D/base.apk >/dev/null 2>&1; then rm -rf ${'$'}D; exit 0; fi
-            exit 1
-        """.trimIndent()
-
         fun configText(existing: String?): String {
             val lines = existing?.lines()?.filter { it.isNotBlank() && it.trim() !in RETIRED }
                 ?.filter { l -> FORCED.keys.none { k -> l.substringBefore('=').trim() == k } }?.toMutableList() ?: mutableListOf()
@@ -251,7 +238,8 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
      * Uninstalls [pkg] completely and installs it again from a copy of its own APK files (split APKs included).
      * The copy is kept until the install succeeds, and the plain base APK is tried if the full set fails.
      */
-    fun reinstallFromOwnApk(pkg: String): Boolean = Root.run(reinstallScript(pkg), 300).ok
+    fun reinstallFromOwnApk(pkg: String): Boolean =
+        Root.run("set -- '$pkg'\n" + context.assets.open("reinstall-emulator.sh").bufferedReader().readText(), 300).ok
 
     /**
      * Everything needed for the games found: RetroArch if any system has no emulator yet, Lumen's RetroArch
