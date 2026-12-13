@@ -354,6 +354,27 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
 
+    override fun loadBios() {
+        lifecycleScope.launch {
+            nav.bios = withContext(Dispatchers.IO) {
+                setup.writeConfig() // makes sure Lumen's RetroArch settings point at the BIOS folder
+                io.github.emotionalleaves.lumen.games.Bios.check(io.github.emotionalleaves.lumen.games.Bios.forSystems(nav.games.map { it.platform }.toSet()))
+            }
+        }
+    }
+
+    override fun findBios() {
+        lifecycleScope.launch {
+            val added = withContext(Dispatchers.IO) {
+                val missing = nav.bios.filter { it.found == null }.map { it.req }
+                io.github.emotionalleaves.lumen.games.Bios.findAndInstall(missing, library.storageRoots(), nav.rootAvailable)
+            }
+            nav.biosBusy = false
+            nav.toast = if (added > 0) "Put $added BIOS file${if (added == 1) "" else "s"} in place" else "No missing BIOS files found on this device"
+            loadBios()
+        }
+    }
+
     private var monitorJob: Job? = null
 
     override fun startMonitor() {

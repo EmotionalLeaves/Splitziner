@@ -1,9 +1,113 @@
 package io.github.emotionalleaves.lumen.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.emotionalleaves.lumen.input.Pad
 
-/** Screens for the built-in apps that have their own list-style layout (BIOS check, Save backup, Game files). */
+/** Screens for the built-in apps that are lists of rows (BIOS check, Save backup, Game files). */
 @Composable
 fun ToolScreen(nav: Nav, dims: Dims, screen: Screen) {
-    MonitorScreen(nav, dims)
+    when (screen) {
+        Screen.Bios -> BiosScreen(nav, dims)
+        else -> MonitorScreen(nav, dims)
+    }
+}
+
+/** The shared frame: title, a note, a scrolling list, and the hint bar. */
+@Composable
+fun ToolFrame(nav: Nav, dims: Dims, tint: Int, title: String, note: String, rows: List<@Composable (Boolean) -> Unit>) {
+    val list = rememberLazyListState()
+    LaunchedEffect(nav.listIndex) { list.animateScrollToItem((nav.listIndex - 2).coerceAtLeast(0)) }
+    Box(Modifier.fillMaxSize()) {
+        HeroBackground(tint, null, dims, art = false)
+        Column(Modifier.fillMaxSize().padding(top = dims.h * 0.05f)) {
+            Row(Modifier.padding(horizontal = dims.pad), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
+            }
+            Text(note, color = InkFaint, fontSize = dims.sp(0.032f), modifier = Modifier.padding(horizontal = dims.pad, vertical = 6.dp))
+            LazyColumn(state = list, contentPadding = PaddingValues(start = dims.pad, end = dims.pad, bottom = dims.h * 0.22f), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                itemsIndexed(rows) { i, row -> row(i == nav.listIndex && nav.overlay == null) }
+            }
+        }
+        BottomScrim(dims, Modifier.align(Alignment.BottomCenter))
+        HintBar(listOf(confirmGlyph(nav.settings.nintendoLayout) to "Choose", backGlyph(nav.settings.nintendoLayout) to "Back"), dims,
+            Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f))
+    }
+}
+
+@Composable
+fun ToolRow(nav: Nav, i: Int, focused: Boolean, dims: Dims, icon: ImageVector, iconTint: Color, title: String, sub: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner))
+            .background(if (focused) GlassStrong else Color(0x0FFFFFFF))
+            .border(if (focused) 2.dp else 0.dp, if (focused) Ink else Color.Transparent, RoundedCornerShape(dims.corner))
+            .clickable { nav.listIndex = i; nav.tap(Pad.Confirm) }
+            .padding(horizontal = dims.gap * 1.2f, vertical = dims.h * 0.022f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = iconTint, modifier = Modifier.size(dims.h * 0.055f))
+        Spacer(Modifier.width(dims.gap))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(sub, color = InkFaint, fontSize = dims.sp(0.03f), maxLines = 2)
+        }
+        Text(value, color = if (focused) Ink else InkSoft, fontSize = dims.sp(0.036f))
+    }
+}
+
+@Composable
+fun BiosScreen(nav: Nav, dims: Dims) {
+    val missing = nav.bios.count { it.found == null && it.req.required }
+    val rows = mutableListOf<@Composable (Boolean) -> Unit>()
+    rows += { f -> ToolRow(nav, 0, f, dims, Icons.Rounded.Search, Ink, "Find missing BIOS on this device", "Searches everywhere, including emulators' own folders with root, and puts them in place", if (nav.biosBusy) "Looking…" else "Find") }
+    nav.bios.forEachIndexed { i, st ->
+        rows += { f ->
+            val ok = st.found != null
+            ToolRow(nav, i + 1, f, dims,
+                if (ok) Icons.Rounded.CheckCircle else if (st.req.required) Icons.Rounded.ErrorOutline else Icons.Rounded.RadioButtonUnchecked,
+                if (ok) Color(0xFF5BD18B) else if (st.req.required) Color(0xFFFFB45C) else InkFaint,
+                st.req.label, if (ok) st.found!! else "Any of: " + st.req.files.joinToString(", "),
+                if (ok) "Ready" else if (st.req.required) "Missing" else "Optional")
+        }
+    }
+    ToolFrame(nav, dims, 0xFF6A4BD0.toInt(), "BIOS check",
+        when {
+            nav.bios.isEmpty() -> "None of your systems need a BIOS. Nothing to do."
+            missing == 0 -> "Everything your systems need is in place."
+            else -> "$missing needed BIOS file${if (missing == 1) "" else "s"} missing. Lumen can't download BIOS files; if you have them anywhere on the device, Find puts them in place."
+        }, rows)
 }

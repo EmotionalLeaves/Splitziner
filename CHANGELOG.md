@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.14.0
+- BIOS check (Lumen apps): lists the BIOS files your systems need (only systems you have games for), shows what's ready and what's missing, and Find searches the whole device, including emulators' own folders with root, and puts them where RetroArch looks.
+- Emulator setup now also finds BIOS files on the device and puts them in place automatically.
+
 ## v3.13.0
 - Lumen apps: Lumen's own built-in apps, in a new Library tab and a Quick menu card.
 - Device monitor: live CPU speed, CPU and GPU temperature, GPU load, memory, battery draw and fan speed, each with a one-minute graph. Handy for tuning emulator settings. Some readings need root.

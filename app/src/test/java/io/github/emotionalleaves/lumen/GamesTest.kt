@@ -119,6 +119,23 @@ class GamesTest {
         assertTrue(!fixed.contains("vulkan"))
     }
 
+    @Test fun biosFoundAnywhereAndPutInPlace() {
+        val vol = Files.createTempDirectory("bios").toFile()
+        val sys = File(vol, "Lumen/system")
+        File(vol, "Download/old stuff/BIOS").mkdirs()
+        File(vol, "Download/old stuff/BIOS/SCPH1001.BIN").writeText("ps1")
+        File(vol, "Download/dc_boot.bin").writeText("dc")
+        val reqs = io.github.emotionalleaves.lumen.games.Bios.forSystems(setOf("psx", "dreamcast", "gb"))
+        assertEquals(3, reqs.size)
+        assertTrue(io.github.emotionalleaves.lumen.games.Bios.check(reqs, sys).all { it.found == null })
+        val added = io.github.emotionalleaves.lumen.games.Bios.findAndInstall(reqs, listOf(vol), useRoot = false, systemDir = sys)
+        assertEquals(2, added)
+        assertTrue(File(sys, "scph1001.bin").isFile)
+        assertTrue(File(sys, "dc/dc_boot.bin").isFile)
+        val after = io.github.emotionalleaves.lumen.games.Bios.check(reqs, sys)
+        assertEquals(listOf(true, true, false), after.map { it.found != null })
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]

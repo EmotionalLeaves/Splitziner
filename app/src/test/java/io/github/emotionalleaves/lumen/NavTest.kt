@@ -77,6 +77,9 @@ class FakeFx : Effects {
     override fun favoritesChanged(keys: Set<String>) {}
     override fun whatsNew(all: Boolean) = listOf("1.0.0" to "x")
     override fun startMonitor() {}
+    override fun loadBios() {}
+    var biosSearched = 0
+    override fun findBios() { biosSearched++ }
     override fun stopMonitor() {}
     override fun loadCaptures() {}
     val deletedCaptures = mutableListOf<String>()

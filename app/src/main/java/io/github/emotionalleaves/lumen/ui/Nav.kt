@@ -156,6 +156,8 @@ interface Effects {
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
     fun whatsNew(all: Boolean): List<Pair<String, String>>
+    fun loadBios()
+    fun findBios()
     fun startMonitor()
     fun stopMonitor()
     fun closeLast()
@@ -230,6 +232,8 @@ class Nav(private val fx: Effects) {
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Device monitor readings, oldest first (about the last minute). */
+    var bios by mutableStateOf<List<io.github.emotionalleaves.lumen.games.BiosStatus>>(emptyList())
+    var biosBusy by mutableStateOf(false)
     var vitals by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Vitals>>(emptyList())
     var setupStatus by mutableStateOf<String?>(null)
     var lastLaunch by mutableStateOf("Nothing launched yet")
@@ -424,6 +428,7 @@ class Nav(private val fx: Effects) {
             screen == Screen.Cleanup -> handleCleanup(p)
             screen == Screen.Search -> handleSearch(p)
             screen == Screen.Captures -> handleCaptures(p)
+            screen == Screen.Bios -> handleBios(p)
             screen == Screen.Monitor -> if (p == Pad.Back || p == Pad.Menu || p == Pad.Home) { fx.stopMonitor(); if (p == Pad.Back) backToTools() else openOverlay(Overlay.Quick) }
             screen == Screen.Profile -> handleProfile(p)
             screen == Screen.Wifi -> handleWifi(p)
@@ -446,6 +451,7 @@ class Nav(private val fx: Effects) {
             Screen.Cleanup -> { cleanupIndex = 0; fx.loadCleanup() }
             Screen.Captures -> { captureIndex = 0; captureOpen = false; fx.loadCaptures() }
             Screen.Monitor -> { vitals = emptyList(); fx.startMonitor() }
+            Screen.Bios -> { listIndex = 0; fx.loadBios() }
             Screen.ControllerTest -> testLog.clear()
             else -> {}
         }
@@ -909,6 +915,22 @@ class Nav(private val fx: Effects) {
             Pad.Options -> when (val it = results.getOrNull(searchIndex)) {
                 is LibItem.A -> openOverlay(Overlay.AppMenu(it.app)); is LibItem.G -> openOverlay(Overlay.GameMenu(it.game)); else -> {}
             }
+            else -> {}
+        }
+    }
+
+    /** Row 0 searches the device for missing BIOS files; the rest show each one's status. */
+    private fun handleBios(p: Pad) {
+        when (p) {
+            Pad.Back -> backToTools()
+            Pad.Up -> if (listIndex > 0) { listIndex--; fx.sound(Sfx.Move) }
+            Pad.Down -> if (listIndex < bios.size) { listIndex++; fx.sound(Sfx.Move) }
+            Pad.Confirm -> if (listIndex == 0) {
+                if (biosBusy) toast = "Still looking…"
+                else if (bios.none { it.found == null }) toast = "Nothing missing"
+                else { fx.sound(Sfx.Select); biosBusy = true; toast = "Looking everywhere for BIOS files…"; fx.findBios() }
+            }
+            Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             else -> {}
         }
     }

@@ -32,6 +32,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             "config_save_on_exit" to "true",
             "pause_nonactive" to "true",
             "notification_show_autoconfig" to "false",
+            "system_directory" to Bios.SYSTEM_DIR, // BIOS files live where Lumen's BIOS check manages them
         )
 
         /** Settings earlier versions preset that can hang RetroArch on some devices; removed if Lumen put them there. */
@@ -131,6 +132,9 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             installed = library.installedPackages()
         }
         if (RA in installed) { Root.grantAllFiles(RA); writeConfig(); warmUpRetroArch(RA, status) }
+        // BIOS files anywhere on the device go where RetroArch will find them.
+        status("Looking for BIOS files…")
+        val biosAdded = runCatching { Bios.findAndInstall(Bios.check(Bios.forSystems(systems.toSet())).filter { it.found == null }.map { it.req }, library.storageRoots(), true) }.getOrDefault(0)
         var cores = 0
         for (id in systems) {
             val p = library.platforms[id] ?: continue
@@ -147,6 +151,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         return buildString {
             append("Emulators are ready")
             if (cores > 0) append(" ($cores cores added)")
+            if (biosAdded > 0) append(", $biosAdded BIOS files put in place")
             if (left.isNotEmpty()) append(". Still no emulator for ${left.joinToString { library.platforms[it]?.shortName ?: it }}")
         }
     }
