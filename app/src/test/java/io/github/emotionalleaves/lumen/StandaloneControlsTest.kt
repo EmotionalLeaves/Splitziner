@@ -75,4 +75,26 @@ class StandaloneControlsTest {
         assertNull(StandaloneControls.dolphin(dolphinRetro, ControllerStyle.Retro))
         assertNull(StandaloneControls.dolphin(dolphinRetro, ControllerStyle.Other))
     }
+
+    // As Azahar's auto-map writes it for a non-Nintendo pad (its "Xbox" table).
+    private val azaharXboxTable = """
+        [Controls]
+        button_a = engine:gamepad,code:97
+        button_b = engine:gamepad,code:96
+        button_x = engine:gamepad,code:100
+        button_y = engine:gamepad,code:99
+        button_start = engine:gamepad,code:108
+        [Layout]
+        layout_option = 0
+    """.trimIndent()
+
+    @Test fun threeDsAStaysOnTheRightButton() {
+        assertNull(StandaloneControls.azahar(azaharXboxTable, ControllerStyle.Xbox)) // right already: A sends BUTTON_B there
+        val retro = StandaloneControls.azahar(azaharXboxTable, ControllerStyle.Retro)!!
+        assertTrue(retro.contains("button_a = engine:gamepad,code:96\nbutton_b = engine:gamepad,code:97\nbutton_x = engine:gamepad,code:99\nbutton_y = engine:gamepad,code:100"))
+        assertTrue(retro.contains("button_start = engine:gamepad,code:108"))
+        assertEquals(azaharXboxTable, StandaloneControls.azahar(retro, ControllerStyle.Xbox))
+        assertNull(StandaloneControls.azahar(azaharXboxTable.replace("code:100", "code:102"), ControllerStyle.Retro)) // custom
+        assertTrue(StandaloneControls.isCitraFamily("org.azahar_emu.azahar") && !StandaloneControls.isCitraFamily("org.ppsspp.ppsspp"))
+    }
 }

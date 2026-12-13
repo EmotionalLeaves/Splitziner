@@ -156,6 +156,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val (name, paths, fix) = when {
             pkg in StandaloneControls.PPSSPP_PACKAGES -> Triple("PPSSPP", StandaloneControls.ppssppIniPaths(pkg)) { s: String -> StandaloneControls.ppsspp(s, style) }
             StandaloneControls.isDolphin(pkg) -> Triple("Dolphin", StandaloneControls.dolphinIniPaths(pkg)) { s: String -> StandaloneControls.dolphin(s, style) }
+            StandaloneControls.isCitraFamily(pkg) -> Triple("3DS emulator", StandaloneControls.citraIniPaths(pkg)) { s: String -> StandaloneControls.azahar(s, style) }
             else -> return null
         }
         val changed = paths.mapNotNull { path ->

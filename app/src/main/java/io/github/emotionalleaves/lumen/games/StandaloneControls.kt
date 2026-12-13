@@ -90,6 +90,41 @@ object StandaloneControls {
         listOf("/data/media/0/Android/data/$pkg/files/Config/$f", "/data/media/0/dolphin-emu/Config/$f")
     }
 
+    /**
+     * Azahar and other Citra-family 3DS emulators (config.ini, [Controls], `button_a = engine:gamepad,code:97`).
+     * Per Azahar's source (features/input/GamepadHelper.kt) its auto-map treats only Nintendo-made pads as
+     * Nintendo layout, so on a Retroid in Retro mode the 3DS A button lands on the bottom button. Lumen keeps the
+     * 3DS buttons where a 3DS has them (A on the right), only when they hold one of the two known layouts.
+     */
+    fun azahar(ini: String, style: ControllerStyle): String? {
+        if (style == ControllerStyle.Other) return null
+        val retro = mapOf("button_a" to A, "button_b" to B, "button_x" to X, "button_y" to Y)
+        val want = if (style == ControllerStyle.Retro) retro else retro.mapValues { SWAP.getValue(it.value) }
+        val lines = ini.lines().toMutableList()
+        val start = lines.indexOfFirst { it.trim().equals("[Controls]", ignoreCase = true) }
+        if (start < 0) return null
+        val end = (start + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("[") } ?: lines.size
+        val codeRe = Regex("""^engine:gamepad,code:(\d+)$""")
+        val found = (start + 1 until end).mapNotNull { i ->
+            val k = lines[i].substringBefore('=').trim()
+            val code = codeRe.find(lines[i].substringAfter('=', "").trim())?.groupValues?.get(1)?.toIntOrNull()
+            if (k in retro && code != null) k to (i to code) else null
+        }.toMap()
+        if (found.size != retro.size) return null
+        if (found.all { (k, v) -> v.second == want.getValue(k) }) return null
+        if (!found.all { (k, v) -> v.second == SWAP.getValue(want.getValue(k)) }) return null // custom: leave it
+        found.forEach { (k, v) -> lines[v.first] = "$k = engine:gamepad,code:${want.getValue(k)}" }
+        return lines.joinToString("\n")
+    }
+
+    /** Citra-family 3DS emulators, and where they may keep config.ini (Azahar lets you pick its folder). */
+    fun isCitraFamily(pkg: String) = Regex("(?i)azahar|citra|lime3ds|borked3ds|mandarine").containsMatchIn(pkg)
+    fun citraIniPaths(pkg: String) = listOf(
+        "/data/media/0/Android/data/$pkg/files/config/config.ini",
+        "/data/media/0/azahar/config/config.ini", "/data/media/0/Azahar/config/config.ini",
+        "/data/media/0/citra-emu/config/config.ini", "/data/media/0/lime3ds/config/config.ini",
+    )
+
     /** PPSSPP's packages and where each keeps controls.ini (paths as root sees them). */
     val PPSSPP_PACKAGES = listOf("org.ppsspp.ppsspp", "org.ppsspp.ppssppgold")
     fun ppssppIniPaths(pkg: String) = listOf(

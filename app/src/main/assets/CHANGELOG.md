@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.54.0
+- **Azahar (and other Citra-family 3DS emulators) follow Xbox and Retro mode:** Azahar's auto-map treats only Nintendo-made controllers as Nintendo layout, so in Retro mode the 3DS A button ended up on the bottom button. Before a 3DS game starts, Lumen now keeps A, B, X and Y where a 3DS has them (A on the right) in either mode. Buttons you remapped yourself are left alone.
+
 ## v3.53.0
 - **Dolphin follows Xbox and Retro mode:** Dolphin ties its button mapping to the controller's name, and the Retroid uses a different name in each mode ("Retroid Pocket Controller" or "Xbox Wireless Controller"). So switching modes made Dolphin lose your controls entirely. Before a GameCube or Wii game starts, Lumen now moves the mapping to the right controller name and swaps A/B and X/Y, so every button stays in the same physical spot. That includes mappings you made yourself, and it works for Dolphin's Android forks too.
 
