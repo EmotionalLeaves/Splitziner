@@ -32,7 +32,7 @@ enum class Tool(val label: String, val blurb: String) {
 enum class Screen { Monitor, Bios, Backup, Files, Captures, Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
 enum class Zone { Top, Row, Actions, Hub }
 enum class TopItem(val label: String) { Search("Search"), Settings("Settings"), Profile("Profile") }
-enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played") }
+enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played"), Unplayed("Not played yet") }
 
 /** Settings sections, in the order shown down the left side. */
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
@@ -494,6 +494,8 @@ class Nav(private val fx: Effects) {
         SortMode.Recent -> list.sortedByDescending { lastUsed[it.key] ?: 0L }
         SortMode.Added -> list.sortedByDescending { it.added }
         SortMode.MostPlayed -> list.sortedByDescending { playTime[it.key] ?: 0L }
+        // Your backlog first (never started, newest additions on top), then the rest least recently played first.
+        SortMode.Unplayed -> list.sortedWith(compareBy<Game> { it.key in lastUsed }.thenBy { lastUsed[it.key] ?: -it.added })
     }
 
     // ---- Search ----

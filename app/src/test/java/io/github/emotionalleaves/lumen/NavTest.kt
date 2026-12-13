@@ -627,6 +627,15 @@ class NavTest {
         assertEquals("3 new games, like Golden Sun", text("Golden Sun", "Advance Wars", "F-Zero"))
     }
 
+    @Test fun notPlayedYetSortPutsTheBacklogFirst() {
+        val old = g("Old played", "gba"); val recent = g("Recently played", "gba")
+        val newUnplayed = g("New unplayed", "gba").copy(added = 200L); val oldUnplayed = g("Old unplayed", "gba").copy(added = 100L)
+        nav.games = listOf(old, recent, newUnplayed, oldUnplayed)
+        nav.lastUsed = mapOf(old.key to 10L, recent.key to 500L)
+        nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.Unplayed
+        assertEquals(listOf(newUnplayed, oldUnplayed, old, recent), nav.sortGames(nav.games))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

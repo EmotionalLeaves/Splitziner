@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.49.0
+- **Not played yet sort:** press Select in the Library until it says "Not played yet". Games you've never started come first, newest additions on top, then the ones you haven't touched in the longest time. A quick way to work through your backlog.
+
 ## v3.48.0
 - **New games are announced:** when you copy games onto the device and come back to Lumen, it tells you what it found, for example "New: Golden Sun" or "3 new games, like Golden Sun". A rescan from Settings also says how many are new.
 
