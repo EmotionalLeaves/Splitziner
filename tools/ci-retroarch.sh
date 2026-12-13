@@ -32,7 +32,9 @@ adb shell "grep -E '^(libretro_directory|libretro_info_path|core_assets_director
 mkdir -p shots; adb exec-out screencap -p > shots/50-ra-menu.png
 H="$(adb shell pm path io.github.emotionalleaves.lumen | head -1 | sed 's/^package://; s/base.apk$//' | tr -d '\r')lib/x86_64/liblumenkeys.so"
 adb shell "$H 28"; sleep 3
-adb exec-out screencap -p > shots/51-ra-load-core.png
+adb exec-out screencap -p > shots/51-ra-after-enter.png
+adb shell "$H 45"; sleep 3
+adb exec-out screencap -p > shots/52-ra-after-x.png
 adb shell "$H 1"; sleep 1
 adb logcat -d | grep -E 'RetroArch' | grep -iE 'core info|Core\]|cores|libretro_directory|info' | cut -c33-200 | tail -25
 adb shell am force-stop com.retroarch
