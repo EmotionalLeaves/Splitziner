@@ -32,9 +32,15 @@ object Root {
         val t = System.currentTimeMillis()
         val r = try {
             val p = ProcessBuilder(su, "-c", cmd).redirectErrorStream(true).start()
+            // Read the output while the command runs: a command that prints more than the pipe holds
+            // (about 64 KB, e.g. RetroArch's settings file) would otherwise stall until the timeout.
+            val out = StringBuilder()
+            val reader = Thread { runCatching { p.inputStream.bufferedReader().use { r -> val buf = CharArray(8192); while (true) { val n = r.read(buf); if (n < 0) break; synchronized(out) { out.append(buf, 0, n) } } } } }
+            reader.isDaemon = true
+            reader.start()
             val done = p.waitFor(timeoutSec, TimeUnit.SECONDS)
-            if (!done) { p.destroy(); ShellResult(false, "timed out") }
-            else ShellResult(p.exitValue() == 0, p.inputStream.bufferedReader().readText().trim())
+            if (!done) { p.destroy(); reader.join(500); ShellResult(false, "timed out") }
+            else { reader.join(5000); ShellResult(p.exitValue() == 0, synchronized(out) { out.toString() }.trim()) }
         } catch (e: Exception) {
             ShellResult(false, e.message ?: "no su")
         }

@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.26.0
+- **Fixed: the ~40-second wait after pressing Play.** Lumen read RetroArch's settings file with root, but waited for the command to finish before reading what it printed. Once RetroArch's settings grow past 64 KB (they do after RetroArch has been used for a while), the read stalled until a 20-second timeout, twice.
+- **Fixed: the black screen.** Because of that stall, Lumen's RetroArch settings fix was never applied, so settings from early Lumen versions stayed in RetroArch: the Vulkan video driver and automatic loading of save states. Both are cleaned out now, the first time you start a game.
+- Settings → Games → Last launch now shows how long each step of starting a game took, and any slow root command.
+- Behind the scenes: the test device now runs Lumen with root, starts a GBA game with a big, old RetroArch settings file like a long-used handheld's, and fails the build if the game takes more than 15 seconds to start, if those old settings survive, or if Save state in the in-game menu doesn't work.
+
 ## v3.25.0
 - **Fixed: Lumen's 12-second check could close a game that was actually running.** It read every log line that mentioned RetroArch, so a harmless line (an optional library missing, a BIOS-free mode) counted as an error. Now only RetroArch's own clear failures count: the game file couldn't be opened, the core couldn't be loaded, or a crash.
 - **In-game menu actions now reach RetroArch.** RetroArch ignores keys that Android injects, so Lumen now carries a tiny helper that creates a real keyboard with root and presses RetroArch's hotkeys on it (Save state, Load state, Fast-forward, FPS, screen filter, Restart).

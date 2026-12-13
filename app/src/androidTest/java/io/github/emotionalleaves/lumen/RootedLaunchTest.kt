@@ -73,6 +73,11 @@ class RootedLaunchTest {
             log("RetroArch got the game after ${waited}s; Lumen's steps:\n" + act.launchSteps)
             File(shots, "rooted-steps.txt").writeText("RetroArch got the game after ${waited}s\n\n" + act.launchSteps)
             Thread.sleep(16_000)
+            assertTrue("Lumen took ${waited}s to start the game (should be a few seconds):\n${act.launchSteps}", waited <= 15)
+            val cfg = Root.run("cat /data/media/0/Android/data/com.retroarch/files/retroarch.cfg", 10).out
+            log("RetroArch settings now: ${cfg.length} chars; " + cfg.lines().filter { it.startsWith("video_driver") || it.startsWith("savestate_auto") }.joinToString("; "))
+            assertTrue("the old Vulkan setting is still in RetroArch's settings", !cfg.contains("video_driver = \"vulkan\""))
+            assertTrue("save states still load automatically", cfg.contains("savestate_auto_load = \"false\""))
             val raLog = sh("logcat -d -s RetroArch:*")
             val top = foreground()
             log("top=$top lastLaunch=${act.nav.lastLaunch} toast=${act.nav.toast} overlay=${act.nav.overlay}")

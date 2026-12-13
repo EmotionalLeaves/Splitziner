@@ -288,6 +288,19 @@ class GamesTest {
         assertNull(io.github.emotionalleaves.lumen.update.Updater.newestLocal(d.listFiles()!!.toList(), "3.23.0"))
     }
 
+    @Test fun rootCommandsWithBigOutputDontStall() {
+        val root = io.github.emotionalleaves.lumen.root.Root
+        val before = root.su
+        try {
+            root.su = "sh" // "sh -c <command>" stands in for "su -c <command>"
+            val t = System.currentTimeMillis()
+            val r = root.run("head -c 300000 /dev/zero | tr '\\0' 'a'", 10)
+            assertTrue("a 300 KB output (like RetroArch's settings file) must not stall: ${r.out.take(40)}", r.ok)
+            assertEquals(300000, r.out.length)
+            assertTrue(System.currentTimeMillis() - t < 5000)
+        } finally { root.su = before }
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]
