@@ -1,17 +1,25 @@
 #!/bin/sh
-# After the launch test: where is RetroArch stuck, and does a plain shell launch (like ES-DE's) work?
+# After the launch test: find out what RetroArch needs to read a game file, one fix at a time.
 adb root; sleep 3; adb wait-for-device
-P=$(adb shell pidof com.retroarch | tr -d '\r')
-echo "== RetroArch pid: $P"
-[ -n "$P" ] && adb shell "debuggerd -b $P" > ra-stacks.txt 2>&1
-grep -nE '^"|#0[0-9] ' ra-stacks.txt | head -120
-echo "== window focus"; adb shell dumpsys window | grep -iE 'mCurrentFocus|mFocusedApp' | head
-echo "== control: shell launch, fresh"
-adb shell am force-stop com.retroarch; adb logcat -c
-adb shell am start -W -n com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture -e ROM "'/sdcard/ROMs/gb/Lumen Test (World).gb'" -e LIBRETRO /data/data/com.retroarch/cores/gambatte_libretro_android.so -e CONFIGFILE /storage/emulated/0/Android/data/com.retroarch/files/retroarch.cfg --activity-clear-task --activity-clear-top
-sleep 15
-adb exec-out screencap -p > shots/31-control-shell-launch.png
-adb logcat -d | grep -E 'RetroArch|libretro|DEBUG|F libc' | cut -c1-260 | head -150
-P=$(adb shell pidof com.retroarch | tr -d '\r'); [ -n "$P" ] && adb shell "debuggerd -b $P" > ra-stacks-control.txt 2>&1
-grep -nE '^"|#0[0-9] ' ra-stacks-control.txt | head -60
+ROM="/sdcard/ROMs/gb/Lumen Test (World).gb"
+launch() {
+  adb shell am force-stop com.retroarch; adb logcat -c
+  adb shell am start -W -n com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture -e ROM "'$ROM'" -e LIBRETRO /data/data/com.retroarch/cores/gambatte_libretro_android.so -e CONFIGFILE /storage/emulated/0/Android/data/com.retroarch/files/retroarch.cfg --activity-clear-task --activity-clear-top >/dev/null
+  sleep 10
+  adb exec-out screencap -p > "shots/32-$1.png"
+  L=$(adb logcat -d | grep -E 'RetroArch' | grep -E 'Content|Video|Could not|Core\]' | cut -c33-200)
+  if echo "$L" | grep -q 'Could not read'; then echo "RESULT $1: cannot read game"; else echo "RESULT $1: read OK"; fi
+  echo "$L" | head -12
+}
+echo "== file"; adb shell ls -lZ "'$ROM'"
+echo "== permissions before"; adb shell dumpsys package com.retroarch | grep -iE 'EXTERNAL_STORAGE|restrict' | head -20
+echo "== appops before"; adb shell appops get com.retroarch | head -30
+launch 0-as-installed
+echo "== applying prepare-emulator.sh"
+adb push app/src/main/assets/prepare-emulator.sh /data/local/tmp/prep.sh
+adb shell sh -x /data/local/tmp/prep.sh com.retroarch 2>&1 | tail -30
+echo "== permissions after"; adb shell dumpsys package com.retroarch | grep -iE 'EXTERNAL_STORAGE|restrict' | head -20
+echo "== appops after"; adb shell appops get com.retroarch | head -30
+launch 1-after-prepare
+echo "== game in Download instead"; adb shell cp "'$ROM'" /sdcard/Download/t.gb; ROM=/sdcard/Download/t.gb; launch 2-download-folder
 adb unroot

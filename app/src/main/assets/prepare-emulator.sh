@@ -1,0 +1,19 @@
+# Lumen runs this as root before starting an emulator, with $1 = its package name. CI runs the same file.
+# Old-style emulators (RetroArch targets Android 9) read games with the classic storage permission, which
+# Android 11+ treats as "restricted": it must be allow-listed and granted, plus legacy storage allowed.
+P="$1"
+for perm in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do
+  pm grant "$P" android.permission.$perm 2>/dev/null
+  cmd appops set "$P" $perm allow 2>/dev/null
+done
+cmd appops set "$P" LEGACY_STORAGE allow 2>/dev/null
+cmd appops set "$P" MANAGE_EXTERNAL_STORAGE allow 2>/dev/null
+# Restricted permissions also need their "restriction exempt" flags, or Android keeps them denied.
+for perm in READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do
+  pm set-permission-flags "$P" android.permission.$perm restriction-installer-exempt 2>/dev/null ||
+    cmd package set-permission-flags "$P" android.permission.$perm restriction-installer-exempt 2>/dev/null
+  pm grant "$P" android.permission.$perm 2>/dev/null
+done
+# A process keeps the storage view it started with: stop it so the next start sees the files.
+am force-stop "$P"
+true
