@@ -602,6 +602,23 @@ class NavTest {
         assertEquals(nav.libTabs()[at + 1], nav.libTab) // L1/R1 carry on from the right place
     }
 
+    @Test fun searchStaysQuickWithABigLibrary() {
+        val words = listOf("Super", "Mario", "Zelda", "Legend", "Kart", "Final", "Fantasy", "Sonic", "Metroid", "Pokemon", "Dragon", "Quest", "Star", "Fox", "Castle", "Vania")
+        val r = kotlin.random.Random(3)
+        nav.games = (0 until 6000).map { i -> g((0 until 3).joinToString(" ") { words[r.nextInt(words.size)] } + " $i", listOf("snes", "gba", "nes", "psx", "genesis")[i % 5]) }
+        nav.platformNames = mapOf("snes" to "SNES")
+        nav.openScreen(Screen.Search)
+        for (q in listOf("", "m", "ma", "mar")) { nav.keyboard.reset(q); nav.searchResults() } // warm up
+        val t = System.nanoTime()
+        for (q in listOf("", "z", "ze", "zel", "zeld", "zelda")) { nav.keyboard.reset(q); nav.searchResults() }
+        val ms = (System.nanoTime() - t) / 1_000_000
+        println("PERF search 6 queries: $ms ms")
+        assertTrue("Searching 6000 games got slow: $ms ms for 6 letters", ms < 1500)
+        val t2 = System.nanoTime()
+        repeat(20) { nav.libraryItems(); nav.libSummary(); nav.visibleGames() }
+        println("PERF library x20: ${(System.nanoTime() - t2) / 1_000_000} ms")
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

@@ -512,7 +512,25 @@ class Nav(private val fx: Effects) {
      * Everything that matches what's typed, best first: games, apps, Lumen apps, systems, settings and quick
      * actions. Empty search shows recently played games, so the most likely pick is one press away.
      */
+    /** Prepared game names, rebuilt only when the game list changes (preparing is the slow part of searching). */
+    private var preparedGames: Triple<Any, Any, Map<String, SearchMatch.Prepared>>? = null
+    private fun prepared(g: Game): SearchMatch.Prepared {
+        val list = visibleGames(); val names = platformNames
+        val cache = preparedGames?.takeIf { it.first === list && it.second === names }?.third
+            ?: list.associate { it.key to SearchMatch.Prepared(it.title, systemName(it)) }.also { preparedGames = Triple(list, names, it) }
+        return cache[g.key] ?: SearchMatch.Prepared(g.title, systemName(g))
+    }
+
+    /** The last answer, reused while nothing it depends on has changed (the screen asks more than once per key). */
+    private var searchCache: Pair<List<Any?>, List<SearchHit>>? = null
+
     fun searchResults(): List<SearchHit> {
+        val key = listOf(keyboard.text, visibleGames(), apps, hidden, lastUsed, settings, nowPlaying, update, rootAvailable, platformNames, isDefaultHome, fileAccess)
+        searchCache?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] || (it == 0 && k[0] == key[0]) }) return v }
+        return computeSearch().also { searchCache = key to it }
+    }
+
+    private fun computeSearch(): List<SearchHit> {
         val q = keyboard.text.trim()
         if (q.isEmpty()) {
             val recent: List<SearchHit> = visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(8).map { SearchHit.Lib(LibItem.G(it)) }
@@ -520,7 +538,8 @@ class Nav(private val fx: Effects) {
         }
         val scored = ArrayList<Pair<Int, SearchHit>>()
         fun add(score: Int, hit: SearchHit, bias: Int = 0) { if (score > 0) scored += (score + bias) to hit }
-        visibleGames().forEach { g -> add(SearchMatch.score(q, g.title, systemName(g)), SearchHit.Lib(LibItem.G(g)), 30) }
+        val query = SearchMatch.Query(q)
+        visibleGames().forEach { g -> add(SearchMatch.score(query, prepared(g)), SearchHit.Lib(LibItem.G(g)), 30) }
         visible().forEach { a -> add(SearchMatch.score(q, a.label, a.kind.label), SearchHit.Lib(LibItem.A(a)), 20) }
         Tool.entries.forEach { t -> add(SearchMatch.score(q, t.label, t.blurb), SearchHit.Lib(LibItem.T(t)), 10) }
         visibleGames().groupBy { it.platform }.forEach { (p, gs) ->

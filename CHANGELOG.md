@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.47.0
+- **Faster Search with big libraries:** Lumen now cleans up each game's name once instead of on every key press, and reuses results while nothing changes. With 6,000 games, each letter takes about a quarter of the time it did, so typing keeps up on the handheld.
+
 ## v3.46.1
 - Fix: for systems without a friendly name, Surprise me and the "More … games" card on Home opened a tab the Library didn't recognise, so the tab highlight and L1/R1 started from the wrong place. Every screen now uses the same name for a system.
 - Fix: the save picture on the Continue card updates as soon as you save again.
