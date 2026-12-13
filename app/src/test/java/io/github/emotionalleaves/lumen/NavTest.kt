@@ -563,6 +563,35 @@ class NavTest {
         assertNull(tip(true, true, true, io.github.emotionalleaves.lumen.ui.LAUNCH_TIPS)) // learned by now
     }
 
+    @Test fun multiDiscGamesAreOneGameWithADiscPicker() {
+        val S = io.github.emotionalleaves.lumen.games.GameScanner
+        fun rom(name: String, dir: String = "/r/psx") = io.github.emotionalleaves.lumen.games.Game("$dir/$name", "psx", S.cleanTitle(name.substringBeforeLast('.')).first, null, name, 0L)
+        val grouped = S.groupDiscs(listOf(
+            rom("Crash Bandicoot (USA).cue"),
+            rom("Final Fantasy VII (USA) (Disc 2).cue"), rom("Final Fantasy VII (USA) (Disc 1).cue"), rom("Final Fantasy VII (USA) (Disc 3).cue"),
+            rom("Metal Gear Solid (USA) (Disc 1).chd"), rom("Metal Gear Solid (USA) (Disc 2).chd"),
+            rom("Lone (Disc 1).cue"),
+            rom("Final Fantasy VII (USA) (Disc 1).cue", "/r/other"), // another folder: its own game
+        ))
+        assertEquals(listOf("Crash Bandicoot", "Final Fantasy VII", "Metal Gear Solid", "Lone", "Final Fantasy VII"), grouped.map { it.title })
+        val ff = grouped[1]
+        assertEquals("Final Fantasy VII (USA) (Disc 1).cue", ff.fileName)
+        assertEquals(listOf(1, 2, 3), ff.discs.map { S.discNumber(it)!! })
+        assertTrue(grouped[3].discs.isEmpty() && grouped[4].discs.isEmpty())
+
+        nav.games = listOf(ff)
+        assertTrue(io.github.emotionalleaves.lumen.ui.GameAction.Disc in nav.gameActions(ff))
+        assertEquals(ff.path, nav.discPath(ff))
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Games(null, "All games"))
+        keys(Pad.Options)
+        nav.menuIndex = nav.gameActions(ff).indexOf(io.github.emotionalleaves.lumen.ui.GameAction.Disc)
+        keys(Pad.Right)
+        assertTrue(nav.discPath(ff).endsWith("(Disc 2).cue"))
+        keys(Pad.Left, Pad.Left)
+        assertTrue(nav.discPath(ff).endsWith("(Disc 3).cue")) // wraps around
+        assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.Disc in nav.gameActions(grouped[0]))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

@@ -136,7 +136,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
+enum class GameAction { Play, Continue, Disc, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -578,6 +578,20 @@ class Nav(private val fx: Effects) {
 
     fun settingRows(): List<SettingRow> = settingItems().mapNotNull { (it as? SettingItem.Row)?.row }
 
+    /** Which disc each multi-disc game starts from (0 = disc 1), chosen in its Options menu. */
+    var discChoice by mutableStateOf<Map<String, Int>>(emptyMap())
+
+    /** The file to start: the chosen disc of a multi-disc game, otherwise the game itself. */
+    fun discPath(game: Game): String = game.discs.getOrNull(discChoice[game.key] ?: 0) ?: game.path
+
+    private fun cycleDisc(game: Game, step: Int) {
+        val n = game.discs.size
+        if (n < 2) return
+        val next = ((discChoice[game.key] ?: 0) + step + n) % n
+        discChoice = discChoice + (game.key to next)
+        fx.sound(Sfx.Move)
+    }
+
     /** Label and value rows for a game's Info card: where its file is, what plays it, and your history with it. */
     fun gameInfo(game: Game, now: Long = System.currentTimeMillis()): List<Pair<String, String>> = buildList {
         val pc = io.github.emotionalleaves.lumen.games.PcGames.isPc(game)
@@ -585,6 +599,7 @@ class Nav(private val fx: Effects) {
         if (pc) add("Runs in" to "GameNative" + if (game.region != null) "  ·  not downloaded yet" else "")
         else {
             add("File" to game.fileName)
+            if (game.discs.size > 1) add("Discs" to "${game.discs.size}")
             add("Folder" to game.path.substringBeforeLast('/', "").ifEmpty { "?" })
             add("Emulator" to (chosenPlayer(game)?.second ?: "None installed"))
         }
@@ -599,6 +614,7 @@ class Nav(private val fx: Effects) {
         if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator && it != GameAction.EmulatorForAll
         else if (it == GameAction.EmulatorForAll) gameHasOwnPlayer(game)
         else if (it == GameAction.Continue) rootAvailable && game.key in saveStates
+        else if (it == GameAction.Disc) game.discs.size > 1
         else it != GameAction.Delete || fileAccess
     }
 
@@ -1153,11 +1169,16 @@ class Nav(private val fx: Effects) {
                 when (p) {
                     Pad.Up -> if (menuIndex > 0) { menuIndex--; fx.sound(Sfx.Move) }
                     Pad.Down -> if (menuIndex < actions.lastIndex) { menuIndex++; fx.sound(Sfx.Move) }
-                    Pad.Left, Pad.Right -> if (actions[menuIndex] == GameAction.Emulator) cyclePlayer(o.game, if (p == Pad.Right) 1 else -1)
+                    Pad.Left, Pad.Right -> when (actions[menuIndex]) {
+                        GameAction.Emulator -> cyclePlayer(o.game, if (p == Pad.Right) 1 else -1)
+                        GameAction.Disc -> cycleDisc(o.game, if (p == Pad.Right) 1 else -1)
+                        else -> {}
+                    }
                     Pad.Confirm -> when (actions[menuIndex]) {
                         GameAction.Play -> { overlay = null; launchGame(o.game) }
                         GameAction.Continue -> { overlay = null; fx.sound(Sfx.Select); fx.continueGame(o.game) }
                         GameAction.Emulator -> cyclePlayer(o.game, 1)
+                        GameAction.Disc -> cycleDisc(o.game, 1)
                         GameAction.EmulatorForAll -> { fx.sound(Sfx.Select); fx.usePlayerForSystem(o.game); artVersion++; menuIndex = menuIndex.coerceAtMost(gameActions(o.game).lastIndex) }
                         GameAction.Favorite -> {
                             val on = o.game.key !in favorites

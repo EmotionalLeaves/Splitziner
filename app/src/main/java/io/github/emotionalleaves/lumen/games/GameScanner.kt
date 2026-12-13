@@ -9,6 +9,8 @@ data class Game(
     val region: String?,
     val fileName: String,
     val added: Long,
+    /** For a game split over several discs: every disc's file, in order (the game itself is disc 1). */
+    val discs: List<String> = emptyList(),
 ) {
     val key get() = "game:$path"
     /** The name as ROM sets spell it, without the extension: what box art sites look it up by. */
@@ -96,6 +98,7 @@ class GameScanner(private val platforms: Platforms) {
                 val (title, region) = cleanTitle(f.name.substringBeforeLast('.'))
                 Game(f.absolutePath, platform.id, title, region, f.name, f.lastModified())
             }
+            .let { groupDiscs(it) }
         // One level of subfolders (multi-disc games, Switch updates folders etc.), but not media or BIOS folders.
         val sub = if (depth < 1) entries.filter { it.isDirectory && it.name.lowercase() !in SKIP_DIRS }
             .flatMap { scanFolder(it, platform, depth + 1) } else emptyList()
@@ -120,6 +123,26 @@ class GameScanner(private val platforms: Platforms) {
         fun isJunk(name: String): Boolean {
             val ext = name.substringAfterLast('.', "").lowercase()
             return ext in JUNK_EXT || name.equals("systeminfo.txt", true) || name.startsWith("_")
+        }
+
+        private val DISC = Regex("""\s*[(\[]\s*(?:Disc|Disk|CD)\s*(\d+)(?:\s*of\s*\d+)?\s*[)\]]""", RegexOption.IGNORE_CASE)
+
+        /** "Final Fantasy VII (USA) (Disc 2).cue" -> 2; null when the name has no disc number. */
+        fun discNumber(fileName: String): Int? = DISC.find(fileName)?.groupValues?.get(1)?.toIntOrNull()
+
+        /**
+         * Multi-disc games become one game: disc 1 stands for the set, and [Game.discs] lists every disc so you can
+         * pick one to start from. Discs of the same game share a folder, a name apart from the disc number, and a type.
+         */
+        fun groupDiscs(games: List<Game>): List<Game> {
+            val (multi, single) = games.partition { discNumber(it.fileName) != null }
+            val grouped = multi.groupBy { Triple(it.path.substringBeforeLast('/'), it.fileName.replace(DISC, "").lowercase(), it.platform) }
+                .values.map { set ->
+                    val sorted = set.sortedBy { discNumber(it.fileName) }
+                    if (sorted.size == 1) sorted[0] else sorted[0].copy(discs = sorted.map { it.path })
+                }
+            val order = games.map { it.path }.withIndex().associate { it.value to it.index }
+            return (single + grouped).sortedBy { order[it.path] }
         }
 
         /** Files named inside .cue and .m3u playlists are parts of another game, so they are not listed alone. */

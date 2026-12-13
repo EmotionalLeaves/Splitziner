@@ -57,9 +57,12 @@ object GameFiles {
         }
     }
 
-    fun delete(game: Game): Boolean = companions(File(game.path)).map { it.delete() }.all { it }
+    /** Every file of a game: each disc of a multi-disc game, with each disc's tracks. */
+    private fun filesOf(game: Game) = game.discs.ifEmpty { listOf(game.path) }.flatMap { companions(File(it)) }.distinct()
 
-    fun sizeOf(game: Game): Long = companions(File(game.path)).sumOf { it.length() }
+    fun delete(game: Game): Boolean = filesOf(game).map { it.delete() }.all { it }
+
+    fun sizeOf(game: Game): Long = filesOf(game).sumOf { it.length() }
 
     fun stats(games: List<Game>, nameOf: (String) -> String): List<SystemFiles> =
         games.groupBy { it.platform }.map { (p, gs) -> SystemFiles(p, nameOf(p), gs.size, gs.sumOf { sizeOf(it) }) }

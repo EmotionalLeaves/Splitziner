@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.PushPin
@@ -188,7 +189,7 @@ fun LumenApp(nav: Nav) {
                 // The file size is read off the main thread (SD cards can be slow).
                 val size = androidx.compose.runtime.produceState<String?>(null, o.game.path) {
                     value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { java.io.File(o.game.path).length().takeIf { it > 0 } }.getOrNull()
+                        runCatching { io.github.emotionalleaves.lumen.games.GameFiles.sizeOf(o.game).takeIf { it > 0 } }.getOrNull()
                             ?.let { sizeText(it) }
                     }
                 }
@@ -205,7 +206,7 @@ fun LumenApp(nav: Nav) {
             }
             is Overlay.DeleteGame -> CenterPanel(dims) {
                 Text("Delete ${o.game.title}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
-                Text("The game file is removed from this device" + (if (o.game.fileName.substringAfterLast('.').lowercase() in setOf("cue", "gdi", "m3u")) ", with all its disc tracks" else "") +
+                Text("The game file is removed from this device" + (if (o.game.discs.size > 1) ", all ${o.game.discs.size} discs" else if (o.game.fileName.substringAfterLast('.').lowercase() in setOf("cue", "gdi", "m3u")) ", with all its disc tracks" else "") +
                     ". Your saves stay.", color = InkSoft, fontSize = dims.sp(0.034f))
                 Spacer(Modifier.height(dims.gap * 1.4f))
                 Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
@@ -507,6 +508,11 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                     Icons.Rounded.VideogameAsset, "Emulator", f, dims,
                     value = nav.chosenPlayer(game)?.second ?: "None installed",
                     sub = if (nav.gameHasOwnPlayer(game)) "Just for this game" else "Same as other ${nav.systemName(game)} games  ·  ← → changes it for this game", onClick = click,
+                )
+                GameAction.Disc -> MenuRow(
+                    Icons.Rounded.Album, "Start from", f, dims,
+                    value = "Disc ${(nav.discChoice[game.key] ?: 0) + 1} of ${game.discs.size}",
+                    sub = "← → picks the disc  ·  Play starts it", onClick = click,
                 )
                 GameAction.EmulatorForAll -> MenuRow(Icons.Rounded.DoneAll, "Use it for every ${nav.systemName(game)} game", f, dims, onClick = click)
                 GameAction.Favorite -> MenuRow(Icons.Rounded.Star, if (game.key in nav.favorites) "Remove from Favorites" else "Add to Favorites", f, dims, onClick = click)

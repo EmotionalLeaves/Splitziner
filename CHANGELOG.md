@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.44.0
+- **Multi-disc games are one game:** PlayStation, Sega CD and other games split over discs ("Final Fantasy VII (Disc 1/2/3)") now show once instead of once per disc.
+- **Start from any disc:** press X on such a game and use **Start from** (← →) to pick a disc, then Play. The launch screen says which disc is starting.
+- Game info lists how many discs a game has, and its size counts every disc and track. Deleting a multi-disc game removes all its discs.
+
 ## v3.43.0
 - **Launch tip:** for your first few games, the launch screen gives one short tip: press both sticks in while playing for the game menu (save, load, fast-forward and more), or Start + Select for the emulator's menu. After 5 launches it stops showing.
 

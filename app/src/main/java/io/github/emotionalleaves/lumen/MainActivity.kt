@@ -1118,9 +1118,11 @@ class MainActivity : ComponentActivity(), Effects {
                 }
             }
             mark("core check")
-            val file = File(game.path)
+            // A multi-disc game starts from the disc picked in its menu (disc 1 unless you chose another).
+            val path = nav.discPath(game)
+            val file = File(path)
             val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
-            val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, game.path, uri?.toString() ?: game.path))
+            val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, path, uri?.toString() ?: path))
             // RetroArch keeps its own settings file (Lumen's preferences are added to it during setup).
             if (player.isRetroArch && nav.rootAvailable) withContext(Dispatchers.IO) { setup.writeConfig(player.pkg); setup.mirrorBios(player.pkg) }
             mark("RetroArch settings and BIOS")
@@ -1159,7 +1161,8 @@ class MainActivity : ComponentActivity(), Effects {
             // A moment of the game's art filling the screen, so starting a game feels like a console.
             nav.launchTip = io.github.emotionalleaves.lumen.ui.launchTip(nav.rootAvailable, nav.settings.gameMenu, player.isRetroArch, prefs.tipsShown())
                 ?.also { prefs.noteTipShown() }
-            nav.launchNote = if (game.key in resumeNext && player.isRetroArch && nav.rootAvailable) "Continuing from your save" else "Starting in ${player.name}"
+            val disc = if (game.discs.size > 1) "Disc ${(nav.discChoice[game.key] ?: 0) + 1}  ·  " else ""
+            nav.launchNote = disc + if (game.key in resumeNext && player.isRetroArch && nav.rootAvailable) "Continuing from your save" else "Starting in ${player.name}"
             nav.launching = game
             fadeMusic(0f, 350)
             delay(420)
