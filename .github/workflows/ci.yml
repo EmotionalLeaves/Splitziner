@@ -183,6 +183,8 @@ jobs:
             tail -40 device-output-ra.txt
             cp $RES/*.xml results/retroarch.xml 2>/dev/null || true
             adb logcat -d > logcat-retroarch.txt || true
+            sh tools/ci-retroarch-after.sh > retroarch-after.txt 2>&1 || true
+            head -c 60000 retroarch-after.txt
             grep -E "RALAUNCH" logcat-retroarch.txt | cut -c1-400 | head -120 || true
             adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shots/ || true
             # Gradle can report success when the test process crashes, so check the results ourselves.
@@ -231,6 +233,8 @@ jobs:
             logcat.txt
             logcat-retroarch.txt
             retroarch-setup.txt
+            retroarch-after.txt
+            ra-stacks*.txt
             results
             shots
           if-no-files-found: ignore

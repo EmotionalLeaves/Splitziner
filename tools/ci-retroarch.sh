@@ -18,5 +18,7 @@ curl -fsSL -o core.zip "$B/nightly/android/latest/x86_64/gambatte_libretro_andro
 adb root; sleep 3; adb wait-for-device
 adb push gambatte_libretro_android.so /data/local/tmp/
 adb shell 'mkdir -p /data/data/com.retroarch/cores && cp /data/local/tmp/gambatte_libretro_android.so /data/data/com.retroarch/cores/ && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/data/com.retroarch/cores && chmod 755 /data/data/com.retroarch/cores && chmod 644 /data/data/com.retroarch/cores/* && restorecon -R /data/data/com.retroarch/cores; ls -l /data/data/com.retroarch/cores'
+# Turn on RetroArch's own logging (off by default) so the test can see what it does.
+adb shell 'd=/data/media/0/Android/data/com.retroarch/files; mkdir -p $d && printf "log_verbosity = \"true\"\nfrontend_log_level = \"0\"\nlibretro_log_level = \"0\"\nlog_to_file = \"false\"\n" > $d/retroarch.cfg && u=$(stat -c %u /data/data/com.retroarch) && chown -R $u:$u /data/media/0/Android/data/com.retroarch && cat $d/retroarch.cfg'
 adb unroot; sleep 3; adb wait-for-device
 adb shell pm list packages | grep retroarch
