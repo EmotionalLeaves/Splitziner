@@ -21,5 +21,5 @@ adb shell sh -x /data/local/tmp/prep.sh com.retroarch 2>&1 | tail -30
 echo "== permissions after"; adb shell dumpsys package com.retroarch | grep -iE 'EXTERNAL_STORAGE|restrict' | head -20
 echo "== appops after"; adb shell appops get com.retroarch | head -30
 launch 1-after-prepare
-echo "== game in Download instead"; adb shell cp "'$ROM'" /sdcard/Download/t.gb; ROM=/sdcard/Download/t.gb; launch 2-download-folder
+
 adb unroot

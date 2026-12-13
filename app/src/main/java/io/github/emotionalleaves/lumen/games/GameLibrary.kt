@@ -83,25 +83,40 @@ class GameLibrary(private val context: Context) {
      * Downloads a RetroArch core from libretro's build server and installs it into RetroArch (root), so a
      * game for a system you haven't set up yet still just starts.
      */
+    /** Cores that ship inside Lumen (arm64), so they install with no internet. */
+    val bundledCores: Set<String> by lazy {
+        runCatching { context.assets.list("cores")?.map { it.removeSuffix("_libretro_android.so.zip") }?.toSet() }.getOrNull() ?: emptySet()
+    }
+
+    private fun unzipSo(input: java.io.InputStream, to: File): Boolean = runCatching {
+        java.util.zip.ZipInputStream(input).use { zip ->
+            var e = zip.nextEntry
+            while (e != null) {
+                if (e.name.endsWith(".so")) { to.outputStream().use { zip.copyTo(it) }; break }
+                e = zip.nextEntry
+            }
+        }
+        to.length() > 0
+    }.getOrDefault(false)
+
+    private fun online(): Boolean = runCatching {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(false)
+
     fun installCore(pkg: String, core: String): Boolean {
         if (!Root.available()) return false
         val abi = if (pkg.endsWith("ra32")) "armeabi-v7a" else "arm64-v8a"
         val name = "${core}_libretro_android.so"
-        val url = "https://buildbot.libretro.com/nightly/android/latest/$abi/$name.zip"
         val dir = File(context.cacheDir, "cores").apply { mkdirs() }
         val so = File(dir, name)
-        val ok = runCatching {
-            val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 30000 }
-            if (c.responseCode != 200) return false
-            java.util.zip.ZipInputStream(c.inputStream).use { zip ->
-                var e = zip.nextEntry
-                while (e != null) {
-                    if (e.name.endsWith(".so")) { so.outputStream().use { zip.copyTo(it) }; break }
-                    e = zip.nextEntry
-                }
-            }
-            so.length() > 0
-        }.getOrDefault(false)
+        // The copy inside Lumen first (works offline); the internet only for cores Lumen doesn't carry.
+        val ok = (abi == "arm64-v8a" && core in bundledCores && runCatching { unzipSo(context.assets.open("cores/$name.zip"), so) }.getOrDefault(false)) ||
+            (online() && runCatching {
+                val c = (java.net.URL("https://buildbot.libretro.com/nightly/android/latest/$abi/$name.zip").openConnection() as java.net.HttpURLConnection)
+                    .apply { connectTimeout = 5000; readTimeout = 20000 }
+                c.responseCode == 200 && unzipSo(c.inputStream, so)
+            }.getOrDefault(false))
         if (!ok) return false
         val dest = "/data/data/$pkg/cores"
         val r = Root.run(

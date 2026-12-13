@@ -123,6 +123,9 @@ class Prefs(context: Context) {
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 
+    fun flag(name: String) = sp.getBoolean("flag_$name", false)
+    fun setFlag(name: String) = sp.edit().putBoolean("flag_$name", true).apply()
+
     fun warmedUp(pkg: String) = sp.getBoolean("warm_$pkg", false)
     fun setWarmedUp(pkg: String) = sp.edit().putBoolean("warm_$pkg", true).apply()
 

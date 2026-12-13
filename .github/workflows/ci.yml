@@ -52,6 +52,8 @@ jobs:
       - name: Test & build
         run: |
           set -o pipefail
+          # The RetroArch cores ship inside the APK so games start without internet.
+          sh tools/fetch-cores.sh
           # Dependency hosts sometimes answer 429 (too many requests); what was fetched stays cached, so retry.
           for attempt in 1 2 3 4; do
             if ./gradlew --no-daemon --stacktrace -PversionName="$VERSION" :app:testReleaseUnitTest :app:assembleRelease 2>&1 | tee build-output.txt; then exit 0; fi

@@ -5,3 +5,4 @@ local.properties
 .idea/
 .kotlin/
 /out/
+app/src/main/assets/cores/

@@ -415,6 +415,27 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun deleteBackup(path: String) { lifecycleScope.launch(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.delete(path) } }
 
+    /** With root, put every core Lumen carries into each installed RetroArch (once per Lumen version, offline). */
+    private fun installBundledCores() {
+        if (library.bundledCores.isEmpty()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            if (!Root.available()) return@launch
+            val installedPkgs = installed()
+            for (pkg in listOf("com.retroarch.aarch64", "com.retroarch").filter { it in installedPkgs }) {
+                val marker = "cores_${pkg}_${BuildConfig.VERSION_CODE}"
+                if (prefs.flag(marker)) continue
+                val have = library.cores(pkg).orEmpty()
+                library.bundledCores.filter { "${it}_libretro_android.so" !in have }.forEach { library.installCore(pkg, it) }
+                Root.run(prepareScript(pkg), 30)
+                prefs.setFlag(marker)
+            }
+        }
+    }
+
+    /** The root script that lets an emulator read games (also run by CI on the test device). */
+    private fun prepareScript(pkg: String): String =
+        "set -- '$pkg'\n" + runCatching { assets.open("prepare-emulator.sh").bufferedReader().readText() }.getOrDefault("")
+
     /** Once a day (with root), back up saves quietly in the background. */
     private fun maybeAutoBackup() {
         if (!nav.settings.autoBackup || System.currentTimeMillis() - prefs.lastBackup < 24 * 3600_000L) return
@@ -657,6 +678,7 @@ class MainActivity : ComponentActivity(), Effects {
             prefetchArt(found)
             maybeAutoSetup(found)
             maybeAutoBackup()
+            installBundledCores()
         }
     }
 
@@ -777,9 +799,9 @@ class MainActivity : ComponentActivity(), Effects {
                 if (nav.rootAvailable) {
                     // Path-based emulators need to see the file; give them the access they already ask for.
                     // Path-based emulators (RetroArch and others) must be able to read the game file itself.
-                    if (player.args.contains("{file.path}")) {
+                    if (player.args.contains("{file.path}") || player.isRetroArch) {
                         Root.grantAllFiles(player.pkg)
-                        Root.run("pm grant ${player.pkg} android.permission.READ_EXTERNAL_STORAGE 2>/dev/null; pm grant ${player.pkg} android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null; true")
+                        Root.run(prepareScript(player.pkg), 30) // grants storage access and stops the app
                     }
                     // RetroArch is always closed first: a running copy ignores the new game (black screen).
                     if (player.kill || player.isRetroArch) Root.forceStop(player.pkg)

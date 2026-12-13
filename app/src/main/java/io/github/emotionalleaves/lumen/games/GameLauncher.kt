@@ -143,7 +143,7 @@ object GameLauncher {
         "snes" to listOf("snes9x", "bsnes"), "genesis" to listOf("genesis_plus_gx", "picodrive"),
         "master" to listOf("genesis_plus_gx", "picodrive"), "gamegear" to listOf("genesis_plus_gx"),
         "segacd" to listOf("genesis_plus_gx", "picodrive"), "psx" to listOf("pcsx_rearmed", "swanstation", "mednafen_psx_hw"),
-        "n64" to listOf("mupen64plus_next", "parallel_n64"), "nds" to listOf("melondsds", "melonds", "desmume"),
+        "n64" to listOf("mupen64plus_next_gles3", "mupen64plus_next", "parallel_n64"), "nds" to listOf("melondsds", "melonds", "desmume"),
         "dreamcast" to listOf("flycast"), "saturn" to listOf("yabasanshiro", "mednafen_saturn"),
         "tg16" to listOf("mednafen_pce_fast", "mednafen_pce"), "tgcd" to listOf("mednafen_pce_fast", "mednafen_pce"),
         "mame" to listOf("mame2003_plus", "fbneo", "mame"), "fbneo" to listOf("fbneo"), "ngp" to listOf("mednafen_ngp"),

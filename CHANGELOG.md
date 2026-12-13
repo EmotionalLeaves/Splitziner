@@ -2,6 +2,12 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.19.0
+- **No internet needed to play.** The RetroArch cores for every system (Game Boy, GBA, NES, SNES, Genesis, PlayStation, N64, DS, Dreamcast, Saturn, PC Engine, arcade, Neo Geo Pocket, WonderSwan, Lynx, Atari 2600, Virtual Boy) now ship inside Lumen. With root, Lumen puts them into RetroArch the first time it starts, offline.
+- Lumen never waits on the internet before a game any more. If a core is somehow missing it installs it from its own copy instantly, and only goes online for cores it doesn't carry (and only if there's a connection).
+- Before every emulator launch Lumen grants the storage access old-style emulators like RetroArch actually use (RetroArch ignores "All files access"), then starts the emulator fresh.
+- Includes v3.18.1's fixes for the black screen and the 40-second wait.
+
 ## v3.18.1
 - **Fixed: games opening to a black screen in RetroArch.** A RetroArch that was already open (from an earlier game, or Lumen's own preparation step) ignored the new game. Lumen now closes RetroArch and starts it fresh for every game, the way ES-DE and Daijishou do.
 - **Fixed: the 40-second wait before a game.** Lumen looked for RetroArch's files in a place Android 13 hides even from root, decided RetroArch wasn't set up, and ran a 45-second preparation every time. It now looks in the right place and only ever prepares once.

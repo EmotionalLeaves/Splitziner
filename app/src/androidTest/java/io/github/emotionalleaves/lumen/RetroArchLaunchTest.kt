@@ -68,11 +68,13 @@ class RetroArchLaunchTest {
         val dir = File(ctx.getExternalFilesDir(null), "ra")
         dir.mkdirs()
         val staged = File(dir, "Lumen Test (World).gb").apply { writeBytes(tinyRom()) }
-        sh("mkdir -p /sdcard/ROMs/gb")
-        sh("cp ${staged.absolutePath.replace(" ", "\\ ").replace("(", "\\(").replace(")", "\\)")} /sdcard/ROMs/gb/")
         val path = "/sdcard/ROMs/gb/Lumen Test (World).gb"
-        sh("appops set ${ctx.packageName} MANAGE_EXTERNAL_STORAGE allow")
-        log("rom in place: " + sh("ls -l /sdcard/ROMs/gb/"))
+        // The test shell splits on spaces and ignores quotes, so the copy goes through a script file.
+        val script = File(dir, "put.sh").apply { writeText("mkdir -p /sdcard/ROMs/gb\ncp '${staged.absolutePath}' '$path'\nappops set ${ctx.packageName} MANAGE_EXTERNAL_STORAGE allow\n") }
+        sh("sh ${script.absolutePath}")
+        val listing = sh("ls -l /sdcard/ROMs/gb/")
+        log("rom in place: $listing")
+        assertTrue("the test game wasn't copied: $listing", listing.contains("32768"))
 
         ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
         val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity

@@ -204,6 +204,19 @@ class GamesTest {
         assertFalse(LaunchCheck.read("I/RetroArch( 1): [INFO] [Config]: Loading config").failed)
     }
 
+    @Test fun everySystemsFirstCoreShipsInsideLumen() {
+        val script = File("../tools/fetch-cores.sh").readText()
+        GameLauncher.BEST_CORES.values.map { it.first() }.toSet().forEach { core ->
+            assertTrue("$core isn't bundled, so it would need internet", Regex("\\b${Regex.escape(core)}\\b").containsMatchIn(script))
+        }
+    }
+
+    @Test fun storagePrepScriptIsValidShell() {
+        val f = File("src/main/assets/prepare-emulator.sh")
+        val p = ProcessBuilder("sh", "-n", f.absolutePath).redirectErrorStream(true).start()
+        assertEquals(p.inputStream.bufferedReader().readText(), 0, p.waitFor())
+    }
+
     @Test fun wifiOutputParsing() {
         val scan = """    BSSID              Frequency      RSSI           Age(sec)     SSID                                 Flags
   aa:bb:cc:dd:ee:01       5180        -48            1.2         My Home WiFi                         [WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS]
