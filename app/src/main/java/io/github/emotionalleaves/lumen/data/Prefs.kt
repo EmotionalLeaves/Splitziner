@@ -173,6 +173,10 @@ class Prefs(context: Context) {
         get() = sp.getString("sortMode", "Name") ?: "Name"
         set(v) = sp.edit().putString("sortMode", v).apply()
 
+    /** Which version each game with several (regions, revisions, copies) starts with (0 = the one shown). */
+    fun versionChoice(): Map<String, Int> = readMap("versionChoice") { it.toString().toIntOrNull() ?: 0 }
+    fun setVersionChoice(m: Map<String, Int>) = writeMap("versionChoice", m.filterValues { it > 0 })
+
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 

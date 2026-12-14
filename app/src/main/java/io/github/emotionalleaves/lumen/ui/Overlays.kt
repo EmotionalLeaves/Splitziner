@@ -548,6 +548,11 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                     value = nav.chosenPlayer(game)?.second ?: "None installed",
                     sub = if (nav.gameHasOwnPlayer(game)) "Just for this game" else "Same as other ${nav.systemName(game)} games  ·  ← → changes it for this game", onClick = click,
                 )
+                GameAction.Version -> MenuRow(
+                    Icons.Rounded.Album, "Version", f, dims,
+                    value = nav.versionName(game, nav.versionIndex(game)),
+                    sub = "${game.versions.size} versions of this game  ·  ← → picks one", onClick = click,
+                )
                 GameAction.Disc -> MenuRow(
                     Icons.Rounded.Album, "Start from", f, dims,
                     value = "Disc ${(nav.discChoice[game.key] ?: 0) + 1} of ${game.discs.size}",

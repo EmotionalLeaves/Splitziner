@@ -92,6 +92,21 @@ class Platforms(json: String) {
             "sg1000" to "sg1000", "neogeopocket" to "ngp", "neogeopocketcolor" to "ngpc", "virtualboy" to "virtualboy",
             "vb" to "virtualboy", "gameandwatch" to "gw", "pokemonmini" to "pokemini", "amstradcpc" to "cpc",
             "zxspectrum" to "zxspectrum", "c64" to "c64", "commodore64" to "c64", "msx" to "msx", "msx2" to "msx",
+            // Names used by No-Intro/Redump sets, RetroArch playlists and other frontends.
+            "segamegadrive" to "genesis", "segamegadrivegenesis" to "genesis", "megadrivegenesis" to "genesis", "segamastersystem" to "master",
+            "segamastersystemmarkiii" to "master", "segagamegear" to "gamegear", "gg" to "gamegear", "segamegacd" to "segacd",
+            "segamegacdsegacd" to "segacd", "sega32x" to "sega32x", "segasg1000" to "sg1000",
+            "nintendoentertainmentsystem" to "nes", "supernintendoentertainmentsystem" to "snes", "snesna" to "snes",
+            "nintendogameboy" to "gb", "nintendogameboycolor" to "gbc", "nintendogameboyadvance" to "gba", "sgb" to "gb",
+            "nintendonintendo64" to "n64", "n64dd" to "n64", "nintendonintendods" to "nds", "nintendonintendo3ds" to "3ds",
+            "nintendowiiu" to "wiiu", "nintendofamilycomputerdisksystem" to "fds", "famicomdisksystem" to "fds",
+            "sonyplaystation" to "psx", "sonyplaystation2" to "ps2", "sonyplaystationportable" to "psp", "sonypsp" to "psp",
+            "psx1" to "psx", "psone" to "psx", "playstationvita" to "vita", "sonyplaystation3" to "ps3", "playstation3" to "ps3",
+            "turbografx" to "tg16", "tg16" to "tg16", "tgcd" to "tgcd", "pcenginesupergrafx" to "supergrafx", "necpcengineturbografx16" to "tg16",
+            "neogeoaes" to "neogeo", "neogeomvs" to "neogeo", "snkneogeo" to "neogeo", "snkneogeocd" to "neogeocd",
+            "snkneogeopocket" to "ngp", "snkneogeopocketcolor" to "ngpc", "atarijaguar" to "jaguar", "2600" to "atari2600",
+            "7800" to "atari7800", "5200" to "atari5200", "bandaiwonderswan" to "ws", "bandaiwonderswancolor" to "wsc",
+            "segasaturn" to "saturn", "segadreamcast" to "dreamcast", "the3docompany3do" to "3do", "3do" to "3do",
         )
     }
 }

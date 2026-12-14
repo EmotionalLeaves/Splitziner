@@ -11,6 +11,8 @@ data class Game(
     val added: Long,
     /** For a game split over several discs: every disc's file, in order (the game itself is disc 1). */
     val discs: List<String> = emptyList(),
+    /** The same game in other files (other regions, revisions or copies): every version's file, this one first. */
+    val versions: List<String> = emptyList(),
 ) {
     val key get() = "game:$path"
     /** The name as ROM sets spell it, without the extension: what box art sites look it up by. */
@@ -99,13 +101,53 @@ class GameScanner(private val platforms: Platforms) {
                 Game(f.absolutePath, platform.id, title, region, f.name, f.lastModified())
             }
             .let { groupDiscs(it) }
-        // One level of subfolders (multi-disc games, Switch updates folders etc.), but not media or BIOS folders.
-        val sub = if (depth < 1) entries.filter { it.isDirectory && it.name.lowercase() !in SKIP_DIRS }
+        // Up to three levels of subfolders (series folders, multi-disc games, a folder per game), but not media,
+        // BIOS or save folders.
+        val sub = if (depth < MAX_SUBFOLDER_DEPTH) entries.filter { it.isDirectory && it.name.lowercase() !in SKIP_DIRS }
             .flatMap { scanFolder(it, platform, depth + 1) } else emptyList()
         return games + sub
     }
 
     companion object {
+        /** How deep inside a system folder games are looked for: system/series/game/disc. */
+        const val MAX_SUBFOLDER_DEPTH = 3
+
+        /** A version's region and release tags, for telling versions apart: "USA", "Europe, Rev 1", "Japan". */
+        fun versionLabel(fileName: String): String {
+            val tags = Regex("""\(([^)]*)\)|\[([^\]]*)]""").findAll(fileName.substringBeforeLast('.'))
+                .map { (it.groupValues[1].ifEmpty { it.groupValues[2] }).trim() }.filter { it.isNotEmpty() }.toList()
+            val ext = fileName.substringAfterLast('.', "").uppercase()
+            return (tags.ifEmpty { listOf("no region") } + listOfNotNull(ext.takeIf { it.isNotEmpty() })).joinToString(", ")
+        }
+
+        /** How good a version is to show first: USA, World, Europe, Japan, then the rest; betas and demos last. */
+        private fun versionRank(fileName: String): Int {
+            val n = fileName
+            val region = when { n.contains("(USA") -> 0; n.contains("(World") -> 1; n.contains("Europe") -> 2; n.contains("(Japan") -> 3; else -> 4 }
+            val rough = if (Regex("(?i)\\((beta|proto|demo|sample|kiosk|hack)").containsMatchIn(n)) 10 else 0
+            return region + rough
+        }
+
+        /**
+         * The same game in several files becomes one game: other regions, revisions, a copy in another folder, a .zip
+         * next to the unpacked file. The version shown is the one you played most recently, otherwise the best by
+         * [versionRank]; the rest stay one press away in its menu. PC games (one per store id) are left alone.
+         */
+        fun groupVersions(games: List<Game>, lastUsed: Map<String, Long>): List<Game> {
+            val pc = setOf("steam", "epic", "gog")
+            val (grouped, alone) = games.partition { it.platform !in pc && Popularity.key(it.title).length >= 3 }
+            val out = ArrayList<Game>(games.size)
+            out += alone
+            grouped.groupBy { it.platform + "|" + Popularity.key(it.title) }.values.forEach { set ->
+                if (set.size == 1) { out += set[0]; return@forEach }
+                val best = set.sortedWith(
+                    compareByDescending<Game> { lastUsed[it.key] ?: 0L }.thenBy { versionRank(it.fileName) }.thenBy { it.fileName.length },
+                )
+                out += best[0].copy(versions = best.map { it.path })
+            }
+            return out.sortedBy { it.title.lowercase() }
+        }
+
         /** Folders never worth searching for games. */
         private val SKIP_SEARCH = setOf("android", "dcim", "pictures", "music", "movies", "alarms", "ringtones", "notifications",
             "podcasts", "recordings", "audiobooks", "lost.dir", ".trash", "es-de", "retroarch", "thumbnails", "cache", "logs", "system")

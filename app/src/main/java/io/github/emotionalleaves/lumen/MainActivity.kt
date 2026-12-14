@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playLog = prefs.playLog()
         nav.favorites = prefs.favorites()
         nav.discChoice = prefs.discChoice()
+        nav.versionChoice = prefs.versionChoice()
         // The popularity table for the "Most popular" sort ships in the app (works offline).
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { assets.open("popularity.dat").use { io.github.emotionalleaves.lumen.games.Popularity.load(it) } }
@@ -442,6 +443,7 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
     override fun discChoiceChanged(choice: Map<String, Int>) = prefs.setDiscChoice(choice)
+    override fun versionChoiceChanged(choice: Map<String, Int>) = prefs.setVersionChoice(choice)
     override fun sortChanged(mode: io.github.emotionalleaves.lumen.ui.SortMode) { prefs.sortMode = mode.name }
 
     /**
@@ -940,7 +942,8 @@ class MainActivity : ComponentActivity(), Effects {
         scanJob = lifecycleScope.launch {
             nav.gamesScanning = true
             val found = withContext(Dispatchers.IO) {
-                runCatching { library.scan() }.getOrDefault(emptyList()) +
+                // The same game in several files (regions, revisions, copies) shows once; see groupVersions.
+                io.github.emotionalleaves.lumen.games.GameScanner.groupVersions(runCatching { library.scan() }.getOrDefault(emptyList()), nav.lastUsed) +
                     // Steam, Epic and GOG games from GameNative (with root).
                     (if ("app.gamenative" in installed()) runCatching { io.github.emotionalleaves.lumen.games.PcGames.read(this@MainActivity) }.getOrDefault(emptyList()) else emptyList())
             }
@@ -1158,7 +1161,7 @@ class MainActivity : ComponentActivity(), Effects {
             }
             mark("core check")
             // A multi-disc game starts from the disc picked in its menu (disc 1 unless you chose another).
-            val path = nav.discPath(game)
+            val path = nav.launchPath(game)
             val file = File(path)
             val uri = runCatching { FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file) }.getOrNull()
             val spec = GameLauncher.expandCore(GameLauncher.parse(player.args, path, uri?.toString() ?: path))

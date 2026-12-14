@@ -703,6 +703,52 @@ class NavTest {
         assertNull(nav.badgeFor(played))
     }
 
+    @Test fun duplicateGamesBecomeOneWithAVersionPicker() {
+        val S = io.github.emotionalleaves.lumen.games.GameScanner
+        fun rom(name: String, dir: String) = io.github.emotionalleaves.lumen.games.Game("$dir/$name", "gba", S.cleanTitle(name.substringBeforeLast('.')).first, null, name, 0L)
+        val eu = rom("Pokemon - Emerald Version (Europe).gba", "/sd/ROMs/gba")
+        val us = rom("Pokemon - Emerald Version (USA, Europe).gba", "/sd/ROMs/gba")
+        val copy = rom("Pokemon - Emerald Version (USA, Europe).gba", "/sd/Download")
+        val beta = rom("Pokemon - Emerald Version (USA) (Beta).gba", "/sd/ROMs/gba")
+        val other = rom("Golden Sun (USA).gba", "/sd/ROMs/gba")
+        val out = S.groupVersions(listOf(eu, us, copy, beta, other), emptyMap())
+        assertEquals(2, out.size)
+        val emerald = out.first { it.title.startsWith("Pokemon") }
+        assertEquals(us.path, emerald.path)            // USA first, never the beta
+        assertEquals(4, emerald.versions.size)
+        // The one you played last stays the one shown (it keeps your play history).
+        assertEquals(eu.path, S.groupVersions(listOf(eu, us, copy, beta), mapOf(eu.key to 5L))[0].path)
+
+        nav.games = out
+        assertTrue(io.github.emotionalleaves.lumen.ui.GameAction.Version in nav.gameActions(emerald))
+        assertFalse(io.github.emotionalleaves.lumen.ui.GameAction.Version in nav.gameActions(out.first { it.title.startsWith("Golden") }))
+        assertEquals(us.path, nav.launchPath(emerald))
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Games(null, "All games"))
+        nav.libIndex = nav.libraryItems().indexOfFirst { (it as? io.github.emotionalleaves.lumen.ui.LibItem.G)?.game == emerald }
+        keys(Pad.Options)
+        nav.menuIndex = nav.gameActions(emerald).indexOf(io.github.emotionalleaves.lumen.ui.GameAction.Version)
+        keys(Pad.Right)
+        assertEquals(emerald.versions[1], nav.launchPath(emerald))
+        // Two copies with the same name say which folder they're in.
+        val names = emerald.versions.indices.map { nav.versionName(emerald, it) }
+        assertTrue(names.toString(), names.any { it.contains("(in Download)") })
+        assertEquals("USA, Europe, GBA", S.versionLabel("Pokemon - Emerald Version (USA, Europe).gba"))
+    }
+
+    @Test fun findsGamesInDeeperFoldersAndMoreFolderNames() {
+        val root = kotlin.io.path.createTempDirectory("roms").toFile()
+        val deep = java.io.File(root, "psx/RPG/Final Fantasy VII").apply { mkdirs() }
+        java.io.File(deep, "Final Fantasy VII (USA) (Disc 1).chd").writeText("x")
+        java.io.File(root, "psx/Crash Bandicoot (USA).chd").writeText("x")
+        val platforms = io.github.emotionalleaves.lumen.games.Platforms(java.io.File("src/main/assets/platforms.json").readText())
+        val scanner = io.github.emotionalleaves.lumen.games.GameScanner(platforms)
+        val games = scanner.scan(scanner.folders(listOf(root)))
+        assertEquals(listOf("Crash Bandicoot", "Final Fantasy VII"), games.map { it.title })
+        assertEquals("genesis", platforms.forFolder("Sega - Mega Drive - Genesis")?.id)
+        assertEquals("gamegear", platforms.forFolder("gg")?.id)
+        assertEquals("psx", platforms.forFolder("Sony - PlayStation")?.id)
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

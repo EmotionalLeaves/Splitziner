@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.68.0
+- **No more duplicates:** the same game in several files now shows once. That covers other regions or revisions (USA, Europe, Rev 1), a copy in another folder (your ROMs folder and Download, internal storage and the SD card), and a .zip next to the unpacked game. Lumen shows the version you played most recently, otherwise the USA version, then World, Europe and Japan, never a beta. Press X on the game and use **Version** (← →) to play a different one. Game info lists them all.
+- **More games found:** Lumen now looks three folder levels deep inside a system folder (for example roms/psx/RPG/Final Fantasy VII/) instead of one. It also recognizes more system folder names used by other frontends and ROM sets, such as "Sega - Mega Drive - Genesis", "Sony - PlayStation", "gg" and "psone".
+- Your files aren't touched: duplicates are only grouped on screen. Deleting a game removes only the version that's shown; rescan and the next one takes its place.
+
 ## v3.67.1
 - **Fix:** after a crash, Lumen starts RetroArch in a safe mode that turns its screen filters off, but they never came back on afterwards. So the new handheld LCD filters (and any screen filter you'd chosen) could stay off for good. They now come back as soon as safe mode is over, while Settings > Screen > Handheld screen filters is on. Includes everything from v3.67.0.
 

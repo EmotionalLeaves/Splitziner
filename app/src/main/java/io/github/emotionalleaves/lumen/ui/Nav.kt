@@ -163,7 +163,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Disc, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -238,6 +238,7 @@ interface Effects {
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
     fun discChoiceChanged(choice: Map<String, Int>) {}
+    fun versionChoiceChanged(choice: Map<String, Int>) {}
     fun downloadAllArt() {}
     fun sortChanged(mode: SortMode) {}
     fun whatsNew(all: Boolean): List<Pair<String, String>>
@@ -661,6 +662,30 @@ class Nav(private val fx: Effects) {
     /** Which disc each multi-disc game starts from (0 = disc 1), chosen in its Options menu. */
     var discChoice by mutableStateOf<Map<String, Int>>(emptyMap())
 
+    /** Which version each game with several starts with (0 = the one shown), chosen in its Options menu. */
+    var versionChoice by mutableStateOf<Map<String, Int>>(emptyMap())
+    fun versionIndex(game: Game) = (versionChoice[game.key] ?: 0).takeIf { it < game.versions.size } ?: 0
+
+    /** The file to start: the chosen version if it's not the one shown, otherwise the chosen disc, otherwise the game. */
+    fun launchPath(game: Game): String = versionIndex(game).let { i -> if (i > 0) game.versions[i] else discPath(game) }
+
+    /** A version's name for the menu: its region and release tags, plus its folder if two have the same name. */
+    fun versionName(game: Game, i: Int): String {
+        val path = game.versions.getOrNull(i) ?: game.path
+        val name = path.substringAfterLast('/')
+        val label = io.github.emotionalleaves.lumen.games.GameScanner.versionLabel(name)
+        val sameName = game.versions.count { it.substringAfterLast('/') == name } > 1
+        return if (sameName) "$label (in ${path.substringBeforeLast('/').substringAfterLast('/')})" else label
+    }
+
+    private fun cycleVersion(game: Game, step: Int) {
+        val n = game.versions.size
+        if (n < 2) return
+        versionChoice = versionChoice + (game.key to (versionIndex(game) + step + n) % n)
+        fx.versionChoiceChanged(versionChoice)
+        fx.sound(Sfx.Move)
+    }
+
     /** The file to start: the chosen disc of a multi-disc game, otherwise the game itself. */
     fun discPath(game: Game): String = game.discs.getOrNull(discChoice[game.key] ?: 0) ?: game.path
 
@@ -681,6 +706,7 @@ class Nav(private val fx: Effects) {
         else {
             add("File" to game.fileName)
             if (game.discs.size > 1) add("Discs" to "${game.discs.size}")
+            if (game.versions.size > 1) add("Versions" to "${game.versions.size}  ·  playing ${versionName(game, versionIndex(game))}")
             add("Folder" to game.path.substringBeforeLast('/', "").ifEmpty { "?" })
             add("Emulator" to (chosenPlayer(game)?.second ?: "None installed"))
         }
@@ -696,7 +722,8 @@ class Nav(private val fx: Effects) {
         if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator && it != GameAction.EmulatorForAll
         else if (it == GameAction.EmulatorForAll) gameHasOwnPlayer(game)
         else if (it == GameAction.Continue) rootAvailable && game.key in saveStates
-        else if (it == GameAction.Disc) game.discs.size > 1
+        else if (it == GameAction.Disc) game.discs.size > 1 && versionIndex(game) == 0
+        else if (it == GameAction.Version) game.versions.size > 1
         else it != GameAction.Delete || fileAccess
     }
 
@@ -1275,6 +1302,7 @@ class Nav(private val fx: Effects) {
                     Pad.Left, Pad.Right -> when (actions[menuIndex]) {
                         GameAction.Emulator -> cyclePlayer(o.game, if (p == Pad.Right) 1 else -1)
                         GameAction.Disc -> cycleDisc(o.game, if (p == Pad.Right) 1 else -1)
+                        GameAction.Version -> cycleVersion(o.game, if (p == Pad.Right) 1 else -1)
                         else -> {}
                     }
                     Pad.Confirm -> when (actions[menuIndex]) {
@@ -1282,6 +1310,7 @@ class Nav(private val fx: Effects) {
                         GameAction.Continue -> { overlay = null; fx.sound(Sfx.Select); fx.continueGame(o.game) }
                         GameAction.Emulator -> cyclePlayer(o.game, 1)
                         GameAction.Disc -> cycleDisc(o.game, 1)
+                        GameAction.Version -> cycleVersion(o.game, 1)
                         GameAction.EmulatorForAll -> { fx.sound(Sfx.Select); fx.usePlayerForSystem(o.game); artVersion++; menuIndex = menuIndex.coerceAtMost(gameActions(o.game).lastIndex) }
                         GameAction.Favorite -> {
                             val on = o.game.key !in favorites
