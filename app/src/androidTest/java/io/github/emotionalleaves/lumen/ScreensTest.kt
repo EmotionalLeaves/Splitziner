@@ -161,6 +161,14 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_X)
         assertTrue(act.nav.overlay is Overlay.GameMenu)
         shot("01c-game-options")
+        // Walk to the bottom of the game menu: it must scroll so the focused row stays visible.
+        repeat(15) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+        Thread.sleep(500)
+        var at = -1; var count = 0
+        inst.runOnMainSync { (act.nav.overlay as? Overlay.GameMenu)?.let { at = act.nav.menuIndex; count = act.nav.gameActions(it.game).size } }
+        log("game menu: focus $at of $count rows")
+        assertEquals(count - 1, at)
+        shot("01c2-game-options-bottom")
         key(KeyEvent.KEYCODE_BUTTON_B)
         key(KeyEvent.KEYCODE_BUTTON_A)
         log("launch with no emulator says: ${act.nav.toast}")

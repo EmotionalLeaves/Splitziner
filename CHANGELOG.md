@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.83.1
+- Fixed: the game menu (options button on a game) didn't scroll, so its lower options (Write a note, Mark as finished, Screenshots and clips, Hide and Delete) could sit below the screen where you couldn't see them. It now scrolls to follow your selection. Includes everything from v3.83.0.
+
 ## v3.83.0
 - A game's menu (press the options button on it) now has "Screenshots and clips" when you've captured any, opening Captures with just that game's pictures and clips.
 

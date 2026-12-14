@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -556,9 +557,15 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
         }
         Spacer(Modifier.height(dims.gap * 1.2f))
         nav.artVersion // redraw when the emulator choice changes
-        nav.gameActions(game).forEachIndexed { i, a ->
+        // The list can be taller than the screen: it scrolls, and keeps the focused row in view.
+        val actions = nav.gameActions(game)
+        val requesters = remember(actions) { actions.map { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
+        LaunchedEffect(nav.menuIndex, actions) { requesters.getOrNull(nav.menuIndex)?.bringIntoView() }
+        Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        actions.forEachIndexed { i, a ->
             val f = i == nav.menuIndex && nav.overlay is Overlay.GameMenu
             val click = { nav.menuIndex = i; nav.tap(Pad.Confirm) }
+            Box(Modifier.bringIntoViewRequester(requesters[i])) {
             when (a) {
                 GameAction.Play -> MenuRow(Icons.Rounded.PlayArrow, "Play", f, dims, onClick = click)
                 GameAction.Continue -> MenuRow(Icons.Rounded.History, "Continue from your save", f, dims,
@@ -590,6 +597,8 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
                 GameAction.Delete -> MenuRow(Icons.Rounded.Delete, "Delete game", f, dims, onClick = click)
             }
+            }
+        }
         }
     }
 }
