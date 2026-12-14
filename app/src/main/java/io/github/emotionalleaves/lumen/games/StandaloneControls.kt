@@ -84,6 +84,37 @@ object StandaloneControls {
         return if (changed) out.toString().removeSuffix("\n") else null
     }
 
+    /**
+     * Dolphin's stick dead zone (`Main Stick/Dead Zone` and `C-Stick/Dead Zone`, percent, factory 0; per Dolphin's
+     * InputCommon/ControllerEmu) for the Retroid's own controller sections only. [onlyIfFactory] leaves values
+     * someone set by hand alone (Auto); otherwise the given value is written. Null when nothing changes.
+     */
+    fun dolphinDeadZone(ini: String, percent: Int, onlyIfFactory: Boolean, lumenWrote: Set<String> = emptySet()): String? {
+        val keys = listOf("Main Stick/Dead Zone", "C-Stick/Dead Zone")
+        val value = String.format(java.util.Locale.US, "%.1f", percent.toDouble())
+        val lines = ini.lines().toMutableList()
+        var changed = false
+        var i = 0
+        while (i < lines.size) {
+            if (!lines[i].trim().startsWith("[")) { i++; continue }
+            val end = (i + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("[") } ?: lines.size
+            val device = (i + 1 until end).map { lines[it] }.firstOrNull { it.trim().startsWith("Device") }?.substringAfter('=')?.trim()?.substringAfterLast('/')
+            if (device != null && device in DEVICE_NAME.values) {
+                var insertAt = end
+                for (k in keys) {
+                    val at = (i + 1 until insertAt).firstOrNull { lines[it].substringBefore('=').trim() == k }
+                    val cur = at?.let { lines[it].substringAfter('=').trim().toDoubleOrNull() }
+                    val mayChange = !onlyIfFactory || cur == null || cur == 0.0 || lines.getOrNull(at ?: -1)?.substringAfter('=')?.trim() in lumenWrote
+                    if (!mayChange || (cur != null && kotlin.math.abs(cur - percent) < 0.05)) continue
+                    if (at != null) lines[at] = "$k = $value" else { lines.add(insertAt, "$k = $value"); insertAt++ }
+                    changed = true
+                }
+                i = insertAt
+            } else i = end
+        }
+        return if (changed) lines.joinToString("\n") else null
+    }
+
     /** Dolphin and its Android forks (any package with "dolphin" in it), and where each keeps its controller files. */
     fun isDolphin(pkg: String) = pkg.contains("dolphin", ignoreCase = true)
     fun dolphinIniPaths(pkg: String) = listOf("GCPadNew.ini", "WiimoteNew.ini").flatMap { f ->

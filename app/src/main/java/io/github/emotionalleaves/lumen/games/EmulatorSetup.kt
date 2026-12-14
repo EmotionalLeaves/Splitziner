@@ -288,7 +288,8 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
      * A game's stick settings for PPSSPP (see [StandaloneControls.ppssppStick]); Auto puts PPSSPP's own defaults back
      * only if Lumen changed them before. Root.
      */
-    fun applyStandaloneStick(pkg: String, own: io.github.emotionalleaves.lumen.input.StickSetting): Boolean {
+    fun applyStandaloneStick(pkg: String, own: io.github.emotionalleaves.lumen.input.StickSetting, platform: String? = null): Boolean {
+        if (StandaloneControls.isDolphin(pkg) && Root.available()) return applyDolphinDeadZone(pkg, own, platform)
         if (pkg !in StandaloneControls.PPSSPP_PACKAGES || !Root.available()) return false
         val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
         val isAuto = own.sensitivity == null && own.deadZone == null
@@ -303,6 +304,22 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             tmp.delete()
         }
         if (isAuto) prefs.clearFlag("pspstick_$pkg") else if (wrote) prefs.setFlag("pspstick_$pkg")
+        return wrote
+    }
+
+    /** Dolphin's dead zone for this game: your value, or Auto where Dolphin is still at its factory 0 (root). */
+    private fun applyDolphinDeadZone(pkg: String, own: io.github.emotionalleaves.lumen.input.StickSetting, platform: String?): Boolean {
+        val dz = own.deadZone ?: io.github.emotionalleaves.lumen.input.Stick.auto(platform).second
+        val lumenValues = io.github.emotionalleaves.lumen.input.Stick.DEAD_ZONE.map { String.format(java.util.Locale.US, "%.1f", it.toDouble()) }.toSet()
+        var wrote = false
+        for (path in StandaloneControls.dolphinIniPaths(pkg).filter { it.endsWith("GCPadNew.ini") }) {
+            val ini = Root.run("cat '$path' 2>/dev/null", 5).takeIf { it.ok && it.out.isNotBlank() }?.out ?: continue
+            val fixed = StandaloneControls.dolphinDeadZone(ini, dz, onlyIfFactory = own.deadZone == null, lumenWrote = lumenValues) ?: continue
+            Root.run("am force-stop $pkg", 5)
+            val tmp = File(context.cacheDir, "gcpad.ini").apply { writeText(fixed) }
+            wrote = Root.run("cat '${tmp.absolutePath}' > '$path'", 5).ok || wrote
+            tmp.delete()
+        }
         return wrote
     }
 

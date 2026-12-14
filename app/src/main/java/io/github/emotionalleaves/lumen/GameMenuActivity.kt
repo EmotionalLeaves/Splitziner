@@ -162,7 +162,16 @@ class GameMenuActivity : ComponentActivity() {
         stick = io.github.emotionalleaves.lumen.input.StickSetting.decode(gameKey?.let { Prefs(this).stickFor(it) })
         items = InGame.entries.filter { (!it.raOnly || ra) && (!it.rootOnly || root) }
             // Stick settings for games Lumen can tune them for: RetroArch and PPSSPP.
-            .filter { (it != InGame.StickSensitivity && it != InGame.StickDeadZone) || (gameKey != null && (ra || NowPlaying.pkg(this) in io.github.emotionalleaves.lumen.games.StandaloneControls.PPSSPP_PACKAGES)) }
+            .filter {
+                val pkg = NowPlaying.pkg(this) ?: ""
+                val ppsspp = pkg in io.github.emotionalleaves.lumen.games.StandaloneControls.PPSSPP_PACKAGES
+                val dolphin = io.github.emotionalleaves.lumen.games.StandaloneControls.isDolphin(pkg)
+                when (it) {
+                    InGame.StickSensitivity -> gameKey != null && (ra || ppsspp)
+                    InGame.StickDeadZone -> gameKey != null && (ra || ppsspp || dolphin) // Dolphin has a dead zone but no sensitivity
+                    else -> true
+                }
+            }
         volume = system.volume(); brightness = system.brightness()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {

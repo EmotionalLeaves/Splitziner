@@ -109,4 +109,17 @@ class StandaloneControlsTest {
         assertEquals(melonDefault, StandaloneControls.melonDs(retro, ControllerStyle.Xbox))
         assertNull(StandaloneControls.melonDs(melonDefault.replace(""""keyCode":99""", """"keyCode":102"""), ControllerStyle.Retro))
     }
+
+    @Test fun dolphinDeadZoneOnlyForTheRetroidController() {
+        val ini = "[GCPad1]\nDevice = Android/0/Xbox Wireless Controller\nButtons/A = `Button B`\n[GCPad2]\nDevice = Android/1/Other Pad\n"
+        val auto = StandaloneControls.dolphinDeadZone(ini, 8, onlyIfFactory = true)!!
+        assertTrue(auto.contains("Buttons/A = `Button B`\nMain Stick/Dead Zone = 8.0\nC-Stick/Dead Zone = 8.0\n[GCPad2]"))
+        assertTrue(auto.endsWith("[GCPad2]\nDevice = Android/1/Other Pad\n")) // another pad: untouched
+        assertNull(StandaloneControls.dolphinDeadZone(auto, 8, onlyIfFactory = true))
+        // Auto doesn't override a value set in Dolphin by hand...
+        val hand = auto.replace("Main Stick/Dead Zone = 8.0", "Main Stick/Dead Zone = 25.5")
+        assertTrue(StandaloneControls.dolphinDeadZone(hand, 10, onlyIfFactory = true, lumenWrote = setOf("8.0"))!!.contains("Main Stick/Dead Zone = 25.5"))
+        // ...but the game's own value from the menu does.
+        assertTrue(StandaloneControls.dolphinDeadZone(hand, 4, onlyIfFactory = false)!!.contains("Main Stick/Dead Zone = 4.0"))
+    }
 }

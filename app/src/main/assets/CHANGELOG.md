@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.63.0
+- **Stick dead zone for GameCube games in Dolphin:** the game menu's **Stick dead zone** (press both sticks in) now works in Dolphin too, saved per game, for the Retroid's own controller. Auto gives a small dead zone (8%) that hides stick jitter. It's only filled in where Dolphin is still at its factory setting, so a value you set in Dolphin yourself stays. Dolphin has no sensitivity setting, so only the dead zone shows there. Applies the next time the game starts.
+
 ## v3.62.0
 - **Pictures predownloaded:** Lumen now ships the names of all 324,000 pictures in the libretro art library inside the app, so it matches every ROM to its art without looking anything up. Whenever there's internet, it downloads the box art and screenshots for your whole library in one go (box art first, recently played games first) and keeps them on the device for good, so they're all there offline afterwards.
 - **Settings > Games > Download all pictures now** starts it right away and shows progress, for example "812 of 940 have box art". The art itself is several gigabytes across all systems, too big to put inside the app, so it needs one trip online. Games with no art anywhere keep their drawn covers.

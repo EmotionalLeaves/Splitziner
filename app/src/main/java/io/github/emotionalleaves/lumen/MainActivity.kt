@@ -1166,7 +1166,7 @@ class MainActivity : ComponentActivity(), Effects {
                 setup.writeConfig(player.pkg, io.github.emotionalleaves.lumen.input.Stick.retroArch(sens, dead)); setup.mirrorBios(player.pkg)
             }
             else if (nav.rootAvailable) withContext(Dispatchers.IO) {
-                setup.applyStandaloneStick(player.pkg, io.github.emotionalleaves.lumen.input.StickSetting.decode(prefs.stickFor(game.key)))
+                setup.applyStandaloneStick(player.pkg, io.github.emotionalleaves.lumen.input.StickSetting.decode(prefs.stickFor(game.key)), game.platform)
                 setup.fixStandaloneControls(player.pkg)
             }?.let { launchSteps += "$it\n" }
             mark("RetroArch settings and BIOS")
