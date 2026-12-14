@@ -25,7 +25,8 @@ object MissingGames {
             .toList()
         // A Japan-only name with the same score as a western release is almost always the same game under its
         // Japanese title ("Bio Hazard" and "Resident Evil"): keep the western one.
-        val westernScores = found.filter { !japanOnly(it.first) }.map { it.second }.toHashSet()
+        // The same goes for a game you already have under its western name.
+        val westernScores = (found.filter { !japanOnly(it.first) }.map { it.second } + have.mapNotNull(score)).toHashSet()
         return found.filter { !japanOnly(it.first) || it.second !in westernScores }
             .map { display(it.first) to it.second }
             .distinctBy { Popularity.key(it.first) }

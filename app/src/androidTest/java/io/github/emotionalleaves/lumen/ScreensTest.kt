@@ -129,7 +129,7 @@ class ScreensTest {
         for (i in 0 until 40) { inst.runOnMainSync { missing = act.nav.overlay as? Overlay.Missing }; if (missing != null) break; Thread.sleep(250) }
         log("missing SNES games: ${missing?.games}")
         assertTrue("no well-known SNES games listed", (missing?.games?.size ?: 0) >= 10)
-        assertTrue("a game we have was listed as missing", missing!!.games.none { it.first == "Super Mario World" || it.first.startsWith("The Legend of Zelda - A Link") })
+        assertTrue("a game we have was listed as missing", missing!!.games.none { it.first.startsWith("Super Mario World") || it.first.startsWith("The Legend of Zelda - A Link") })
         shot("01b-missing-snes")
         inst.runOnMainSync { act.nav.overlay = null }
         Thread.sleep(400)

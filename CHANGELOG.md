@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.72.1
+- The "well-known games you don't have" list no longer shows a game you already own under its Japanese title (it listed "Super Mario World - Super Mario Bros. 4" next to an owned Super Mario World). Includes everything from v3.72.0.
+
 ## v3.72.0
 - In Settings → Storage → Game files, press the confirm button on a system to see the 15 best-known games for it that aren't in your library yet, ranked by how many Wikipedia languages have an article on each. It works offline.
 - Japanese releases of games you'd know under a western name (Bio Hazard and Resident Evil, say) are counted once.
