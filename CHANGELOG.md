@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.67.0
+- **Handheld games look like the real screen:** Game Boy, Game Boy Color and Game Boy Advance games in RetroArch now get RetroArch's own LCD grid filter, with the matching colour correction, so they look like the original handheld's screen instead of big blocky pixels on the Retroid's 1080p display. They're added only where you have no screen filter of your own for that core.
+- **Settings > Screen > Handheld screen filters** turns them off. That removes only Lumen's filters; any you set up in RetroArch stay.
+
 ## v3.66.0
 - **Sharper Saturn games:** YabaSanshiro now renders at twice the Saturn's resolution. Set once, only while it's still at the core's default, like the N64, PS1 and Dreamcast settings.
 - The test device now also checks that the built-in picture list opens on the device and matches "Super Mario World" to its art.

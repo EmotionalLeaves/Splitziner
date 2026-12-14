@@ -222,6 +222,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
         SettingRow.RootAccess -> Triple("Root access", if (nav.rootAvailable) "Granted" else "Ask", if (nav.rootAvailable) "Lumen uses it for setup, power, performance, clean-up and silent updates" else "Press to ask again, then tap Grant")
         SettingRow.Cleanup -> Triple("Clean up", "Open", "Remove apps you don't use and clear caches")
         SettingRow.BoxArt -> Triple("Download box art", onOff(s.boxArt), "Free covers and screenshots from the libretro thumbnail library, downloaded while online and kept on the device")
+        SettingRow.LcdFilters -> Triple("Handheld screen filters", onOff(s.lcdFilters), "Game Boy, Game Boy Color and GBA games look like the real LCD screen (RetroArch). Off removes Lumen's filters; your own are kept")
         SettingRow.ArtNow -> Triple(
             "Download all pictures now",
             nav.artProgress?.let { (have, done, all) -> if (done < all) "$done of $all checked" else "$have of $all have box art" } ?: "",

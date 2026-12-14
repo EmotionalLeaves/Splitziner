@@ -40,7 +40,7 @@ enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
     Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.GameMenu, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds, SettingRow.HomeMusic)),
-    Screen("Screen", listOf(SettingRow.Brightness, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
+    Screen("Screen", listOf(SettingRow.Brightness, SettingRow.LcdFilters, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
     Power("Power and performance", listOf(SettingRow.Battery, SettingRow.ChargeLimit, SettingRow.GameBoost, SettingRow.Quiet, SettingRow.HomePerf)),
     Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.Cleanup)),
@@ -171,7 +171,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, LcdFilters, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -553,7 +553,7 @@ class Nav(private val fx: Effects) {
         SettingRow.Layout to "nintendo xbox buttons swap a b", SettingRow.RootAccess to "magisk su superuser",
         SettingRow.Reinstall to "emulators retroarch fix broken", SettingRow.SetupEmus to "emulators retroarch cores bios install",
         SettingRow.LastLaunch to "report log crash error why", SettingRow.Updates to "update version new",
-        SettingRow.Games to "rescan find roms scan", SettingRow.AddFolder to "roms folder sd card", SettingRow.BoxArt to "covers pictures images", SettingRow.ArtNow to "download pictures covers art predownload offline",
+        SettingRow.Games to "rescan find roms scan", SettingRow.AddFolder to "roms folder sd card", SettingRow.BoxArt to "covers pictures images", SettingRow.LcdFilters to "shader filter lcd grid game boy gba screen", SettingRow.ArtNow to "download pictures covers art predownload offline",
         SettingRow.GameMenu to "l3 r3 in game menu save state", SettingRow.Capture to "screenshot record video",
         SettingRow.Cleanup to "storage space uninstall apps", SettingRow.AutoBackup to "saves backup",
     )
@@ -1042,7 +1042,7 @@ class Nav(private val fx: Effects) {
     }
 
     fun isAdjustable(item: SettingItem) = item is SettingItem.Emu ||
-        (item as SettingItem.Row).row in setOf(SettingRow.GameMenu, SettingRow.ChargeLimit, SettingRow.Capture, SettingRow.Quiet, SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.Layout, SettingRow.Sounds, SettingRow.HomeMusic,
+        (item as SettingItem.Row).row in setOf(SettingRow.GameMenu, SettingRow.ChargeLimit, SettingRow.Capture, SettingRow.Quiet, SettingRow.Haptics, SettingRow.Snappy, SettingRow.GameBoost, SettingRow.Volume, SettingRow.Brightness, SettingRow.BoxArt, SettingRow.LcdFilters, SettingRow.Layout, SettingRow.Sounds, SettingRow.HomeMusic,
             SettingRow.Intro, SettingRow.Bars, SettingRow.Combo, SettingRow.HomePerf, SettingRow.AndroidTheme)
 
     fun changeItem(item: SettingItem, dir: Int, pressed: Boolean = false) = when (item) {
@@ -1092,6 +1092,7 @@ class Nav(private val fx: Effects) {
             SettingRow.AddFolder -> { if (pressed) { fx.sound(Sfx.Select); fx.pickRomFolder() }; null }
             SettingRow.Games -> { if (pressed) { fx.sound(Sfx.Select); toast = "Looking for games…"; fx.rescanGames() }; null }
             SettingRow.BoxArt -> s.copy(boxArt = !s.boxArt)
+            SettingRow.LcdFilters -> s.copy(lcdFilters = !s.lcdFilters)
             SettingRow.Handheld -> { if (pressed) { fx.sound(Sfx.Select); fx.openHandheldSettings() }; null }
             SettingRow.EsDe -> { if (pressed && !fileAccess) { fx.sound(Sfx.Select); fx.openAllFilesAccess() }; null }
             SettingRow.SetHome -> { if (pressed) { fx.sound(Sfx.Select); fx.openHomeSettings() }; null }

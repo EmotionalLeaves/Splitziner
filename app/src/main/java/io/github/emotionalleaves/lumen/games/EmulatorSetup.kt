@@ -141,6 +141,19 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             return if (changed) lines.joinToString("\n") + "\n" else null
         }
 
+        /**
+         * LCD screen filters per core (RetroArch shader presets that ship inside RetroArch, found on a real RetroArch
+         * under <shader folder>/shaders_glsl/handheld). Written as RetroArch's automatic core presets
+         * (<config>/<core>/<core>.glslp), only where no preset exists, and marked so Lumen can take them away again.
+         */
+        val LCD_FILTERS = linkedMapOf(
+            "mGBA" to "handheld/lcd-grid-v2-gba-color.glslp",
+            "Gambatte" to "handheld/lcd-grid-v2-gbc-color.glslp",
+            "SameBoy" to "handheld/lcd-grid-v2-gbc-color.glslp",
+        )
+        const val LUMEN_PRESET_MARK = "# Made by Lumen (Settings > Screen > Handheld screen filters)"
+        fun lcdPreset(shaderDir: String, rel: String) = "$LUMEN_PRESET_MARK\n#reference \"$shaderDir/shaders_glsl/$rel\"\n"
+
         /** RetroArch's official Pocket 5 profiles (Retro and Xbox mode), bundled in Lumen's assets/autoconfig. */
         val PAD_PROFILES = listOf("Retroid_Pocket_5.cfg", "Retroid_Pocket_5_Xbox.cfg")
 
@@ -182,6 +195,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val want = configText(existing, safeMode(pkg), controlSettings(style, swap) + tuned + forGame)
         installRunAhead(pkg, existing)
         tuneCores(pkg, existing)
+        lcdFilters(pkg, existing, runCatching { io.github.emotionalleaves.lumen.data.Prefs(context).settings().lcdFilters }.getOrDefault(true))
         // Every tuned key is looked at once: set now, or left alone for good because you'd already changed it.
         fun markTuned() = TUNED.keys.forEach { prefs.setFlag("tuned_${pkg}_$it") }
         if (want.lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) { markTuned(); return true }
@@ -247,6 +261,28 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val set = Regex("""(?m)^rgui_config_directory\s*=\s*"([^"]*)"""").find(config)?.groupValues?.get(1)
         return set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") }?.let { listOf(rootPath(it) to rootPath(it).substringBeforeLast('/')) }
             ?: listOf("/data/media/0/RetroArch/config" to "/data/media/0/RetroArch", rootPath("/storage/emulated/0/Android/data/$pkg/files/config") to rootPath("/storage/emulated/0/Android/data/$pkg"))
+    }
+
+    /**
+     * Adds (or, when turned off, removes) Lumen's LCD screen filters for the handheld cores (see [LCD_FILTERS]).
+     * Never touches a preset that isn't Lumen's. Root.
+     */
+    private fun lcdFilters(pkg: String, config: String, on: Boolean) {
+        val set = Regex("""(?m)^video_shader_dir\s*=\s*"([^"]*)"""").find(config)?.groupValues?.get(1)
+        val shaderDir = set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") } ?: "/data/user/0/$pkg/shaders"
+        for ((dir, base) in raConfigDirs(pkg, config)) {
+            if (!Root.run("[ -d '$base' ]", 5).ok) continue
+            val script = LCD_FILTERS.entries.joinToString("; ") { (core, rel) ->
+                val preset = "$dir/$core/$core.glslp"
+                if (on) {
+                    val body = lcdPreset(shaderDir, rel).replace("'", "'\\''")
+                    // Only if the shader is really there and there's no preset of yours.
+                    "[ -f '$shaderDir/shaders_glsl/$rel' ] && ! ls '$dir/$core/$core'.glslp '$dir/$core/$core'.slangp '$dir/$core/$core'.cgp >/dev/null 2>&1 && " +
+                        "mkdir -p '$dir/$core' && printf '%s' '$body' > '$preset'"
+                } else "grep -q 'Made by Lumen' '$preset' 2>/dev/null && rm -f '$preset'"
+            }
+            Root.run("$script; o=\$(stat -c %u:%g '$base' 2>/dev/null) && chown -R \$o '$dir' 2>/dev/null; chmod -R a+rX '$dir' 2>/dev/null; true", 15)
+        }
     }
 
     /** Applies [CORE_TUNING] to each core's options file, once per option (root). */

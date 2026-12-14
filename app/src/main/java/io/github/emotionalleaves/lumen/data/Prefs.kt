@@ -27,6 +27,8 @@ data class Settings(
     val homePerf: PerfMode = PerfMode.Default,
     val profileName: String = "Player 1",
     val boxArt: Boolean = true,
+    /** RetroArch screen filters that look like the real handheld's LCD, for Game Boy, Game Boy Color and GBA. */
+    val lcdFilters: Boolean = true,
     val haptics: Boolean = true,
     val snappy: Boolean = true,
     val gameBoost: Boolean = true,
@@ -51,6 +53,7 @@ class Prefs(context: Context) {
         homePerf = runCatching { PerfMode.valueOf(sp.getString("homePerf", "Default")!!) }.getOrDefault(PerfMode.Default),
         profileName = sp.getString("profile", "Player 1")!!,
         boxArt = sp.getBoolean("boxArt", true),
+        lcdFilters = sp.getBoolean("lcdFilters", true),
         haptics = sp.getBoolean("haptics", true),
         snappy = sp.getBoolean("snappy", true),
         gameBoost = sp.getBoolean("gameBoost", true),
@@ -72,6 +75,7 @@ class Prefs(context: Context) {
             .putString("homePerf", s.homePerf.name)
             .putString("profile", s.profileName)
             .putBoolean("boxArt", s.boxArt)
+            .putBoolean("lcdFilters", s.lcdFilters)
             .putBoolean("haptics", s.haptics)
             .putBoolean("snappy", s.snappy)
             .putBoolean("gameBoost", s.gameBoost)

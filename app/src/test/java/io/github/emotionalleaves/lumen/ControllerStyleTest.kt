@@ -96,4 +96,10 @@ class ControllerStyleTest {
         val dc = EmulatorSetup.CORE_TUNING.getValue("Flycast")
         assertTrue(EmulatorSetup.tuneOptions("reicast_internal_resolution = \"640x480\"\n", dc, emptySet())!!.contains("1280x960"))
     }
+
+    @Test fun lcdPresetsReferenceRetroArchsOwnShaders() {
+        val p = EmulatorSetup.lcdPreset("/data/user/0/com.retroarch/shaders", EmulatorSetup.LCD_FILTERS.getValue("mGBA"))
+        assertTrue(p.startsWith(EmulatorSetup.LUMEN_PRESET_MARK))
+        assertTrue(p.contains("#reference \"/data/user/0/com.retroarch/shaders/shaders_glsl/handheld/lcd-grid-v2-gba-color.glslp\""))
+    }
 }
