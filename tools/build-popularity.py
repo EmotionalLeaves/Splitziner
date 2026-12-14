@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds app/src/main/assets/popularity.tsv.gz: how well known each game is, for Lumen's "Most popular" sort.
+"""Builds app/src/main/assets/popularity.dat: how well known each game is, for Lumen's "Most popular" sort.
 
 Score = the number of Wikipedia language editions with an article about the game (Wikidata sitelinks), a common
 popularity measure. Data from Wikidata (CC0). Usage: python3 tools/build-popularity.py [raw.json] [steam.json]
@@ -109,7 +109,7 @@ if __name__ == "__main__":
         raw, steam = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
     else:
         raw, steam = pull()
-    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "assets", "popularity.tsv.gz")
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "assets", "popularity.dat")
     table, n = build(raw, steam, out)
     print(n, "rows,", os.path.getsize(out) // 1024, "KB")
     for title, pid in [("Super Mario World (USA)", "snes"), ("Pokemon - Fire Red Version (USA, Europe)", "gba"),

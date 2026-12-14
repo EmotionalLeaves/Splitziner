@@ -13,7 +13,7 @@ import java.io.File
 class PopularityTest {
     companion object {
         @BeforeClass @JvmStatic fun load() {
-            val f = listOf("src/main/assets/popularity.tsv.gz", "app/src/main/assets/popularity.tsv.gz").map(::File).first { it.isFile }
+            val f = listOf("src/main/assets/popularity.dat", "app/src/main/assets/popularity.dat").map(::File).first { it.isFile }
             f.inputStream().use { Popularity.load(it) }
         }
     }

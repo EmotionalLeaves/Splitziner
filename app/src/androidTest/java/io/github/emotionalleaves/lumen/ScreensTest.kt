@@ -115,6 +115,7 @@ class ScreensTest {
             log("popularity: loaded=${io.github.emotionalleaves.lumen.games.Popularity.loaded} ready=${act.nav.popularityReady} " +
                 act.nav.games.joinToString { "${it.title}=${io.github.emotionalleaves.lumen.games.Popularity.score(it)}/${act.nav.badgeFor(it)}" })
         }
+        assertTrue("the popularity table didn't load on the device", io.github.emotionalleaves.lumen.games.Popularity.loaded)
         shot("01a-home-games")
         key(KeyEvent.KEYCODE_BUTTON_X)
         assertTrue(act.nav.overlay is Overlay.GameMenu)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds app/src/main/assets/art-index.tsv.gz: the name of every picture in the libretro thumbnail library for
+"""Builds app/src/main/assets/art-index.dat: the name of every picture in the libretro thumbnail library for
 the systems Lumen knows, so the app can match loosely named ROMs to art without going online to list them.
 
 Reads only the file names from each libretro-thumbnails/<System> repository (git, trees only, no images).
@@ -38,7 +38,7 @@ for system in systems:
 data = ("# Picture names in the libretro thumbnail library (github.com/libretro-thumbnails), by system.\n"
         "# Built by tools/build-art-index.py. Columns: system, picture name, kinds (B box art, S screenshot).\n"
         + "\n".join(rows) + "\n").encode()
-out = os.path.join(ROOT, "app/src/main/assets/art-index.tsv.gz")
+out = os.path.join(ROOT, "app/src/main/assets/art-index.dat")
 with gzip.GzipFile(out, "wb", 9, mtime=0) as f:
     f.write(data)
 print(len(rows), "pictures,", os.path.getsize(out) // 1024, "KB")

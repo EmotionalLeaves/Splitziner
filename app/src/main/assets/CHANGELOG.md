@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.65.1
+- **Fix: the Most popular sort, Top picks and the built-in picture list didn't work on the device.** Android's packaging quietly unpacked and renamed the two data files inside the app, so Lumen couldn't open them. The popularity sort fell back to plain name order, no game was ever a Top pick, and art matching went online instead of using the built-in list. The files now keep their names, the app is about 20 MB smaller, and the test device now checks that the table really loads. Includes everything from v3.65.0.
+
 ## v3.65.0
 - **Sharper Dreamcast games:** Flycast now renders at twice the Dreamcast's resolution (1280x960). Like the N64 and PS1 settings, it's set once and only while it's still at the core's default.
 - Fix: Top picks and the Most popular sort could stay missing until something else changed on screen, because the popularity table loads in the background when Lumen starts. They now show as soon as it's ready.

@@ -122,7 +122,7 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
     }
     private val indexes = HashMap<String, Map<String, String>>()
 
-    /** Opens Lumen's bundled picture list (assets/art-index.tsv.gz), set by the app. */
+    /** Opens Lumen's bundled picture list (assets/art-index.dat), set by the app. */
     var bundledIndexFile: (() -> java.io.InputStream)? = null
 
     /** One system's picture names of one kind from the bundled list; null when the list doesn't have the system. */

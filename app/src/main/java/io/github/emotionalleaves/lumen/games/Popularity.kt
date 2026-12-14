@@ -7,7 +7,7 @@ import java.util.zip.GZIPInputStream
 /**
  * How well known each game is, for the "Most popular" sort: the number of Wikipedia language editions with an
  * article about it (a common popularity measure). The table is built from Wikidata (CC0) by
- * tools/build-popularity.py and shipped in assets/popularity.tsv.gz, so it works offline.
+ * tools/build-popularity.py and shipped in assets/popularity.dat, so it works offline.
  *
  * Rows are `platform<TAB>name key<TAB>score`; Steam games use their app id as the key.
  */

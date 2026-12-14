@@ -690,7 +690,7 @@ class NavTest {
     }
 
     @Test fun homeSuggestsWellKnownGamesYouHaventPlayed() {
-        val f = listOf("src/main/assets/popularity.tsv.gz", "app/src/main/assets/popularity.tsv.gz").map { java.io.File(it) }.first { it.isFile }
+        val f = listOf("src/main/assets/popularity.dat", "app/src/main/assets/popularity.dat").map { java.io.File(it) }.first { it.isFile }
         f.inputStream().use { io.github.emotionalleaves.lumen.games.Popularity.load(it) }
         nav.popularityReady = true
         val hack = g("Pokemon Unbound", "gba"); val famous = g("Super Mario World", "snes"); val played = g("Golden Sun", "gba")

@@ -36,7 +36,7 @@ class ArtMatchTest {
     }
 
     @Test fun bundledPictureListMatchesRomsOffline() {
-        val f = listOf("src/main/assets/art-index.tsv.gz", "app/src/main/assets/art-index.tsv.gz").map { java.io.File(it) }.first { it.isFile }
+        val f = listOf("src/main/assets/art-index.dat", "app/src/main/assets/art-index.dat").map { java.io.File(it) }.first { it.isFile }
         fun names(system: String, kind: Char) = java.util.zip.GZIPInputStream(f.inputStream()).bufferedReader().useLines { l ->
             l.filter { it.startsWith("$system\t") }.map { it.split('\t') }.filter { kind in it[2] }.map { it[1] }.toList()
         }
