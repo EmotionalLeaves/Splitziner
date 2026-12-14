@@ -53,7 +53,10 @@ sealed interface SettingItem {
     data class Emu(val platform: String) : SettingItem
 }
 
-enum class KbPurpose { WifiPassword, ProfileName }
+enum class KbPurpose { WifiPassword, ProfileName, GameNote }
+
+/** Longest game note: a line or two, enough for "where I left off" without becoming a diary. */
+const val NOTE_MAX = 120
 enum class Sfx { Move, Select, Back, Open }
 enum class PowerAction(val label: String, val question: String) {
     Sleep("Sleep", "Put the device to sleep?"),
@@ -166,7 +169,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -195,7 +198,7 @@ sealed interface Overlay {
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
     data class Report(val text: String) : Overlay
     data class LaunchFailed(val game: Game, val player: String, val hint: String) : Overlay
-    data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null) : Overlay
+    data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null, val game: Game? = null) : Overlay
     data class Confirm(val action: PowerAction) : Overlay
 }
 
@@ -242,6 +245,8 @@ interface Effects {
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
+    /** Saves your notes on games ("stuck at the third gym"). */
+    fun notesChanged(notes: Map<String, String>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
     fun findMissing(platform: String, name: String) {}
     fun discChoiceChanged(choice: Map<String, Int>) {}
@@ -344,6 +349,8 @@ class Nav(private val fx: Effects) {
     var nowPlaying by mutableStateOf<String?>(null)
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())
+    /** Your own note on a game, by game key: where you left off, a code, what to do next. */
+    var notes by mutableStateOf<Map<String, String>>(emptyMap())
     /** Device monitor readings, oldest first (about the last minute). */
     /** How battery care controls charging on this device: "threshold", a control file name, "none", or null if not started. */
     var batteryCare by mutableStateOf<String?>(null)
@@ -734,6 +741,7 @@ class Nav(private val fx: Effects) {
     fun gameInfo(game: Game, now: Long = System.currentTimeMillis()): List<Pair<String, String>> = buildList {
         val pc = io.github.emotionalleaves.lumen.games.PcGames.isPc(game)
         add("System" to systemName(game))
+        notes[game.key]?.let { add("Your note" to it) }
         seriesOf(game)?.let { s -> add("Series" to "$s  ·  ${seriesGames(s).size} in your library") }
         if (pc) add("Runs in" to "GameNative" + if (game.region != null) "  ·  not downloaded yet" else "")
         else {
@@ -1194,7 +1202,7 @@ class Nav(private val fx: Effects) {
             is Overlay.Report -> {}
             is Overlay.Missing -> {}
             is Overlay.LaunchFailed -> menuIndex = 0
-            is Overlay.Keys -> keyboard.reset(if (o.purpose == KbPurpose.ProfileName) settings.profileName else "")
+            is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
         }
         overlay = o
@@ -1319,6 +1327,12 @@ class Nav(private val fx: Effects) {
                     when (o.purpose) {
                         KbPurpose.WifiPassword -> o.wifi?.let { toast = "Connecting to ${it.ssid}…"; fx.connectWifi(it, keyboard.text) }
                         KbPurpose.ProfileName -> keyboard.text.trim().takeIf { it.isNotEmpty() }?.let { settings = settings.copy(profileName = it.take(20)); fx.settingsChanged(settings) }
+                        KbPurpose.GameNote -> o.game?.let { g ->
+                            val text = keyboard.text.trim().take(NOTE_MAX)
+                            notes = if (text.isEmpty()) notes - g.key else notes + (g.key to text)
+                            fx.notesChanged(notes)
+                            toast = if (text.isEmpty()) "Note removed" else "Note saved. It shows on Home when you pick this game."
+                        }
                     }
                 }
                 Keyboard.Result.Cancel -> { overlay = null; fx.sound(Sfx.Back) }
@@ -1362,6 +1376,7 @@ class Nav(private val fx: Effects) {
                         }
                         GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
+                        GameAction.Note -> openOverlay(Overlay.Keys(KbPurpose.GameNote, game = o.game))
                         GameAction.Missing -> { fx.sound(Sfx.Select); overlay = null; fx.findMissing(o.game.platform, systemName(o.game)) }
                         GameAction.Series -> seriesOf(o.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == o.game.key }.coerceAtLeast(0) }
                         GameAction.Hide -> {

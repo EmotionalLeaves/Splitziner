@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playTime = prefs.playTime()
         nav.playLog = prefs.playLog()
         nav.favorites = prefs.favorites()
+        nav.notes = prefs.notes()
         nav.discChoice = prefs.discChoice()
         nav.versionChoice = prefs.versionChoice()
         // The popularity table for the "Most popular" sort ships in the app (works offline).
@@ -442,6 +443,7 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
+    override fun notesChanged(notes: Map<String, String>) = prefs.setNotes(notes)
     override fun discChoiceChanged(choice: Map<String, Int>) = prefs.setDiscChoice(choice)
     override fun versionChoiceChanged(choice: Map<String, Int>) = prefs.setVersionChoice(choice)
     override fun sortChanged(mode: io.github.emotionalleaves.lumen.ui.SortMode) { prefs.sortMode = mode.name }

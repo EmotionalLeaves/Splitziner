@@ -97,6 +97,8 @@ class FakeFx : Effects {
     override fun openCloud(pkg: String) {}
     override fun sortLooseGames() {}
     override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
+    var savedNotes: Map<String, String>? = null
+    override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
     override fun lastLaunchReport() = ""
     var backedUp = 0
     val restored = mutableListOf<String>()
@@ -320,6 +322,27 @@ class NavTest {
         assertEquals("All Zelda games", nav.hubCards(io.github.emotionalleaves.lumen.ui.HomeItem.GameTile(zelda[1])).first())
         assertEquals(null, nav.seriesCard(nav.games.last()))
         assertTrue(nav.gameInfo(poke[0]).any { it.first == "Series" && it.second.startsWith("Pokémon  ·  4") })
+    }
+
+    @Test fun gameNotesAreWrittenShownAndRemoved() {
+        val game = g("Pokemon Emerald", "gba")
+        nav.games = listOf(game)
+        nav.overlay = Overlay.GameMenu(game); nav.menuIndex = nav.gameActions(game).indexOf(GameAction.Note)
+        keys(Pad.Confirm)
+        val kb = nav.overlay as io.github.emotionalleaves.lumen.ui.Overlay.Keys
+        assertEquals(io.github.emotionalleaves.lumen.ui.KbPurpose.GameNote, kb.purpose)
+        nav.keyboard.reset("  Beat gym 3, go to Lilycove  ")
+        keys(Pad.Menu) // Start finishes
+        assertEquals(mapOf(game.key to "Beat gym 3, go to Lilycove"), nav.notes)
+        assertEquals(mapOf(game.key to "Beat gym 3, go to Lilycove"), fx.savedNotes)
+        assertTrue(nav.gameInfo(game).contains("Your note" to "Beat gym 3, go to Lilycove"))
+        // Editing starts from the old text; clearing it removes the note.
+        nav.overlay = Overlay.GameMenu(game); nav.menuIndex = nav.gameActions(game).indexOf(GameAction.Note)
+        keys(Pad.Confirm)
+        assertEquals("Beat gym 3, go to Lilycove", nav.keyboard.text)
+        nav.keyboard.reset("")
+        keys(Pad.Menu)
+        assertTrue(nav.notes.isEmpty())
     }
 
     @Test fun libraryHasATabPerSystem() {

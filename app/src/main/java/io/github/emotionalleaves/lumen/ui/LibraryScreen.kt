@@ -157,7 +157,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                 xGlyph() to "Options",
                 yGlyph() to "Search",
                 backGlyph(nav.settings.nintendoLayout) to "Back",
-                "L1 R1" to if (nav.games.isNotEmpty()) "System" else "Filter",
+                "L1 R1" to if (nav.games.isNotEmpty()) "Tabs" else "Filter",
                 *(if (nav.libraryItems().any { it is LibItem.G }) arrayOf("L2 R2" to "Letter") else emptyArray()),
                 *(if (nav.libTab is LibTab.Games || nav.libTab == LibTab.Favorites) arrayOf("Select" to "Sort: ${nav.sortMode.label}") else emptyArray()),
             ),

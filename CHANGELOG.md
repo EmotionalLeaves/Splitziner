@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.74.0
+- Write a note on any game, like where you left off, a password or what to do next. Press the options button on a game and choose "Write a note". The note shows under the game's name on Home and in Game info, so you can pick up right where you stopped.
+- The Library's button hint now says L1 R1 "Tabs", since the tabs include series as well as systems.
+
 ## v3.73.0
 - Every game's menu (press the options button on it) now has "<system> games you don't have", so you can see the best-known games still missing for that system straight from the Library or Home.
 

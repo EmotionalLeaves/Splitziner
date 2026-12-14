@@ -177,6 +177,9 @@ class Prefs(context: Context) {
     fun versionChoice(): Map<String, Int> = readMap("versionChoice") { it.toString().toIntOrNull() ?: 0 }
     fun setVersionChoice(m: Map<String, Int>) = writeMap("versionChoice", m.filterValues { it > 0 })
 
+    fun notes(): Map<String, String> = readMap("notes") { it.toString() }
+    fun setNotes(notes: Map<String, String>) = writeMap("notes", notes)
+
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 

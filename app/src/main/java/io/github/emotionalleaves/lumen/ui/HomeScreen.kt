@@ -250,6 +250,10 @@ private fun Details(nav: Nav, item: HomeItem?, dims: Dims) {
             )
             Spacer(Modifier.height(4.dp))
             Text(subtitle(nav, shown), color = InkSoft, fontSize = dims.sp(0.037f), maxLines = 1)
+            (shown as? HomeItem.GameTile)?.let { nav.notes[it.game.key] }?.let { note ->
+                Spacer(Modifier.height(2.dp))
+                Text("✎  $note", color = Ink, fontSize = dims.sp(0.034f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
             Spacer(Modifier.height(dims.h * 0.04f))
             Row(horizontalArrangement = Arrangement.spacedBy(dims.gap), verticalAlignment = Alignment.CenterVertically) {
                 val actions = nav.zone == Zone.Actions && nav.overlay == null
