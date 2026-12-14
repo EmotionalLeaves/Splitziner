@@ -152,6 +152,21 @@ class RootedLaunchTest {
             assertTrue("Continue didn't load the save state", Regex("(?i)loading state|loaded state").containsMatchIn(loaded))
             log("save picture (after continue): " + (act.nav.saveShots[game.key] ?: "none") + "  state: " + act.nav.saveStates[game.key] +
                 "  files: " + Root.run("find /data/media/0/Android/data/com.retroarch.aarch64/files /data/media/0/Android/data/com.retroarch/files /data/media/0/RetroArch /sdcard/ROMs -name '*.state*' 2>/dev/null; true", 15).out.replace('\n', ' ').take(500))
+            // The full rooted in-game menu is taller than the screen: walking to the bottom must keep the focus visible,
+            // and "Mark as finished" must be there and work.
+            ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Thread.sleep(2000)
+            repeat(13) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
+            Thread.sleep(600)
+            shot("43-rooted-menu-lower")
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A) // row 13 (from 0): Resume, 6 RetroArch rows, Performance, 2 stick rows, Volume, Brightness, Screenshot, then this
+            Thread.sleep(800)
+            shot("44-rooted-menu-finished")
+            val done = io.github.emotionalleaves.lumen.data.Prefs(ctx).finished()
+            log("finished after in-game menu: $done (game ${game.key})")
+            assertTrue("Mark as finished from the in-game menu didn't save", game.key in done)
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B)
+            Thread.sleep(800)
         } finally {
             Root.su = "su"
         }
