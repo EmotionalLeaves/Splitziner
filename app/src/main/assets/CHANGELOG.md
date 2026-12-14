@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.66.0
+- **Sharper Saturn games:** YabaSanshiro now renders at twice the Saturn's resolution. Set once, only while it's still at the core's default, like the N64, PS1 and Dreamcast settings.
+- The test device now also checks that the built-in picture list opens on the device and matches "Super Mario World" to its art.
+
 ## v3.65.1
 - **Fix: the Most popular sort, Top picks and the built-in picture list didn't work on the device.** Android's packaging quietly unpacked and renamed the two data files inside the app, so Lumen couldn't open them. The popularity sort fell back to plain name order, no game was ever a Top pick, and art matching went online instead of using the built-in list. The files now keep their names, the app is about 20 MB smaller, and the test device now checks that the table really loads. Includes everything from v3.65.0.
 

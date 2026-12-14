@@ -116,6 +116,13 @@ class ScreensTest {
                 act.nav.games.joinToString { "${it.title}=${io.github.emotionalleaves.lumen.games.Popularity.score(it)}/${act.nav.badgeFor(it)}" })
         }
         assertTrue("the popularity table didn't load on the device", io.github.emotionalleaves.lumen.games.Popularity.loaded)
+        // The built-in picture list must open on the device too (packaging once renamed it) and resolve a loose name.
+        val pictures = java.util.zip.GZIPInputStream(act.assets.open("art-index.dat")).bufferedReader().useLines { l ->
+            l.filter { it.startsWith("Nintendo - Super Nintendo Entertainment System\t") }.map { it.split('\t')[1] }.toList()
+        }
+        val resolved = io.github.emotionalleaves.lumen.games.ArtStore.bestMatch(pictures, listOf("Super Mario World"))
+        log("picture list on device: ${pictures.size} SNES names; 'Super Mario World' -> $resolved")
+        assertEquals("Super Mario World (USA)", resolved)
         shot("01a-home-games")
         key(KeyEvent.KEYCODE_BUTTON_X)
         assertTrue(act.nav.overlay is Overlay.GameMenu)

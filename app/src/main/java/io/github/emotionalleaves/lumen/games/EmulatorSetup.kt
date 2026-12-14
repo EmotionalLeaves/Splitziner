@@ -124,6 +124,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
             "Mupen64Plus-Next" to mapOf("mupen64plus-43screensize" to ("640x480" to "1280x960")), // N64 at twice its resolution
             "PCSX-ReARMed" to mapOf("pcsx_rearmed_neon_enhancement_enable" to ("disabled" to "enabled")), // PS1 3D at twice its resolution
             "Flycast" to mapOf("reicast_internal_resolution" to ("640x480" to "1280x960")), // Dreamcast at twice its resolution
+            "YabaSanshiro" to mapOf("yabasanshiro_resolution_mode" to ("original" to "2x")), // Saturn at twice its resolution
         )
 
         /** A core options file (`key = "value"` lines) with the tuning applied where still at the default; null if unchanged. */
