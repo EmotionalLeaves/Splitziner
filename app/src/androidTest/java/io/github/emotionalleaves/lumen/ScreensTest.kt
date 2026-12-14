@@ -310,6 +310,7 @@ class ScreensTest {
         Thread.sleep(700)
         log("search: $resultCount results, focus at ${act.nav.searchIndex}")
         shot("16c-search-scrolled")
+        inst.runOnMainSync { act.nav.searchInResults = false } // back on the keyboard, where Back leaves Search
         key(KeyEvent.KEYCODE_BACK)
         key(KeyEvent.KEYCODE_DPAD_UP)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
