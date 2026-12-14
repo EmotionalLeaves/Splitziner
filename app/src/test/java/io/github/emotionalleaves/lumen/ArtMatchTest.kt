@@ -34,4 +34,22 @@ class ArtMatchTest {
         assertEquals(listOf("Named_Boxarts", "Yoshi's Island \"Deluxe\" (USA).png", "Pokémon (USA).png"), e.map { it.first })
         assertEquals("0123456789abcdef0123456789abcdef01234567", e[0].second)
     }
+
+    @Test fun bundledPictureListMatchesRomsOffline() {
+        val f = listOf("src/main/assets/art-index.tsv.gz", "app/src/main/assets/art-index.tsv.gz").map { java.io.File(it) }.first { it.isFile }
+        fun names(system: String, kind: Char) = java.util.zip.GZIPInputStream(f.inputStream()).bufferedReader().useLines { l ->
+            l.filter { it.startsWith("$system\t") }.map { it.split('\t') }.filter { kind in it[2] }.map { it[1] }.toList()
+        }
+        val t0 = System.nanoTime()
+        val nes = ArtStore.matchTable(names("Nintendo - Nintendo Entertainment System", 'B'))
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("indexing NES pictures took $ms ms", ms < 5000)
+        assertEquals("Super Mario Bros. 3 (USA)", nes[io.github.emotionalleaves.lumen.games.Popularity.key("Super Mario Bros 3")])
+        val gba = ArtStore.matchTable(names("Nintendo - Game Boy Advance", 'B'))
+        assertTrue(gba[io.github.emotionalleaves.lumen.games.Popularity.key("Pokemon - Emerald Version")]!!.startsWith("Pokemon - Emerald Version (USA"))
+        assertTrue(names("Sony - PlayStation", 'S').size > 1000) // screenshots too
+    }
+
+    private fun assertTrue(m: String, b: Boolean) = org.junit.Assert.assertTrue(m, b)
+    private fun assertTrue(b: Boolean) = org.junit.Assert.assertTrue(b)
 }

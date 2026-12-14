@@ -459,7 +459,7 @@ class MainActivity : ComponentActivity(), Effects {
                 val newlyInstalled = pc.count { g -> g.region == null && old.any { it.path == g.path && it.region != null } }
                 nav.games = (others + pc).sortedBy { it.title.lowercase() }
                 if (newlyInstalled > 0) nav.toast = "$newlyInstalled PC game${if (newlyInstalled == 1) "" else "s"} ready to play"
-                prefetchArt(pc)
+                prefetchArt(nav.games)
             }
         }
     }
@@ -994,14 +994,32 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     /** Downloads box art to disk in the background (recently played and newest first). Nothing is decoded until shown. */
-    private fun prefetchArt(found: List<Game>) {
+    /**
+     * Downloads the pictures for the whole library while there's internet, so they're on the device for good:
+     * box art for every game first (recently played first), then screenshots. Pictures already there are skipped,
+     * so running it again only fetches what's missing. Progress shows in Settings.
+     */
+    private fun prefetchArt(found: List<Game>, announce: Boolean = false) {
         prefetchJob?.cancel()
-        if (found.isEmpty()) return
+        if (found.isEmpty() || !nav.settings.boxArt) return
         val order = found.sortedWith(compareByDescending<Game> { nav.lastUsed[it.key] ?: 0L }.thenByDescending { it.added })
         prefetchJob = lifecycleScope.launch(Dispatchers.IO) {
-            for (g in order) { if (!isActive) break; library.art.ensure(g, library.platforms[g.platform], ArtKind.Box) }
+            if (!library.art.online()) { if (announce) withContext(Dispatchers.Main) { nav.toast = "Connect to the internet to download pictures" }; return@launch }
+            var have = 0
+            for ((i, g) in order.withIndex()) {
+                if (!isActive) return@launch
+                if (library.art.ensure(g, library.platforms[g.platform], ArtKind.Box)) have++
+                if (i % 10 == 9 || i == order.lastIndex) { val h = have; val n = i + 1; withContext(Dispatchers.Main) { nav.artProgress = Triple(h, n, order.size) } }
+            }
+            for (g in order) { if (!isActive) return@launch; library.art.ensure(g, library.platforms[g.platform], ArtKind.Snap) }
+            withContext(Dispatchers.Main) {
+                nav.artProgress = Triple(have, order.size, order.size)
+                if (announce) nav.toast = "Pictures ready: $have of ${order.size} games have box art. The rest get drawn covers."
+            }
         }
     }
+
+    override fun downloadAllArt() = prefetchArt(nav.games, announce = true)
 
     private val artOrder = ArrayDeque<String>()
 

@@ -15,6 +15,8 @@ class GameLibrary(private val context: Context) {
     val art = ArtStore(File(context.filesDir, "art"), { esdeMediaDirs() }).apply {
         thumbnailRoots = { storageRoots().flatMap { listOf(File(it, "RetroArch/thumbnails"), File(it, "retroarch/thumbnails")) }.filter { it.isDirectory } + raThumbMirror() }
         online = { this@GameLibrary.online() }
+        // The libretro library's picture names ship inside Lumen, so matching needs no lookups.
+        bundledIndexFile = { context.assets.open("art-index.tsv.gz") }
     }
 
     /** RetroArch's own thumbnails folder sits in its hidden Android/data; with root, Lumen keeps a readable copy. */

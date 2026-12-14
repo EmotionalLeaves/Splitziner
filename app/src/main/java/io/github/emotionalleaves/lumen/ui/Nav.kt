@@ -36,7 +36,7 @@ enum class SortMode(val label: String) { Name("Name"), Recent("Recently played")
 
 /** Settings sections, in the order shown down the left side. */
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
-    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.Reinstall, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.EsDe)),
+    Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.Reinstall, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.ArtNow, SettingRow.EsDe)),
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
     Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.GameMenu, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds, SettingRow.HomeMusic)),
@@ -171,7 +171,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -238,6 +238,7 @@ interface Effects {
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
     fun discChoiceChanged(choice: Map<String, Int>) {}
+    fun downloadAllArt() {}
     fun sortChanged(mode: SortMode) {}
     fun whatsNew(all: Boolean): List<Pair<String, String>>
     fun lastLaunchReport(): String
@@ -353,6 +354,8 @@ class Nav(private val fx: Effects) {
     /** One line under the game on the launch card: what's starting it, or that it picks up from your save. */
     var launchNote by mutableStateOf<String?>(null)
     var launchTip by mutableStateOf<String?>(null)
+    /** Picture download progress: (games with box art, games checked, games in all), or null before the first run. */
+    var artProgress by mutableStateOf<Triple<Int, Int, Int>?>(null)
     /** The Retroid's controller style right now (Xbox or Retro), shown in Settings. */
     var controllerStyle by mutableStateOf(io.github.emotionalleaves.lumen.input.ButtonLabels.style)
     var captures by mutableStateOf<List<String>>(emptyList())
@@ -534,7 +537,7 @@ class Nav(private val fx: Effects) {
         SettingRow.Layout to "nintendo xbox buttons swap a b", SettingRow.RootAccess to "magisk su superuser",
         SettingRow.Reinstall to "emulators retroarch fix broken", SettingRow.SetupEmus to "emulators retroarch cores bios install",
         SettingRow.LastLaunch to "report log crash error why", SettingRow.Updates to "update version new",
-        SettingRow.Games to "rescan find roms scan", SettingRow.AddFolder to "roms folder sd card", SettingRow.BoxArt to "covers pictures images",
+        SettingRow.Games to "rescan find roms scan", SettingRow.AddFolder to "roms folder sd card", SettingRow.BoxArt to "covers pictures images", SettingRow.ArtNow to "download pictures covers art predownload offline",
         SettingRow.GameMenu to "l3 r3 in game menu save state", SettingRow.Capture to "screenshot record video",
         SettingRow.Cleanup to "storage space uninstall apps", SettingRow.AutoBackup to "saves backup",
     )
@@ -1066,6 +1069,7 @@ class Nav(private val fx: Effects) {
             SettingRow.Quiet -> if (rootAvailable) s.copy(quietGames = !s.quietGames) else { toast = "Needs root"; null }
             SettingRow.Snappy -> if (rootAvailable) s.copy(snappy = !s.snappy) else { toast = "Needs root"; null }
             SettingRow.GameBoost -> if (rootAvailable) s.copy(gameBoost = !s.gameBoost) else { toast = "Needs root"; null }
+            SettingRow.ArtNow -> { if (pressed) { fx.sound(Sfx.Select); toast = "Downloading pictures for every game…"; fx.downloadAllArt() }; null }
             SettingRow.SetupEmus -> { if (pressed) { if (setupStatus != null) toast = setupStatus else { fx.sound(Sfx.Select); fx.setUpEmulators(null) } }; null }
             SettingRow.Reinstall -> { if (pressed) { if (!rootAvailable) toast = "Needs root" else if (setupStatus != null) toast = setupStatus else openOverlay(Overlay.ReinstallConfirm) }; null }
             SettingRow.LastLaunch -> { if (pressed) fx.lastLaunchReport().takeIf { it.isNotBlank() }?.let { openOverlay(Overlay.Report(it)) } ?: run { toast = "No launch report yet" }; null }

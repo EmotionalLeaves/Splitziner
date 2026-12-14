@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.62.0
+- **Pictures predownloaded:** Lumen now ships the names of all 324,000 pictures in the libretro art library inside the app, so it matches every ROM to its art without looking anything up. Whenever there's internet, it downloads the box art and screenshots for your whole library in one go (box art first, recently played games first) and keeps them on the device for good, so they're all there offline afterwards.
+- **Settings > Games > Download all pictures now** starts it right away and shows progress, for example "812 of 940 have box art". The art itself is several gigabytes across all systems, too big to put inside the app, so it needs one trip online. Games with no art anywhere keep their drawn covers.
+- Fix: refreshing your Steam library cut the picture download short. Games that found no art before get another try with the new matching.
+
 ## v3.61.0
 - **Sharper N64 and PlayStation games:** N64 games now render at twice their resolution (1280x960 instead of 640x480), and PS1 games get RetroArch's "Enhanced Resolution" (double resolution for 3D). The Retroid's chip runs both at full speed. Each option is set once, and only while it's still at the core's default, so a setting you picked yourself is kept.
 

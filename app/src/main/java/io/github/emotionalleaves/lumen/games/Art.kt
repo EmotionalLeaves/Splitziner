@@ -65,7 +65,7 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
         val dir = File(cacheRoot, "${game.platform}/${kind.name}").apply { mkdirs() }
         val hit = File(dir, safe(game.setName) + ".png")
         if (hit.isFile && hit.length() > 0) return hit
-        val miss = File(dir, safe(game.setName) + ".miss2") // ".miss" files from before the GitHub mirror are ignored
+        val miss = File(dir, safe(game.setName) + ".miss3") // older ".miss" notes (made before the bundled picture list) are ignored
         if (miss.isFile && System.currentTimeMillis() - miss.lastModified() < WEEK) return null
         // Steam games (through GameNative): Steam's own library art.
         if (game.platform == "steam" && downloads && online()) {
@@ -114,10 +114,30 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
     }
 
     private fun indexedName(system: String, kind: ArtKind, game: Game): String? {
-        val names = synchronized(indexes) { indexes.getOrPut("$system/${kind.name}") { index(system, kind) ?: return null } }
-        return bestMatch(names, listOf(game.title, game.setName))
+        // The list shipped inside Lumen first (works offline, no lookups); the live list for systems it lacks.
+        val byKey = synchronized(indexes) {
+            indexes.getOrPut("$system/${kind.name}") { matchTable(bundledIndex(system, kind) ?: index(system, kind) ?: return null) }
+        }
+        return listOf(game.title, game.setName).map { Popularity.key(it) }.firstNotNullOfOrNull { byKey[it] }
     }
-    private val indexes = HashMap<String, List<String>>()
+    private val indexes = HashMap<String, Map<String, String>>()
+
+    /** Opens Lumen's bundled picture list (assets/art-index.tsv.gz), set by the app. */
+    var bundledIndexFile: (() -> java.io.InputStream)? = null
+
+    /** One system's picture names of one kind from the bundled list; null when the list doesn't have the system. */
+    private fun bundledIndex(system: String, kind: ArtKind): List<String>? {
+        val open = bundledIndexFile ?: return null
+        val prefix = "$system\t"; val k = if (kind == ArtKind.Box) 'B' else 'S'
+        val names = runCatching {
+            java.util.zip.GZIPInputStream(open()).bufferedReader().useLines { lines ->
+                lines.filter { it.startsWith(prefix) }.mapNotNull { l ->
+                    val parts = l.split('\t'); if (parts.size >= 3 && k in parts[2]) parts[1] else null
+                }.toList()
+            }
+        }.getOrNull()
+        return names?.takeIf { it.isNotEmpty() }
+    }
 
     private fun apiGet(url: String): String? = runCatching {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -207,13 +227,24 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
          * Null when nothing matches: a wrong picture is worse than none.
          */
         fun bestMatch(names: List<String>, titles: List<String>): String? {
-            val want = titles.map { Popularity.key(it) }.filter { it.length >= 3 }.toSet()
-            if (want.isEmpty()) return null
-            val hits = names.filter { Popularity.key(it) in want && !Regex("(?i)\\((beta|proto|demo|sample|kiosk)").containsMatchIn(it) }
+            val table = matchTable(names)
+            return titles.map { Popularity.key(it) }.firstNotNullOfOrNull { table[it] }
+        }
+
+        /** Name key to the best picture for it (see [bestMatch]), built once per system so lookups are instant. */
+        fun matchTable(names: List<String>): Map<String, String> {
+            val skip = Regex("(?i)\\((beta|proto|demo|sample|kiosk)")
             fun rank(n: String) = when {
                 n.contains("(USA") -> 0; n.contains("(World") -> 1; n.contains("Europe") -> 2; n.contains("(Japan") -> 3; else -> 4
             }
-            return hits.minWithOrNull(compareBy<String>({ rank(it) }, { it.length }))
+            val best = HashMap<String, String>()
+            for (n in names) {
+                if (skip.containsMatchIn(n)) continue
+                val k = Popularity.key(n); if (k.length < 3) continue
+                val cur = best[k]
+                if (cur == null || rank(n) < rank(cur) || (rank(n) == rank(cur) && n.length < cur.length)) best[k] = n
+            }
+            return best
         }
 
         fun libretroNames(game: Game): List<String> {
