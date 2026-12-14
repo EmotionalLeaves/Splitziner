@@ -441,9 +441,18 @@ class MainActivity : ComponentActivity(), Effects {
                 } else {
                     val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
                     android.graphics.BitmapFactory.decodeFile(path, o)?.asImageBitmap()
+                        // Screenshots taken with root can be unreadable to Lumen itself: read a copy made with root.
+                        ?: if (Root.available()) {
+                            val copy = File(cacheDir, "capture-view.png")
+                            Root.run("cp '${path.replace("'", "")}' '${copy.absolutePath}' && chmod 644 '${copy.absolutePath}'", 15)
+                            android.graphics.BitmapFactory.decodeFile(copy.absolutePath, o)?.asImageBitmap().also { copy.delete() }
+                        } else null
                 }
             }.getOrNull()
-            withContext(Dispatchers.Main) { bmp?.let { nav.captureThumbs[path] = it } }
+            withContext(Dispatchers.Main) {
+                if (bmp != null) nav.captureThumbs[path] = bmp
+                else captureLoading.remove(path) // maybe still being written: try again next time it's asked for
+            }
         }
         return null
     }

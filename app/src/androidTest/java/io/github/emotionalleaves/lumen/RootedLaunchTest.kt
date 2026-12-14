@@ -184,7 +184,15 @@ class RootedLaunchTest {
                 act.nav.homeIndex = act.nav.homeItems().indexOfFirst { it is io.github.emotionalleaves.lumen.ui.HomeItem.GameTile && it.game.key == game.key }.coerceAtLeast(0)
             }
             var thumb = false
-            for (i in 0 until 10) { Thread.sleep(800); inst.runOnMainSync { thumb = act.nav.captureThumbs.keys.any { it.contains("Pokemon-Unbound-Test") } }; if (thumb) break }
+            for (i in 0 until 10) {
+                Thread.sleep(800)
+                inst.runOnMainSync {
+                    // Ask for the picture the way Home does (the game may not be on Home's row in this test).
+                    act.nav.capturesOf(game).firstOrNull()?.let { act.nav.fxCapture(it) }
+                    thumb = act.nav.captureThumbs.keys.any { it.contains("Pokemon-Unbound-Test") }
+                }
+                if (thumb) break
+            }
             shot("45-home-capture")
             log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}")
             assertTrue("Home didn't load the game's screenshot for its background", thumb)

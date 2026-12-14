@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.84.2
+- Fixed: a screenshot could stay blank in Captures (and behind its game on Home) if Lumen first looked at it while it was still being saved, or if it was saved with root permissions Lumen couldn't read. Lumen now tries again and reads it with root if needed.
+
 ## v3.84.1
 - In the Library, the game you're on now shows how long you've played it (or "Not played yet") under its name.
 
