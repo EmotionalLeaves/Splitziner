@@ -84,6 +84,8 @@ sealed interface LibTab {
     val label: String
     data class Games(val platform: String?, override val label: String) : LibTab
     data object Favorites : LibTab { override val label = "Favorites" }
+    /** Games you've marked as finished: your trophy shelf. */
+    data object Finished : LibTab { override val label = "Finished" }
     /** Every game of one series ("Pokémon", "Mario"…) across all systems. */
     data class Series(val name: String) : LibTab { override val label get() = name }
     /** Games you've played, most recent first: the quickest way back to something. */
@@ -169,7 +171,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Finished, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -247,6 +249,7 @@ interface Effects {
     fun favoritesChanged(keys: Set<String>)
     /** Saves your notes on games ("stuck at the third gym"). */
     fun notesChanged(notes: Map<String, String>) {}
+    fun finishedChanged(keys: Set<String>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
     fun findMissing(platform: String, name: String) {}
     fun discChoiceChanged(choice: Map<String, Int>) {}
@@ -351,6 +354,8 @@ class Nav(private val fx: Effects) {
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Your own note on a game, by game key: where you left off, a code, what to do next. */
     var notes by mutableStateOf<Map<String, String>>(emptyMap())
+    /** Games you've beaten or are done with (you mark them in the game menu). */
+    var finished by mutableStateOf<Set<String>>(emptySet())
     /** Device monitor readings, oldest first (about the last minute). */
     /** How battery care controls charging on this device: "threshold", a control file name, "none", or null if not started. */
     var batteryCare by mutableStateOf<String?>(null)
@@ -399,6 +404,7 @@ class Nav(private val fx: Effects) {
     private var topPicks: Set<String> = emptySet()
 
     fun badgeFor(g: Game): String? {
+        if (g.key in finished) return "Finished"
         val t = firstSeen[g.key] ?: return if (g.key in topPicks && g.key !in lastUsed) "Top pick" else null
         if (t > 0 && System.currentTimeMillis() - t < NEW_FOR_MS && g.key !in lastUsed && !notDownloaded(g)) return "New"
         return if (g.key in topPicks && g.key !in lastUsed) "Top pick" else null
@@ -449,7 +455,7 @@ class Nav(private val fx: Effects) {
     fun seriesGames(name: String): List<Game> = visibleGames().filter { seriesOf(it) == name }
 
     /** Library tabs that sort like a game list (by name, recent, popular…). */
-    fun sortableTab(t: LibTab = libTab) = t is LibTab.Games || t == LibTab.Favorites || t is LibTab.Series
+    fun sortableTab(t: LibTab = libTab) = t is LibTab.Games || t == LibTab.Favorites || t is LibTab.Series || t == LibTab.Finished
 
     /** Loaded art by key ("B:" box, "S:" screenshot). A state map, so only the tile whose art arrived redraws. */
     val artMap = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
@@ -524,7 +530,8 @@ class Nav(private val fx: Effects) {
         if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) } + LibTab.Tools
         val systems = vg.groupBy { it.platform }.keys.sortedBy { systemLabel(it).lowercase() }
             .map { LibTab.Games(it, systemLabel(it)) }
-        val fav = if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()
+        val fav = (if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()) +
+            (if (vg.any { it.key in finished }) listOf(LibTab.Finished) else emptyList())
         val recent = if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()
         val series = io.github.emotionalleaves.lumen.games.Series.tabs(vg.map { seriesOf(it) }).map { LibTab.Series(it.first) }
             .let { s -> val cur = libTab; if (cur is LibTab.Series && cur !in s && vg.any { seriesOf(it) == cur.name }) s + cur else s }
@@ -552,7 +559,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
@@ -561,6 +568,7 @@ class Nav(private val fx: Effects) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
         is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
         LibTab.Favorites -> sortGames(visibleGames().filter { it.key in favorites }).map { LibItem.G(it) }
+        LibTab.Finished -> sortGames(visibleGames().filter { it.key in finished }).map { LibItem.G(it) }
         is LibTab.Series -> sortGames(seriesGames(t.name)).map { LibItem.G(it) }
         LibTab.Recent -> visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.map { LibItem.G(it) }
         LibTab.Tools -> Tool.entries.map { LibItem.T(it) }
@@ -742,6 +750,7 @@ class Nav(private val fx: Effects) {
         val pc = io.github.emotionalleaves.lumen.games.PcGames.isPc(game)
         add("System" to systemName(game))
         notes[game.key]?.let { add("Your note" to it) }
+        if (game.key in finished) add("Finished" to "Yes")
         seriesOf(game)?.let { s -> add("Series" to "$s  ·  ${seriesGames(s).size} in your library") }
         if (pc) add("Runs in" to "GameNative" + if (game.region != null) "  ·  not downloaded yet" else "")
         else {
@@ -1377,6 +1386,13 @@ class Nav(private val fx: Effects) {
                         GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
                         GameAction.Note -> openOverlay(Overlay.Keys(KbPurpose.GameNote, game = o.game))
+                        GameAction.Finished -> {
+                            val on = o.game.key !in finished
+                            finished = if (on) finished + o.game.key else finished - o.game.key
+                            fx.finishedChanged(finished); fx.sound(Sfx.Select)
+                            toast = if (on) "Finished! ${finished.count { k -> visibleGames().any { it.key == k } }} games finished so far" else "Marked as not finished"
+                            if (!on && libTab == LibTab.Finished) { overlay = null; clampFocus() }
+                        }
                         GameAction.Missing -> { fx.sound(Sfx.Select); overlay = null; fx.findMissing(o.game.platform, systemName(o.game)) }
                         GameAction.Series -> seriesOf(o.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == o.game.key }.coerceAtLeast(0) }
                         GameAction.Hide -> {

@@ -180,6 +180,9 @@ class Prefs(context: Context) {
     fun notes(): Map<String, String> = readMap("notes") { it.toString() }
     fun setNotes(notes: Map<String, String>) = writeMap("notes", notes)
 
+    fun finished(): Set<String> = sp.getStringSet("finished", emptySet())!!.toSet()
+    fun setFinished(keys: Set<String>) = sp.edit().putStringSet("finished", keys).apply()
+
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()
     fun setFavorites(keys: Set<String>) = sp.edit().putStringSet("favorites", keys).apply()
 

@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.CollectionsBookmark
@@ -582,6 +583,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 GameAction.Series -> MenuRow(Icons.Rounded.CollectionsBookmark, "More from this series", f, dims, sub = nav.seriesOf(game)?.let { s -> "${nav.seriesGames(s).size} ${s} games on all your systems" }, onClick = click)
                 GameAction.Missing -> MenuRow(Icons.Rounded.Search, "${nav.systemName(game)} games you don't have", f, dims, sub = "The best-known ones, to fill the gaps in your collection", onClick = click)
                 GameAction.Note -> MenuRow(Icons.Rounded.EditNote, if (game.key in nav.notes) "Edit your note" else "Write a note", f, dims, sub = nav.notes[game.key] ?: "Where you left off, a password, what to do next", onClick = click)
+                GameAction.Finished -> MenuRow(Icons.Rounded.EmojiEvents, if (game.key in nav.finished) "Not finished yet" else "Mark as finished", f, dims, sub = if (game.key in nav.finished) "Takes it off your Finished shelf" else "Beat it? Put it on your Finished shelf", onClick = click)
                 GameAction.Info -> MenuRow(Icons.Rounded.Info, "Game info", f, dims, sub = "File, folder, size and play history", onClick = click)
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
                 GameAction.Delete -> MenuRow(Icons.Rounded.Delete, "Delete game", f, dims, onClick = click)

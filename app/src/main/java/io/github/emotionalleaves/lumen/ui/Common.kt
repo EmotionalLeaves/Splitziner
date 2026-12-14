@@ -295,7 +295,7 @@ fun GameTile(art: ImageBitmap?, title: String, system: String, tint: Int, focuse
         if (badge != null) Text(
             badge, color = Color.White, fontSize = (size.value * 0.07f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             modifier = Modifier.align(Alignment.TopStart).padding(size * 0.05f)
-                .background(Color(0xFF2F7BFF), RoundedCornerShape(50)).padding(horizontal = size * 0.05f, vertical = size * 0.012f),
+                .background(if (badge == "Finished") Color(0xFFC9932A) else Color(0xFF2F7BFF), RoundedCornerShape(50)).padding(horizontal = size * 0.05f, vertical = size * 0.012f),
         )
         // A small label along the bottom, e.g. "Not installed" for a PC game GameNative hasn't downloaded yet.
         if (note != null) Text(

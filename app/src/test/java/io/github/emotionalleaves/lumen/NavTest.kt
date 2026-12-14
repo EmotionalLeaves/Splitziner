@@ -98,6 +98,8 @@ class FakeFx : Effects {
     override fun sortLooseGames() {}
     override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
     var savedNotes: Map<String, String>? = null
+    var savedFinished: Set<String>? = null
+    override fun finishedChanged(keys: Set<String>) { savedFinished = keys }
     override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
     override fun lastLaunchReport() = ""
     var backedUp = 0
@@ -343,6 +345,22 @@ class NavTest {
         nav.keyboard.reset("")
         keys(Pad.Menu)
         assertTrue(nav.notes.isEmpty())
+    }
+
+    @Test fun finishedGamesGetABadgeAndAShelf() {
+        val a = g("Golden Sun", "gba"); val b = g("Metroid Fusion", "gba")
+        nav.games = listOf(a, b)
+        assertFalse(LibTab.Finished in nav.libTabs())
+        nav.overlay = Overlay.GameMenu(a); nav.menuIndex = nav.gameActions(a).indexOf(GameAction.Finished)
+        keys(Pad.Confirm)
+        assertEquals(setOf(a.key), nav.finished)
+        assertEquals(setOf(a.key), fx.savedFinished)
+        assertEquals("Finished", nav.badgeFor(a))
+        assertTrue(LibTab.Finished in nav.libTabs())
+        assertEquals(listOf<Any>(io.github.emotionalleaves.lumen.ui.LibItem.G(a)), nav.libraryItems(LibTab.Finished))
+        nav.overlay = Overlay.GameMenu(a); nav.menuIndex = nav.gameActions(a).indexOf(GameAction.Finished)
+        keys(Pad.Confirm)
+        assertTrue(nav.finished.isEmpty())
     }
 
     @Test fun libraryHasATabPerSystem() {

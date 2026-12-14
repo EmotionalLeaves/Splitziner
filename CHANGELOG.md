@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.75.0
+- Beat a game? Press the options button on it and choose "Mark as finished". It gets a gold "Finished" tag, goes on a new Finished tab in the Library, and your Profile counts how many games you've finished.
+
 ## v3.74.1
 - Your game note now also shows on the screen while the game starts, and in the in-game Lumen menu, so the reminder of where you left off is there right when you play.
 
