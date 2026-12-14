@@ -749,6 +749,22 @@ class NavTest {
         assertEquals("psx", platforms.forFolder("Sony - PlayStation")?.id)
     }
 
+    @Test fun libraryCheckExplainsMissingAndMergedGames() {
+        val root = kotlin.io.path.createTempDirectory("roms").toFile()
+        java.io.File(root, "gba").mkdirs(); java.io.File(root, "gba/Golden Sun (USA).gba").writeText("x")
+        java.io.File(root, "gba/Mother 3 (Japan).rar").writeText("x")       // not a type the GBA emulators open
+        java.io.File(root, "segamd").mkdirs()                               // a folder name Lumen doesn't know
+        java.io.File(root, "segamd/Sonic (USA).zip").writeText("x"); java.io.File(root, "segamd/Streets of Rage (USA).zip").writeText("x")
+        val platforms = io.github.emotionalleaves.lumen.games.Platforms(java.io.File("src/main/assets/platforms.json").readText())
+        val scanner = io.github.emotionalleaves.lumen.games.GameScanner(platforms)
+        scanner.scan(scanner.folders(listOf(root)))
+        scanner.discover(listOf(root))
+        assertEquals(mapOf(".rar" to 1), scanner.skipped["gba"])
+        assertEquals(listOf(java.io.File(root, "segamd").absolutePath to 2), scanner.unknownFolders)
+        val line = io.github.emotionalleaves.lumen.ui.systemCheck(io.github.emotionalleaves.lumen.games.SystemFiles("gba", "GBA", 4, 0, 2), mapOf(".rar" to 1))
+        assertEquals("4 games  ·  2 duplicates merged  ·  1 file skipped: .rar ×1 (not a type its emulators open)", line)
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)

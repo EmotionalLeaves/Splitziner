@@ -341,6 +341,9 @@ class Nav(private val fx: Effects) {
     /** How battery care controls charging on this device: "threshold", a control file name, "none", or null if not started. */
     var batteryCare by mutableStateOf<String?>(null)
     var fileStats by mutableStateOf<List<io.github.emotionalleaves.lumen.games.SystemFiles>>(emptyList())
+    /** Library check: per system, file types skipped (".rar" to 3); and folders that look like games but aren't a known system. */
+    var skippedFiles by mutableStateOf<Map<String, Map<String, Int>>>(emptyMap())
+    var unknownFolders by mutableStateOf<List<Pair<String, Int>>>(emptyList())
     var looseGames by mutableStateOf(0)
     var filesBusy by mutableStateOf(false)
     var backups by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Backup>>(emptyList())
@@ -1412,7 +1415,7 @@ class Nav(private val fx: Effects) {
 
     /** Row 0 sorts loose games into system folders; the rest list space per system. */
     private fun handleFiles(p: Pad) {
-        val last = fileStats.size
+        val last = fileStats.size + unknownFolders.take(12).size
         when (p) {
             Pad.Back -> backToTools()
             Pad.Up -> if (listIndex > 0) { listIndex--; fx.sound(Sfx.Move) }

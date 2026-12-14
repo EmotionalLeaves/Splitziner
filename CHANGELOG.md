@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.69.0
+- Settings → Storage → Game files now explains each system: how many games it found, how many duplicate versions it merged into one, and which files it skipped and why (for example .rar files the emulators can't open).
+- Folders full of games that Lumen doesn't recognize as a system get their own row, telling you what to rename them to so the games show up.
+
 ## v3.68.0
 - **No more duplicates:** the same game in several files now shows once. That covers other regions or revisions (USA, Europe, Rev 1), a copy in another folder (your ROMs folder and Download, internal storage and the SD card), and a .zip next to the unpacked game. Lumen shows the version you played most recently, otherwise the USA version, then World, Europe and Japan, never a beta. Press X on the game and use **Version** (← →) to play a different one. Game info lists them all.
 - **More games found:** Lumen now looks three folder levels deep inside a system folder (for example roms/psx/RPG/Final Fantasy VII/) instead of one. It also recognizes more system folder names used by other frontends and ROM sets, such as "Sega - Mega Drive - Genesis", "Sony - PlayStation", "gg" and "psone".

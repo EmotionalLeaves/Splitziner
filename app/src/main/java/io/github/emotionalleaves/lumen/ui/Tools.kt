@@ -131,6 +131,14 @@ fun BackupScreen(nav: Nav, dims: Dims) {
         if (nav.backups.isEmpty()) "No backups yet. Backups go in Lumen/Backups on internal storage." else "${nav.backups.size} backup${if (nav.backups.size == 1) "" else "s"} in Lumen/Backups. Restoring replaces your current saves with the ones in that backup.", rows)
 }
 
+/** One system's line in the library check: games, duplicates merged, files its emulators can't open. */
+fun systemCheck(s: io.github.emotionalleaves.lumen.games.SystemFiles, skipped: Map<String, Int>): String = buildList {
+    add("${s.games} game${if (s.games == 1) "" else "s"}")
+    if (s.merged > 0) add("${s.merged} duplicate${if (s.merged == 1) "" else "s"} merged")
+    val n = skipped.values.sum()
+    if (n > 0) add("$n file${if (n == 1) "" else "s"} skipped: " + skipped.entries.sortedByDescending { it.value }.take(3).joinToString { "${it.key} ×${it.value}" } + " (not a type its emulators open)")
+}.joinToString("  ·  ")
+
 @Composable
 fun FilesScreen(nav: Nav, dims: Dims) {
     val rows = mutableListOf<@Composable (Boolean) -> Unit>()
@@ -138,7 +146,13 @@ fun FilesScreen(nav: Nav, dims: Dims) {
         if (nav.looseGames == 0) "Every game is already in its system's folder" else "${nav.looseGames} game${if (nav.looseGames == 1) " is" else "s are"} outside a system folder (in Download, say). Moves them in, disc tracks included.",
         when { nav.filesBusy -> "Sorting…"; nav.looseGames == 0 -> "Done"; else -> "Sort" }) }
     nav.fileStats.forEachIndexed { i, s ->
-        rows += { f -> ToolRow(nav, i + 1, f, dims, Icons.Rounded.SportsEsports, InkSoft, s.name, "${s.games} game${if (s.games == 1) "" else "s"}", bytes(s.bytes)) }
+        rows += { f -> ToolRow(nav, i + 1, f, dims, Icons.Rounded.SportsEsports, InkSoft, s.name, systemCheck(s, nav.skippedFiles[s.platform].orEmpty()), bytes(s.bytes)) }
+    }
+    // Folders that look like they hold games but whose name isn't a system Lumen knows.
+    nav.unknownFolders.take(12).forEachIndexed { i, (path, n) ->
+        rows += { f -> ToolRow(nav, nav.fileStats.size + 1 + i, f, dims, Icons.Rounded.DriveFileMove, 0xFFE0A030.toInt().let { Color(it) },
+            "Not a system folder: ${path.substringAfterLast('/')}",
+            "$n game files in $path that aren't in any system. Rename the folder to its system (for example gba, snes, psx, genesis) and rescan.", "") }
     }
     val total = nav.fileStats.sumOf { it.bytes }
     ToolFrame(nav, dims, 0xFFC98A1E.toInt(), "Game files",

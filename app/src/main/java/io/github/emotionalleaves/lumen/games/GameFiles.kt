@@ -3,7 +3,7 @@ package io.github.emotionalleaves.lumen.games
 import java.io.File
 
 /** Space one system's games take. */
-data class SystemFiles(val platform: String, val name: String, val games: Int, val bytes: Long)
+data class SystemFiles(val platform: String, val name: String, val games: Int, val bytes: Long, val merged: Int = 0)
 
 /** A loose game and the system folder it should live in. */
 data class Move(val game: Game, val files: List<File>, val toDir: File)
@@ -65,6 +65,6 @@ object GameFiles {
     fun sizeOf(game: Game): Long = filesOf(game).sumOf { it.length() }
 
     fun stats(games: List<Game>, nameOf: (String) -> String): List<SystemFiles> =
-        games.groupBy { it.platform }.map { (p, gs) -> SystemFiles(p, nameOf(p), gs.size, gs.sumOf { sizeOf(it) }) }
+        games.groupBy { it.platform }.map { (p, gs) -> SystemFiles(p, nameOf(p), gs.size, gs.sumOf { sizeOf(it) }, gs.sumOf { maxOf(0, it.versions.size - 1) }) }
             .sortedByDescending { it.bytes }
 }

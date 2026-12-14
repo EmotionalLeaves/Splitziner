@@ -549,6 +549,8 @@ class MainActivity : ComponentActivity(), Effects {
             val stats = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.GameFiles.stats(games) { id -> nav.platformNames[id] ?: library.platforms[id]?.name ?: id } }
             nav.fileStats = stats
             nav.looseGames = library.loose.size
+            nav.skippedFiles = library.skippedFiles
+            nav.unknownFolders = library.unknownFolders
         }
     }
 

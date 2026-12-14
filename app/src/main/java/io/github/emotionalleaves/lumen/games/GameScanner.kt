@@ -52,6 +52,7 @@ class GameScanner(private val platforms: Platforms) {
     fun discover(roots: List<File>, maxDepth: Int = 7, maxDirs: Int = 8000): Pair<List<RomFolder>, List<Game>> {
         val found = ArrayList<RomFolder>()
         val loose = ArrayList<Game>()
+        val unknown = ArrayList<Pair<String, Int>>()
         var visited = 0
         val queue = ArrayDeque(roots.map { it to 0 })
         val seen = HashSet<String>()
@@ -64,9 +65,15 @@ class GameScanner(private val platforms: Platforms) {
             val platform = if (depth > 0) platforms.forFolder(dir.name) else null
             if (platform != null && hasGames(dir, platform)) { found += RomFolder(dir, platform); continue }
             entries.filter { it.isFile }.forEach { f -> byExtension(f.name)?.let { p -> loose += gameFor(f, p) } }
+            // A folder full of game files whose name isn't a system Lumen knows: worth telling about.
+            if (depth > 0) {
+                val gameish = entries.count { it.isFile && it.name.substringAfterLast('.', "").lowercase() in GAMEISH && byExtension(it.name) == null }
+                if (gameish >= 2) unknown += dir.absolutePath to gameish
+            }
             if (depth < maxDepth) entries.filter { it.isDirectory && it.name.lowercase() !in SKIP_SEARCH && it.name.lowercase() !in SKIP_DIRS }
                 .forEach { queue.addLast(it to depth + 1) }
         }
+        unknownFolders = unknown.sortedByDescending { it.second }
         return found to loose
     }
 
@@ -84,16 +91,29 @@ class GameScanner(private val platforms: Platforms) {
         return Game(f.absolutePath, p.id, title, region, f.name, f.lastModified())
     }
 
-    fun scan(folders: List<RomFolder>): List<Game> = folders
+    /** From the last scan: per system, files in its folders that its emulators can't open, counted by type. */
+    @Volatile var skipped: Map<String, Map<String, Int>> = emptyMap(); private set
+    private val skipping = HashMap<String, HashMap<String, Int>>()
+
+    /** From the last search: folders whose name isn't a known system but that hold game-like files (path to count). */
+    @Volatile var unknownFolders: List<Pair<String, Int>> = emptyList(); private set
+
+    fun scan(folders: List<RomFolder>): List<Game> = folders.also { synchronized(skipping) { skipping.clear() } }
         .distinctBy { runCatching { it.dir.canonicalPath }.getOrDefault(it.dir.absolutePath).lowercase() }
         .flatMap { f -> scanFolder(f.dir, f.platform) }
         .distinctBy { it.path.lowercase() }
         .sortedBy { it.title.lowercase() }
+        .also { skipped = synchronized(skipping) { skipping.mapValues { HashMap(it.value) } } }
 
     private fun scanFolder(dir: File, platform: Platform, depth: Int = 0): List<Game> {
         val entries = dir.listFiles()?.filter { !it.name.startsWith(".") } ?: return emptyList()
         val files = entries.filter { it.isFile }
         val hidden = referencedByPlaylists(files)
+        // Files that look like games but aren't a type this system's emulators open: counted for the library check.
+        files.filter { it.name !in hidden && !isJunk(it.name) && !platform.accepts(it.name) }.forEach { f ->
+            val ext = f.name.substringAfterLast('.', "").lowercase().ifEmpty { "no type" }
+            synchronized(skipping) { skipping.getOrPut(platform.id) { HashMap() }.merge(".$ext", 1, Int::plus) }
+        }
         val games = files
             .filter { it.name !in hidden && !isJunk(it.name) && platform.accepts(it.name) }
             .map { f ->
@@ -147,6 +167,9 @@ class GameScanner(private val platforms: Platforms) {
             }
             return out.sortedBy { it.title.lowercase() }
         }
+
+        /** File types that usually hold a game but don't say which system (so a folder name has to). */
+        private val GAMEISH = setOf("zip", "7z", "chd", "cue", "iso", "bin", "cso", "pbp", "rvz", "wbfs", "nsp", "xci", "cia", "cdi", "gdi", "m3u", "md", "rom", "img")
 
         /** Folders never worth searching for games. */
         private val SKIP_SEARCH = setOf("android", "dcim", "pictures", "music", "movies", "alarms", "ringtones", "notifications",

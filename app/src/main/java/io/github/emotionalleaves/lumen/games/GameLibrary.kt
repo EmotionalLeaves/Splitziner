@@ -86,6 +86,10 @@ class GameLibrary(private val context: Context) {
         return (inFolders + loose.filter { it.path.lowercase() !in known }).distinctBy { it.path.lowercase() }.sortedBy { it.title.lowercase() }
     }
 
+    /** The last scan's library check: files skipped per system (by type) and unrecognized game folders. */
+    val skippedFiles get() = scanner.skipped
+    val unknownFolders get() = scanner.unknownFolders
+
     fun installedPackages(): Set<String> = runCatching {
         if (Build.VERSION.SDK_INT >= 33) context.packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
         else @Suppress("DEPRECATION") context.packageManager.getInstalledApplications(0)
