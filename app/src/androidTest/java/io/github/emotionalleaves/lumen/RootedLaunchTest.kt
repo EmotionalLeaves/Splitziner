@@ -87,6 +87,9 @@ class RootedLaunchTest {
             assertTrue("stick dead zone not set for the game", cfg.contains("input_analog_deadzone = \"0.080000\""))
             val psx = Root.run("cat /data/media/0/RetroArch/config/PCSX-ReARMed/PCSX-ReARMed.opt 2>&1; ls -ln /data/media/0/RetroArch/config/PCSX-ReARMed 2>&1", 10).out
             log("core options: " + psx.replace("\n", " | "))
+            log("shader settings: " + cfg.lines().filter { it.startsWith("video_shader_enable") || it.startsWith("auto_shaders_enable") || it.startsWith("rgui_config_directory") || it.startsWith("video_shader_dir") }.joinToString("; ") +
+                " safe=" + act.getSharedPreferences("lumen", 0).all.keys.filter { it.contains("safe") } +
+                " ra-log: " + sh("logcat -d -s RetroArch:*").lines().filter { it.contains("GLSL] Stock") || it.contains("reset", true).not() && (it.contains("preset", true) || it.contains("[Shader", true)) }.takeLast(6).joinToString(" | ") { it.takeLast(160) })
             val lcd = Root.run("cat /data/media/0/RetroArch/config/mGBA/mGBA.glslp /data/media/0/RetroArch/config/Gambatte/Gambatte.glslp 2>&1", 10).out
             log("lcd filters: " + lcd.replace("\n", " | "))
             assertTrue("no LCD filter preset for mGBA: $lcd", lcd.contains("lcd-grid-v2-gba-color.glslp"))
