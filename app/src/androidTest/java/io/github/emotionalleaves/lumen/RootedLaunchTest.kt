@@ -90,6 +90,7 @@ class RootedLaunchTest {
             log("shader settings: " + cfg.lines().filter { it.startsWith("video_shader_enable") || it.startsWith("auto_shaders_enable") || it.startsWith("rgui_config_directory") || it.startsWith("video_shader_dir") }.joinToString("; ") +
                 " safe=" + act.getSharedPreferences("lumen", 0).all.keys.filter { it.contains("safe") } +
                 " ra-log: " + sh("logcat -d -s RetroArch:*").lines().filter { it.contains("GLSL] Stock") || it.contains("reset", true).not() && (it.contains("preset", true) || it.contains("[Shader", true)) }.takeLast(6).joinToString(" | ") { it.takeLast(160) })
+            assertTrue("screen filters still off after safe mode", cfg.contains("video_shader_enable = \"true\""))
             val lcd = Root.run("cat /data/media/0/RetroArch/config/mGBA/mGBA.glslp /data/media/0/RetroArch/config/Gambatte/Gambatte.glslp 2>&1", 10).out
             log("lcd filters: " + lcd.replace("\n", " | "))
             assertTrue("no LCD filter preset for mGBA: $lcd", lcd.contains("lcd-grid-v2-gba-color.glslp"))

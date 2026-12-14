@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.67.1
+- **Fix:** after a crash, Lumen starts RetroArch in a safe mode that turns its screen filters off, but they never came back on afterwards. So the new handheld LCD filters (and any screen filter you'd chosen) could stay off for good. They now come back as soon as safe mode is over, while Settings > Screen > Handheld screen filters is on. Includes everything from v3.67.0.
+
 ## v3.67.0
 - **Handheld games look like the real screen:** Game Boy, Game Boy Color and Game Boy Advance games in RetroArch now get RetroArch's own LCD grid filter, with the matching colour correction, so they look like the original handheld's screen instead of big blocky pixels on the Retroid's 1080p display. They're added only where you have no screen filter of your own for that core.
 - **Settings > Screen > Handheld screen filters** turns them off. That removes only Lumen's filters; any you set up in RetroArch stay.

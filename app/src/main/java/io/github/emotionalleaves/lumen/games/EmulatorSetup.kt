@@ -192,7 +192,12 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
         val tunedBefore = TUNED.keys.filter { prefs.flag("tuned_${pkg}_$it") }.toSet()
         val tuned = tunedSettings(existing, tunedBefore)
-        val want = configText(existing, safeMode(pkg), controlSettings(style, swap) + tuned + forGame)
+        // Safe mode (after a crash) turns RetroArch's screen filters off; once it's over they come back, or the
+        // handheld LCD filters (and any filter of yours) would stay off for good.
+        val safe = safeMode(pkg)
+        val lcdOn = runCatching { prefs.settings().lcdFilters }.getOrDefault(true)
+        val filters = if (!safe && lcdOn) mapOf("video_shader_enable" to "true") else emptyMap()
+        val want = configText(existing, safe, controlSettings(style, swap) + tuned + forGame + filters)
         installRunAhead(pkg, existing)
         tuneCores(pkg, existing)
         lcdFilters(pkg, existing, runCatching { io.github.emotionalleaves.lumen.data.Prefs(context).settings().lcdFilters }.getOrDefault(true))
