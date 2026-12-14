@@ -567,6 +567,9 @@ class NavTest {
         // Everything played lately: still picks something rather than nothing.
         assertEquals(fresh, io.github.emotionalleaves.lumen.ui.surprisePick(listOf(fresh), used, now, fresh.key, kotlin.random.Random(1)))
         assertNull(io.github.emotionalleaves.lumen.ui.surprisePick(emptyList(), used, now, null, kotlin.random.Random(1)))
+        // Finished games are skipped while there's anything else to play.
+        repeat(20) { seed -> assertEquals(fresh, io.github.emotionalleaves.lumen.ui.surprisePick(listOf(fresh, a, b), emptyMap(), now, null, kotlin.random.Random(seed), finished = setOf(a.key, b.key))) }
+        assertEquals(a, io.github.emotionalleaves.lumen.ui.surprisePick(listOf(a), emptyMap(), now, null, kotlin.random.Random(1), finished = setOf(a.key)))
     }
 
     @Test fun surpriseFromSearchFocusesARandomGameInTheLibrary() {

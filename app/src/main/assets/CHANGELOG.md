@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.77.1
+- "Surprise me" no longer picks games you've marked as finished, unless they're the only ones you have.
+
 ## v3.77.0
 - Profile now shows your play streak: how many days in a row you've played, plus your best run if it was longer. Not played yet today? The streak stays until tomorrow ends.
 

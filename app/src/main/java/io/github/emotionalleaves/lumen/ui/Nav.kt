@@ -110,9 +110,10 @@ sealed interface SearchHit {
  * ones count), so the pick is something you've forgotten about rather than what you played last night; the
  * previous surprise is skipped so pressing it again always shows something different.
  */
-fun surprisePick(games: List<Game>, lastUsed: Map<String, Long>, now: Long, previous: String?, rnd: kotlin.random.Random): Game? {
+fun surprisePick(games: List<Game>, lastUsed: Map<String, Long>, now: Long, previous: String?, rnd: kotlin.random.Random, finished: Set<String> = emptySet()): Game? {
     // Only games that start right away: not PC games GameNative still has to download.
-    val ready = games.filter { !notDownloaded(it) }
+    // Games you've finished are left out unless they're all you have.
+    val ready = games.filter { !notDownloaded(it) }.let { r -> r.filter { it.key !in finished }.ifEmpty { r } }
     val pool = ready.filter { it.key != previous }.ifEmpty { ready }
     val rested = pool.filter { (lastUsed[it.key] ?: 0L) < now - SURPRISE_REST_MS }
     return rested.ifEmpty { pool }.randomOrNull(rnd)
@@ -1001,7 +1002,7 @@ class Nav(private val fx: Effects) {
 
     /** Opens the library on a random game (see [surprisePick]) with it focused, so A plays it or Y rolls again. */
     fun surprise() {
-        val g = surprisePick(visibleGames(), lastUsed, System.currentTimeMillis(), lastSurprise, kotlin.random.Random.Default)
+        val g = surprisePick(visibleGames(), lastUsed, System.currentTimeMillis(), lastSurprise, kotlin.random.Random.Default, finished)
             ?: run { toast = "No games yet"; return }
         lastSurprise = g.key
         openLibrary(LibTab.Games(g.platform, systemName(g)))
