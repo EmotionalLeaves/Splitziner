@@ -19,6 +19,25 @@ object PlayLog {
     fun week(log: Map<String, Long>, today: LocalDate): List<Pair<LocalDate, Long>> =
         (6 downTo 0).map { back -> today.minusDays(back.toLong()) }.map { d -> d to log.filterKeys { it.startsWith("$d|") }.values.sum() }
 
+    /** Days with any play in the log (its keys start with the date). */
+    fun days(log: Map<String, Long>): Set<LocalDate> =
+        log.keys.mapNotNull { runCatching { LocalDate.parse(it.substringBefore('|')) }.getOrNull() }.toSet()
+
+    /**
+     * How many days in a row you've played, counting back from today. A streak still counts until the end of
+     * the day after your last play, so it doesn't vanish in the morning before you've had a chance to play.
+     */
+    fun streak(days: Set<LocalDate>, today: LocalDate): Int {
+        var d = if (today in days) today else today.minusDays(1)
+        var n = 0
+        while (d in days) { n++; d = d.minusDays(1) }
+        return n
+    }
+
+    /** The longest run of days in a row in [days]. */
+    fun bestStreak(days: Set<LocalDate>): Int =
+        days.maxOfOrNull { start -> if (start.minusDays(1) in days) 0 else generateSequence(start) { it.plusDays(1) }.takeWhile { it in days }.count() } ?: 0
+
     /** Games played most in the last 7 days. */
     fun topThisWeek(log: Map<String, Long>, today: LocalDate, n: Int = 5): List<Pair<String, Long>> {
         val since = today.minusDays(6)

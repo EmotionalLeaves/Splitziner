@@ -144,7 +144,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.hidden = prefs.hidden()
         nav.perfModes = prefs.perfModes()
         nav.playTime = prefs.playTime()
-        nav.playLog = prefs.playLog()
+        nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
         nav.favorites = prefs.favorites()
         nav.notes = prefs.notes()
         nav.finished = prefs.finished()
@@ -390,7 +390,7 @@ class MainActivity : ComponentActivity(), Effects {
                     val crash = withContext(Dispatchers.IO) { setup.recentCrash(player.pkg) }
                     if (crash != null) tryNext(game, player, crash)
                 }
-                if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog() }
+                if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays() }
                 session = session?.copy(second = System.currentTimeMillis())
                 return
             }
@@ -405,7 +405,7 @@ class MainActivity : ComponentActivity(), Effects {
                 nav.launchFailed(game, player.name, if (err != null) "$hint\n\nWhat it said: $err" else hint)
             }
         }
-        if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog() }
+        if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays() }
         session = session?.copy(second = System.currentTimeMillis())
     }
 

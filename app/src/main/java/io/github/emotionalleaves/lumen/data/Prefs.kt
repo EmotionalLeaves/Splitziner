@@ -135,7 +135,12 @@ class Prefs(context: Context) {
     fun addPlayTime(key: String, ms: Long) {
         writeMap("playTime", playTime().let { it + (key to (it[key] ?: 0L) + ms) })
         writeMap("playLog", PlayLog.add(playLog(), key, ms, java.time.LocalDate.now()))
+        sp.edit().putStringSet("playDays", (playDays() + java.time.LocalDate.now()).map { it.toString() }.sorted().takeLast(800).toSet()).apply()
     }
+
+    /** Every day you've played on (kept for about two years), for the play streak. Includes the two-week log's days. */
+    fun playDays(): Set<java.time.LocalDate> =
+        sp.getStringSet("playDays", emptySet())!!.mapNotNull { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }.toSet() + PlayLog.days(playLog())
 
     /** Play time per day and game for the last two weeks (see [PlayLog]). */
     fun playLog(): Map<String, Long> = readMap("playLog") { it.toString().toLongOrNull() ?: 0L }

@@ -349,6 +349,8 @@ class Nav(private val fx: Effects) {
     var searchIndex by mutableStateOf(0)
     var playTime by mutableStateOf<Map<String, Long>>(emptyMap())
     var playLog by mutableStateOf<Map<String, Long>>(emptyMap())
+    /** Days you've played on, for the streak in Profile. */
+    var playDays by mutableStateOf<Set<java.time.LocalDate>>(emptySet())
     var nowPlaying by mutableStateOf<String?>(null)
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())

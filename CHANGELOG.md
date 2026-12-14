@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.77.0
+- Profile now shows your play streak: how many days in a row you've played, plus your best run if it was longer. Not played yet today? The streak stays until tomorrow ends.
+
 ## v3.76.0
 - When you mark a game as finished, Lumen picks the best-known game from the same series that you haven't started yet and puts it on Home with a "Play next" tag. For example, finish Pokémon Ruby and Pokémon Emerald shows up, right after the games you've been playing.
 
