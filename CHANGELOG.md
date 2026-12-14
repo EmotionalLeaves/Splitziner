@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.74.1
+- Your game note now also shows on the screen while the game starts, and in the in-game Lumen menu, so the reminder of where you left off is there right when you play.
+
 ## v3.74.0
 - Write a note on any game, like where you left off, a password or what to do next. Press the options button on a game and choose "Write a note". The note shows under the game's name on Home and in Game info, so you can pick up right where you stopped.
 - The Library's button hint now says L1 R1 "Tabs", since the tabs include series as well as systems.

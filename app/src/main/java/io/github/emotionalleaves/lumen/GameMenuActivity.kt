@@ -179,6 +179,7 @@ class GameMenuActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         val title = NowPlaying.title(this) ?: "Game"
+        val gameNote = gameKey?.let { Prefs(this).notes()[it] }
         setContent {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val dims = remember(maxWidth, maxHeight) { Dims(maxHeight, maxWidth) }
@@ -196,6 +197,11 @@ class GameMenuActivity : ComponentActivity() {
                     ) {
                         Text(title, color = Ink, fontSize = dims.sp(0.048f), fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(note ?: "Game paused. ${if (root) "L3 + R3" else "Home"} brings this back.", color = InkFaint, fontSize = dims.sp(0.03f))
+                        if (gameNote != null) {
+                            Spacer(Modifier.height(dims.gap * 0.6f))
+                            Text("✎  $gameNote", color = Ink, fontSize = dims.sp(0.032f),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner)).background(Color(0x22FFFFFF)).padding(dims.gap * 0.6f))
+                        }
                         Spacer(Modifier.height(dims.gap))
                         items.forEachIndexed { i, item ->
                             val f = i == index

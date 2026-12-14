@@ -143,6 +143,11 @@ class ScreensTest {
         inst.runOnMainSync { act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Home }
         Thread.sleep(600)
         shot("01a-home-games")
+        // A note on the focused game shows under its name on Home.
+        inst.runOnMainSync { (act.nav.focusedHome() as? io.github.emotionalleaves.lumen.ui.HomeItem.GameTile)?.let { act.nav.notes = mapOf(it.game.key to "Beat the third gym, then go to Lilycove") } }
+        Thread.sleep(600)
+        shot("01a2-home-note")
+        inst.runOnMainSync { act.nav.notes = emptyMap() }
         key(KeyEvent.KEYCODE_BUTTON_X)
         assertTrue(act.nav.overlay is Overlay.GameMenu)
         shot("01c-game-options")
