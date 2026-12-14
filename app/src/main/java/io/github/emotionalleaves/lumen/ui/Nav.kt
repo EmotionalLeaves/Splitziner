@@ -81,6 +81,8 @@ sealed interface LibTab {
     val label: String
     data class Games(val platform: String?, override val label: String) : LibTab
     data object Favorites : LibTab { override val label = "Favorites" }
+    /** Every game of one series ("Pokémon", "Mario"…) across all systems. */
+    data class Series(val name: String) : LibTab { override val label get() = name }
     /** Games you've played, most recent first: the quickest way back to something. */
     data object Recent : LibTab { override val label = "Recent" }
     data object Tools : LibTab { override val label = "Lumen apps" }
@@ -92,6 +94,7 @@ sealed interface SearchHit {
     data class Lib(val item: LibItem) : SearchHit
     data class Setting(val row: SettingRow, val cat: SettingsCat, val label: String, val detail: String) : SearchHit
     data class System(val platform: String, val name: String, val count: Int) : SearchHit
+    data class Series(val name: String, val count: Int) : SearchHit
     data class Action(val card: QuickCard) : SearchHit
     /** "Surprise me": jump to a random game you haven't played lately. */
     data object Surprise : SearchHit
@@ -163,7 +166,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -422,6 +425,21 @@ class Nav(private val fx: Effects) {
         return g.filter { it.key !in h }.also { vgCache = Triple(g, h, it) }
     }
 
+    /** Each game's series by key, worked out once per game list (titles don't change). */
+    private var seriesCache: Pair<Any, Map<String, String>>? = null
+    fun seriesOf(g: Game): String? {
+        val list = games
+        val map = seriesCache?.takeIf { it.first === list }?.second
+            ?: list.mapNotNull { gm -> io.github.emotionalleaves.lumen.games.Series.of(gm.title)?.let { gm.key to it } }.toMap().also { seriesCache = list to it }
+        return map[g.key]
+    }
+
+    /** Visible games of one series. */
+    fun seriesGames(name: String): List<Game> = visibleGames().filter { seriesOf(it) == name }
+
+    /** Library tabs that sort like a game list (by name, recent, popular…). */
+    fun sortableTab(t: LibTab = libTab) = t is LibTab.Games || t == LibTab.Favorites || t is LibTab.Series
+
     /** Loaded art by key ("B:" box, "S:" screenshot). A state map, so only the tile whose art arrived redraws. */
     val artMap = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
     val tintMap = androidx.compose.runtime.mutableStateMapOf<String, Int>()
@@ -497,7 +515,9 @@ class Nav(private val fx: Effects) {
             .map { LibTab.Games(it, systemLabel(it)) }
         val fav = if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()
         val recent = if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()
-        return listOf(LibTab.Games(null, "All games")) + recent + fav + systems +
+        val series = io.github.emotionalleaves.lumen.games.Series.tabs(vg.map { seriesOf(it) }).map { LibTab.Series(it.first) }
+            .let { s -> val cur = libTab; if (cur is LibTab.Series && cur !in s && vg.any { seriesOf(it) == cur.name }) s + cur else s }
+        return listOf(LibTab.Games(null, "All games")) + recent + fav + series + systems +
             listOf(LibTab.Apps(LibFilter.All, "Apps")) + (if (apps.any { it.kind == Kind.Cloud }) listOf(LibTab.Apps(LibFilter.Cloud)) else emptyList()) +
             listOf(LibTab.Apps(LibFilter.Emulators), LibTab.Apps(LibFilter.Media), LibTab.Tools)
     }
@@ -515,7 +535,7 @@ class Nav(private val fx: Effects) {
         return buildList {
             add("${items.size} $noun")
             if (items.size > 1) add("${libIndex.coerceIn(0, items.lastIndex) + 1} of ${items.size}")
-            if (libTab is LibTab.Games || libTab == LibTab.Favorites) add("by ${sortMode.label.lowercase()}")
+            if (sortableTab()) add("by ${sortMode.label.lowercase()}")
         }.joinToString("  ·  ")
     }
 
@@ -530,6 +550,7 @@ class Nav(private val fx: Effects) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
         is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
         LibTab.Favorites -> sortGames(visibleGames().filter { it.key in favorites }).map { LibItem.G(it) }
+        is LibTab.Series -> sortGames(seriesGames(t.name)).map { LibItem.G(it) }
         LibTab.Recent -> visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.map { LibItem.G(it) }
         LibTab.Tools -> Tool.entries.map { LibItem.T(it) }
     }
@@ -606,6 +627,9 @@ class Nav(private val fx: Effects) {
             val name = systemLabel(p)
             add(SearchMatch.score(q, name, p), SearchHit.System(p, name, gs.size), 25)
         }
+        visibleGames().groupBy { seriesOf(it) }.forEach { (s, gs) ->
+            if (s != null && gs.size >= 2) add(SearchMatch.score(q, s, "series games collection"), SearchHit.Series(s, gs.size), 26)
+        }
         SettingsCat.entries.forEach { cat ->
             cat.rows.filter { it != SettingRow.Handheld || handheldSettings }.forEach { row ->
                 val (label, _, detail) = runCatching { describe(this, row) }.getOrDefault(Triple(row.name, "", ""))
@@ -622,6 +646,7 @@ class Nav(private val fx: Effects) {
         when (h) {
             is SearchHit.Lib -> activateLib(h.item)
             is SearchHit.System -> { fx.sound(Sfx.Select); openLibrary(LibTab.Games(h.platform, h.name)) }
+            is SearchHit.Series -> openLibrary(LibTab.Series(h.name))
             is SearchHit.Setting -> {
                 fx.sound(Sfx.Select)
                 openScreen(Screen.Settings)
@@ -727,6 +752,7 @@ class Nav(private val fx: Effects) {
         else if (it == GameAction.Continue) rootAvailable && game.key in saveStates
         else if (it == GameAction.Disc) game.discs.size > 1 && versionIndex(game) == 0
         else if (it == GameAction.Version) game.versions.size > 1
+        else if (it == GameAction.Series) seriesOf(game)?.let { s -> seriesGames(s).size > 1 } == true
         else it != GameAction.Delete || fileAccess
     }
 
@@ -976,7 +1002,7 @@ class Nav(private val fx: Effects) {
     /** Moves to the first item of the next (or previous) letter in the current Library list. */
     fun jumpLetter(dir: Int) {
         // Letters only make sense in A–Z order: switch to it first if the list is sorted another way.
-        if ((libTab is LibTab.Games || libTab == LibTab.Favorites) && sortMode != SortMode.Name) {
+        if (sortableTab() && sortMode != SortMode.Name) {
             sortMode = SortMode.Name; libIndex = 0; toast = "Sorted by name"; fx.sortChanged(sortMode)
         }
         val items = libraryItems()
@@ -1016,7 +1042,7 @@ class Nav(private val fx: Effects) {
             Pad.Up -> if (libIndex >= cols) { libIndex -= cols; fx.sound(Sfx.Move) }
             Pad.Down -> if (libIndex + cols <= items.lastIndex) { libIndex += cols; fx.sound(Sfx.Move) }
                 else if (libIndex / cols < items.lastIndex / cols) { libIndex = items.lastIndex; fx.sound(Sfx.Move) }
-            Pad.Alt -> if (libTab is LibTab.Games || libTab == LibTab.Favorites) {
+            Pad.Alt -> if (sortableTab()) {
                 sortMode = SortMode.entries[(sortMode.ordinal + 1) % SortMode.entries.size]; libIndex = 0; fx.sound(Sfx.Move); fx.sortChanged(sortMode)
                 toast = "Sorted by ${sortMode.label.lowercase()}"
             }
@@ -1325,6 +1351,7 @@ class Nav(private val fx: Effects) {
                         }
                         GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
+                        GameAction.Series -> seriesOf(o.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == o.game.key }.coerceAtLeast(0) }
                         GameAction.Hide -> {
                             hidden = hidden + o.game.key
                             fx.hiddenChanged(hidden)

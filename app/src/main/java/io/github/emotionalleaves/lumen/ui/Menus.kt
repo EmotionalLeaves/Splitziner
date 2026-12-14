@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -226,6 +227,7 @@ fun SearchScreen(nav: Nav, dims: Dims) {
                                 is LibItem.T -> { ToolTile(item.tool, false, tile, dims); item.tool.label to "Lumen app" }
                             }
                             is SearchHit.System -> { SearchIcon(Icons.Rounded.SportsEsports, systemTint(hit.platform), tile, dims); hit.name to "${hit.count} game${if (hit.count == 1) "" else "s"}  ·  System" }
+                            is SearchHit.Series -> { SearchIcon(Icons.Rounded.CollectionsBookmark, 0xFFB0703A.toInt(), tile, dims); hit.name to "${hit.count} games  ·  Series" }
                             is SearchHit.Setting -> { SearchIcon(Icons.Rounded.Settings, 0xFF4A5568.toInt(), tile, dims); hit.label to "Setting  ·  ${hit.cat.label}" + (hit.detail.takeIf { it.isNotBlank() }?.let { "  ·  $it" } ?: "") }
                             is SearchHit.Action -> { SearchIcon(Icons.Rounded.Bolt, 0xFF2F5BD3.toInt(), tile, dims); hit.card.label to "Quick action" }
                             SearchHit.Surprise -> { SearchIcon(Icons.Rounded.Shuffle, 0xFF7A4FD3.toInt(), tile, dims); "Surprise me" to "A random game you haven't played lately" }

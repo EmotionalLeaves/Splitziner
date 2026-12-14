@@ -15,6 +15,8 @@ import io.github.emotionalleaves.lumen.ui.HomeItem
 import io.github.emotionalleaves.lumen.ui.LibFilter
 import io.github.emotionalleaves.lumen.ui.Nav
 import io.github.emotionalleaves.lumen.ui.Overlay
+import io.github.emotionalleaves.lumen.ui.LibTab
+import io.github.emotionalleaves.lumen.ui.GameAction
 import io.github.emotionalleaves.lumen.ui.PowerAction
 import io.github.emotionalleaves.lumen.ui.QuickCard
 import io.github.emotionalleaves.lumen.ui.Screen
@@ -294,6 +296,25 @@ class NavTest {
         assertEquals(listOf("Alpha"), fx.gamesLaunched)
         // Played games jump to the front, even ahead of ES-DE.
         assertEquals(HomeItem.GameTile(a), nav.homeItems()[0])
+    }
+
+    @Test fun bigSeriesGetTheirOwnTabAndGamesLinkToTheirSeries() {
+        val poke = listOf(g("Pokemon Red", "gb"), g("Pokemon Emerald", "gba"), g("Pokemon Unbound", "gba"), g("Pokemon Platinum", "nds"))
+        val zelda = listOf(g("Zelda - Minish Cap", "gba"), g("Zelda - Link's Awakening", "gb"))
+        nav.games = poke + zelda + g("Tetrisphere", "n64")
+        nav.platformNames = mapOf("gb" to "Game Boy", "gba" to "GBA", "nds" to "DS", "n64" to "N64")
+        val tabs = nav.libTabs().map { it.label }
+        assertEquals(listOf("All games", "Pokémon", "DS", "Game Boy", "GBA", "N64"), tabs.take(6))
+        nav.openLibrary(LibTab.Series("Pokémon"))
+        assertEquals(4, nav.libraryItems().size)
+        // Zelda is too small for a tab but still a search hit, and its games offer "More from this series".
+        assertTrue(GameAction.Series in nav.gameActions(zelda[0]))
+        assertFalse(GameAction.Series in nav.gameActions(nav.games.last()))
+        nav.overlay = Overlay.GameMenu(zelda[0]); nav.menuIndex = nav.gameActions(zelda[0]).indexOf(GameAction.Series)
+        keys(Pad.Confirm)
+        assertEquals(LibTab.Series("Zelda"), nav.libTab)
+        assertEquals(2, nav.libraryItems().size)
+        assertTrue("the open series stays in the tab row", LibTab.Series("Zelda") in nav.libTabs())
     }
 
     @Test fun libraryHasATabPerSystem() {

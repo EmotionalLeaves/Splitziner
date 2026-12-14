@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.70.0
+- Your biggest game series now get their own Library tabs, for example Pokémon, Mario or Zelda, with every game from every system in one place. Press L1/R1 to reach them, right after Favorites.
+- Smaller series show up in Search: type "zelda" and pick the series to see all of its games.
+- The game menu has a new "More from this series" option that jumps straight to the rest of the series.
+
 ## v3.69.0
 - Settings → Storage → Game files now explains each system: how many games it found, how many duplicate versions it merged into one, and which files it skipped and why (for example .rar files the emulators can't open).
 - Folders full of games that Lumen doesn't recognize as a system get their own row, telling you what to rename them to so the games show up.

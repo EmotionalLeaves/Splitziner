@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -560,6 +561,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 )
                 GameAction.EmulatorForAll -> MenuRow(Icons.Rounded.DoneAll, "Use it for every ${nav.systemName(game)} game", f, dims, onClick = click)
                 GameAction.Favorite -> MenuRow(Icons.Rounded.Star, if (game.key in nav.favorites) "Remove from Favorites" else "Add to Favorites", f, dims, onClick = click)
+                GameAction.Series -> MenuRow(Icons.Rounded.CollectionsBookmark, "More from this series", f, dims, sub = nav.seriesOf(game)?.let { s -> "${nav.seriesGames(s).size} ${s} games on all your systems" }, onClick = click)
                 GameAction.Info -> MenuRow(Icons.Rounded.Info, "Game info", f, dims, sub = "File, folder, size and play history", onClick = click)
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
                 GameAction.Delete -> MenuRow(Icons.Rounded.Delete, "Delete game", f, dims, onClick = click)
