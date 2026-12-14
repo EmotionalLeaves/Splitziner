@@ -133,6 +133,15 @@ class ScreensTest {
         shot("01b-missing-snes")
         inst.runOnMainSync { act.nav.overlay = null }
         Thread.sleep(400)
+        // Series shelf: Super Metroid and Metroid Fusion together, from two systems.
+        var seriesCount = 0
+        inst.runOnMainSync { act.nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Series("Metroid")); seriesCount = act.nav.libraryItems().size }
+        Thread.sleep(800)
+        log("series Metroid: $seriesCount games")
+        assertEquals(2, seriesCount)
+        shot("01b-series-metroid")
+        inst.runOnMainSync { act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Home }
+        Thread.sleep(600)
         shot("01a-home-games")
         key(KeyEvent.KEYCODE_BUTTON_X)
         assertTrue(act.nav.overlay is Overlay.GameMenu)

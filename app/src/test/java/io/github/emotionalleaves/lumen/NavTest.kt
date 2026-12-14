@@ -310,6 +310,7 @@ class NavTest {
         // Zelda is too small for a tab but still a search hit, and its games offer "More from this series".
         assertTrue(GameAction.Series in nav.gameActions(zelda[0]))
         assertFalse(GameAction.Series in nav.gameActions(nav.games.last()))
+        assertTrue(GameAction.Missing in nav.gameActions(zelda[0]))
         nav.overlay = Overlay.GameMenu(zelda[0]); nav.menuIndex = nav.gameActions(zelda[0]).indexOf(GameAction.Series)
         keys(Pad.Confirm)
         assertEquals(LibTab.Series("Zelda"), nav.libTab)

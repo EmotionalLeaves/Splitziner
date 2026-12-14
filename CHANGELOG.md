@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.73.0
+- Every game's menu (press the options button on it) now has "<system> games you don't have", so you can see the best-known games still missing for that system straight from the Library or Home.
+
 ## v3.72.2
 - Fixed for real this time: a game you already own no longer shows up under its Japanese title in the "well-known games you don't have" list. Version 3.72.1 got fooled by titles with "World" in the name. Includes everything from v3.72.0.
 

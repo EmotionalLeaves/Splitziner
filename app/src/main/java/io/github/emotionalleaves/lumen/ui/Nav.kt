@@ -166,7 +166,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -752,7 +752,7 @@ class Nav(private val fx: Effects) {
 
     fun gameActions(game: Game): List<GameAction> = GameAction.entries.filter {
         // Steam/Epic/GOG games belong to GameNative: no emulator choice, and GameNative uninstalls them.
-        if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator && it != GameAction.EmulatorForAll
+        if (io.github.emotionalleaves.lumen.games.PcGames.isPc(game)) it != GameAction.Delete && it != GameAction.Emulator && it != GameAction.EmulatorForAll && it != GameAction.Missing
         else if (it == GameAction.EmulatorForAll) gameHasOwnPlayer(game)
         else if (it == GameAction.Continue) rootAvailable && game.key in saveStates
         else if (it == GameAction.Disc) game.discs.size > 1 && versionIndex(game) == 0
@@ -1362,6 +1362,7 @@ class Nav(private val fx: Effects) {
                         }
                         GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
+                        GameAction.Missing -> { fx.sound(Sfx.Select); overlay = null; fx.findMissing(o.game.platform, systemName(o.game)) }
                         GameAction.Series -> seriesOf(o.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == o.game.key }.coerceAtLeast(0) }
                         GameAction.Hide -> {
                             hidden = hidden + o.game.key
