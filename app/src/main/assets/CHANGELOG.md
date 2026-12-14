@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.84.1
+- In the Library, the game you're on now shows how long you've played it (or "Not played yet") under its name.
+
 ## v3.84.0
 - When you've taken a screenshot of a game, Home shows your latest one behind it when you pick that game, a reminder of where you left off. Games without screenshots show their usual picture.
 - The "▲▼ scroll" hint in Game info and other reading panels only appears when there's more to scroll.

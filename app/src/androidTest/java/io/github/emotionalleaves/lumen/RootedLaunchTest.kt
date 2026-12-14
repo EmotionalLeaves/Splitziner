@@ -176,6 +176,18 @@ class RootedLaunchTest {
             for (i in 0 until 10) { Thread.sleep(1000); shots = Root.run("ls /data/media/0/Pictures/Lumen 2>/dev/null; true").out; if (shots.contains("Pokemon-Unbound-Test")) break }
             log("captures: ${shots.replace('\n', ' ')}")
             assertTrue("the in-game Screenshot wasn't named after the game", Regex("Lumen_Pokemon-Unbound-Test_\\d{8}_\\d{6}\\.png").containsMatchIn(shots))
+            // Back on Home, that screenshot becomes the game's background ("where you left off").
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            Thread.sleep(2500)
+            inst.runOnMainSync {
+                act.nav.goHome()
+                act.nav.homeIndex = act.nav.homeItems().indexOfFirst { it is io.github.emotionalleaves.lumen.ui.HomeItem.GameTile && it.game.key == game.key }.coerceAtLeast(0)
+            }
+            var thumb = false
+            for (i in 0 until 10) { Thread.sleep(800); inst.runOnMainSync { thumb = act.nav.captureThumbs.keys.any { it.contains("Pokemon-Unbound-Test") } }; if (thumb) break }
+            shot("45-home-capture")
+            log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}")
+            assertTrue("Home didn't load the game's screenshot for its background", thumb)
         } finally {
             Root.su = "su"
         }
