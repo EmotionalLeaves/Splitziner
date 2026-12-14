@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.81.0
+- Screenshots and clips you take while playing (Select + R1, Select + L1, or Screenshot in the in-game menu) are now named after the game, like "Lumen_Pokemon-Emerald_20261214_183000.png".
+- Captures shows the game's name on each picture, and the game and date when you open one. Older captures still show as before.
+
 ## v3.80.1
 - In Settings, L1 and R1 now jump to the previous or next section from anywhere, even while you're in a section's list.
 

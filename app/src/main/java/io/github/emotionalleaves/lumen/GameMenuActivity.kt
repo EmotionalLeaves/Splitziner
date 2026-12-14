@@ -71,11 +71,13 @@ object NowPlaying {
     fun set(context: Context, title: String, pkg: String, retroArch: Boolean, gameKey: String? = null, platform: String? = null) {
         context.getSharedPreferences("lumen", Context.MODE_PRIVATE).edit()
             .putString("np_title", title).putString("np_pkg", pkg).putBoolean("np_ra", retroArch)
-            .putString("np_key", gameKey).putString("np_platform", platform).apply()
+            .putString("np_key", gameKey).putString("np_platform", platform)
+            // The title as it goes into capture file names, for the root button watcher to read (see Root.comboScript).
+            .putString("np_file", Root.captureTitle(title)).apply()
     }
     fun gameKey(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_key", null)
     fun platform(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_platform", null)
-    fun clear(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).edit().remove("np_pkg").remove("np_title").apply()
+    fun clear(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).edit().remove("np_pkg").remove("np_title").remove("np_file").apply()
     fun title(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_title", null)
     fun pkg(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_pkg", null)
     fun retroArch(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getBoolean("np_ra", false)
@@ -319,7 +321,8 @@ class GameMenuActivity : ComponentActivity() {
                 finish()
                 Thread {
                     Thread.sleep(600)
-                    Root.run("mkdir -p ${Root.CAPTURES}; screencap -p ${Root.CAPTURES}/Lumen_$(date +%Y%m%d_%H%M%S).png")
+                    val name = Root.captureName(NowPlaying.title(this), java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")), "png")
+                    Root.run("mkdir -p ${Root.CAPTURES}; screencap -p '${Root.CAPTURES}/$name'")
                 }.start()
             }
             InGame.Close -> {

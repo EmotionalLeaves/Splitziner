@@ -115,8 +115,31 @@ object Root {
      */
     const val CAPTURES = "/sdcard/Pictures/Lumen"
 
+    /**
+     * A capture's file name: "Lumen_Pokemon-Emerald_20261214_183000.png", so Captures can say which game it's
+     * from. The title keeps letters, digits and dashes only (safe in any file system and in the shell).
+     */
+    fun captureName(title: String?, stamp: String, ext: String): String {
+        val t = captureTitle(title)
+        return if (t.isEmpty()) "Lumen_$stamp.$ext" else "Lumen_${t}_$stamp.$ext"
+    }
+
+    /** "Pokémon Emerald" → "Pokemon-Emerald": accents dropped, anything but letters and digits made a dash. */
+    fun captureTitle(title: String?): String =
+        java.text.Normalizer.normalize(title.orEmpty(), java.text.Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "")
+            .replace("&", " and ").replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').take(40)
+
+    /** (game title or null, when) from a capture's file name; null for names Lumen didn't make. */
+    fun captureInfo(fileName: String): Pair<String?, java.time.LocalDateTime>? {
+        val m = Regex("""^Lumen_(?:(.+)_)?(\d{8}_\d{6})\.\w+$""").find(fileName) ?: return null
+        val at = runCatching { java.time.LocalDateTime.parse(m.groupValues[2], java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) }.getOrNull() ?: return null
+        return m.groupValues[1].ifEmpty { null }?.replace('-', ' ') to at
+    }
+
     fun comboScript(combo: Combo, component: String, capture: Boolean = false, gameMenu: Boolean = false): String {
         val menuComponent = component.substringBefore('/') + "/.GameMenuActivity"
+        // The game being played, read from Lumen's own settings file, for naming captures.
+        val prefsFile = "/data/data/${component.substringBefore('/')}/shared_prefs/lumen.xml"
         val trigger = when (combo) {
             Combo.SelectStart -> "[ \$sel = 1 ] && [ \$sta = 1 ]"
             Combo.HomeButton -> "[ \$mode = 1 ]"
@@ -126,6 +149,11 @@ object Root {
             #!/system/bin/sh
             # Lumen controller combo watcher. Started by the Lumen launcher; safe to delete.
             sel=0; sta=0; mode=0; r1=0; l1=0; l3=0; r3=0; last=0; shot=0; clip=0; menu=0; recpid=""
+            # "Pokemon-Emerald_" for the game Lumen started (empty when there's none), like Root.captureName.
+            gamename() {
+              t=${'$'}(sed -n 's/.*name="np_file">\([A-Za-z0-9-]*\)<.*/\1/p' $prefsFile 2>/dev/null | head -1)
+              [ -n "${'$'}t" ] && echo "${'$'}{t}_"
+            }
             getevent -ql 2>/dev/null | while read dev type code value; do
               [ "${'$'}type" = "EV_KEY" ] || continue
               case "${'$'}value" in DOWN|00000001) v=1 ;; UP|00000000) v=0 ;; *) continue ;; esac
@@ -144,7 +172,7 @@ object Root {
                 if [ ${'$'}((now - shot)) -ge 2 ]; then
                   shot=${'$'}now
                   mkdir -p $CAPTURES
-                  f="$CAPTURES/Lumen_${'$'}(date +%Y%m%d_%H%M%S).png"
+                  f="$CAPTURES/Lumen_${'$'}(gamename)${'$'}(date +%Y%m%d_%H%M%S).png"
                   screencap -p "${'$'}f" && cmd vibrator_manager synced oneshot 60 >/dev/null 2>&1
                 fi
                 continue
@@ -166,7 +194,7 @@ object Root {
                     cmd vibrator_manager synced oneshot 40 >/dev/null 2>&1; sleep 0.15; cmd vibrator_manager synced oneshot 40 >/dev/null 2>&1
                   else
                     mkdir -p $CAPTURES
-                    screenrecord --bit-rate 8000000 --time-limit 180 "$CAPTURES/Lumen_${'$'}(date +%Y%m%d_%H%M%S).mp4" >/dev/null 2>&1 &
+                    screenrecord --bit-rate 8000000 --time-limit 180 "$CAPTURES/Lumen_${'$'}(gamename)${'$'}(date +%Y%m%d_%H%M%S).mp4" >/dev/null 2>&1 &
                     recpid=${'$'}!
                     cmd vibrator_manager synced oneshot 120 >/dev/null 2>&1
                   fi

@@ -401,6 +401,10 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
                     ) {
                         nav.captureThumbs[path]?.let { Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                             ?: run { nav.fxCapture(path) }
+                        io.github.emotionalleaves.lumen.root.Root.captureInfo(path.substringAfterLast('/'))?.first?.let { game ->
+                            Text(game, color = Ink, fontSize = dims.sp(0.026f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Night.copy(alpha = 0.6f)).padding(horizontal = dims.gap * 0.5f, vertical = 2.dp))
+                        }
                         if (path.endsWith(".mp4", true)) Icon(
                             androidx.compose.material.icons.Icons.Rounded.PlayCircle, "Clip", tint = Ink,
                             modifier = Modifier.align(Alignment.Center).size(dims.h * 0.08f),
@@ -412,7 +416,7 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
         if (nav.captureOpen) nav.captures.getOrNull(nav.captureIndex)?.let { path ->
             Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) {
                 nav.captureThumbs[path]?.let { Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
-                Text(path.substringAfterLast('/'), color = InkSoft, fontSize = dims.sp(0.032f), modifier = Modifier.align(Alignment.TopStart).padding(dims.pad))
+                Text(captureLabel(path), color = InkSoft, fontSize = dims.sp(0.032f), modifier = Modifier.align(Alignment.TopStart).padding(dims.pad))
             }
         }
         HintBar(
@@ -547,4 +551,13 @@ private fun SearchIcon(icon: ImageVector, tint: Int, size: Dp, dims: Dims) {
     Box(Modifier.size(size).clip(RoundedCornerShape(dims.corner * 0.5f)).background(Color(tint)), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Ink, modifier = Modifier.size(size * 0.5f))
     }
+}
+
+
+/** "Pokemon Emerald  ·  14 Dec 2026, 18:30" for a capture, or its file name when Lumen didn't name it. */
+fun captureLabel(path: String): String {
+    val name = path.substringAfterLast('/')
+    val (game, at) = io.github.emotionalleaves.lumen.root.Root.captureInfo(name) ?: return name
+    val whenText = at.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.getDefault()))
+    return listOfNotNull(game, whenText).joinToString("  ·  ")
 }
