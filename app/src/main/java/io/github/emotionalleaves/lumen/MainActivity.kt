@@ -270,6 +270,7 @@ class MainActivity : ComponentActivity(), Effects {
         // Coming back (from a game, or the screen turning on) counts as activity: never wake up dimmed.
         nav.lastInput = System.currentTimeMillis(); nav.dimmed = false
         prefs.finished().let { if (it != nav.finished) nav.finished = it } // the in-game menu can mark games finished
+        loadCaptures() // new screenshots from the game you just left, for its menu's "Screenshots and clips"
         detectControllerStyle()
         watchJob?.cancel()
         goImmersive()

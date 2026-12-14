@@ -402,6 +402,16 @@ class NavTest {
         assertNull(nav.captureGame); assertEquals(4, nav.shownCaptures().size)
         keys(Pad.L1)
         assertEquals("Golden Sun", nav.captureGame)
+        // From a game's menu: its own screenshots and clips.
+        val emerald = g("Pokémon Emerald", "gba"); val other = g("Metroid Fusion", "gba")
+        nav.games = listOf(emerald, other)
+        assertEquals(2, nav.capturesOf(emerald).size)
+        assertFalse(GameAction.Captures in nav.gameActions(other))
+        nav.openScreen(io.github.emotionalleaves.lumen.ui.Screen.Home)
+        nav.overlay = Overlay.GameMenu(emerald); nav.menuIndex = nav.gameActions(emerald).indexOf(GameAction.Captures)
+        keys(Pad.Confirm)
+        assertEquals(io.github.emotionalleaves.lumen.ui.Screen.Captures, nav.screen)
+        assertEquals("Pokemon Emerald", nav.captureGame)
     }
 
     @Test fun libraryHasATabPerSystem() {

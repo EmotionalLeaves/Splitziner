@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.83.0
+- A game's menu (press the options button on it) now has "Screenshots and clips" when you've captured any, opening Captures with just that game's pictures and clips.
+
 ## v3.82.0
 - In Captures, L1 and R1 now show one game's screenshots and clips at a time, then everything again. The line at the top names the game you're looking at.
 

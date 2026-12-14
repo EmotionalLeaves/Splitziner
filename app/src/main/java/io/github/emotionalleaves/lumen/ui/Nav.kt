@@ -172,7 +172,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Finished, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Finished, Captures, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -392,6 +392,13 @@ class Nav(private val fx: Effects) {
 
     /** The games your captures are from, most recent first (captures are newest first). */
     fun captureGames(): List<String> = captures.mapNotNull { io.github.emotionalleaves.lumen.root.Root.captureInfo(it.substringAfterLast('/'))?.first }.distinct()
+
+    /** A game's screenshots and clips (matched by the game name in their file names). */
+    fun capturesOf(g: Game): List<String> {
+        val name = io.github.emotionalleaves.lumen.root.Root.captureTitle(g.title).replace('-', ' ')
+        if (name.isEmpty()) return emptyList()
+        return captures.filter { io.github.emotionalleaves.lumen.root.Root.captureInfo(it.substringAfterLast('/'))?.first == name }
+    }
 
     /** The captures on screen: all, or one game's. */
     fun shownCaptures(): List<String> = captureGame?.let { g -> captures.filter { io.github.emotionalleaves.lumen.root.Root.captureInfo(it.substringAfterLast('/'))?.first == g } } ?: captures
@@ -814,6 +821,7 @@ class Nav(private val fx: Effects) {
         else if (it == GameAction.Disc) game.discs.size > 1 && versionIndex(game) == 0
         else if (it == GameAction.Version) game.versions.size > 1
         else if (it == GameAction.Series) seriesOf(game)?.let { s -> seriesGames(s).size > 1 } == true
+        else if (it == GameAction.Captures) capturesOf(game).isNotEmpty()
         else it != GameAction.Delete || fileAccess
     }
 
@@ -894,7 +902,7 @@ class Nav(private val fx: Effects) {
             Screen.Wifi -> { listIndex = 0; fx.loadWifi() }
             Screen.Bluetooth -> { listIndex = 0; fx.loadBluetooth() }
             Screen.Cleanup -> { cleanupIndex = 0; fx.loadCleanup() }
-            Screen.Captures -> { captureIndex = 0; captureOpen = false; fx.loadCaptures() }
+            Screen.Captures -> { captureIndex = 0; captureOpen = false; captureGame = null; fx.loadCaptures() }
             Screen.Monitor -> { vitals = emptyList(); fx.startMonitor() }
             Screen.Bios -> { listIndex = 0; fx.loadBios() }
             Screen.Backup -> { listIndex = 0; fx.loadBackups() }
@@ -1431,6 +1439,10 @@ class Nav(private val fx: Effects) {
                         GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
                         GameAction.Note -> openOverlay(Overlay.Keys(KbPurpose.GameNote, game = o.game))
+                        GameAction.Captures -> {
+                            val name = io.github.emotionalleaves.lumen.root.Root.captureTitle(o.game.title).replace('-', ' ')
+                            overlay = null; fx.sound(Sfx.Select); openScreen(Screen.Captures); captureGame = name
+                        }
                         GameAction.Finished -> {
                             val on = o.game.key !in finished
                             finished = if (on) finished + o.game.key else finished - o.game.key
