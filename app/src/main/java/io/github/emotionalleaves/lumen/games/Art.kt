@@ -125,6 +125,9 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
     /** Opens Lumen's bundled picture list (assets/art-index.dat), set by the app. */
     var bundledIndexFile: (() -> java.io.InputStream)? = null
 
+    /** Every game the picture library knows for a system (from the bundled list), or null. */
+    fun knownGames(system: String): List<String>? = bundledIndex(system, ArtKind.Box)
+
     /** One system's picture names of one kind from the bundled list; null when the list doesn't have the system. */
     private fun bundledIndex(system: String, kind: ArtKind): List<String>? {
         val open = bundledIndexFile ?: return null

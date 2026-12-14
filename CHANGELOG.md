@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.72.0
+- In Settings → Storage → Game files, press the confirm button on a system to see the 15 best-known games for it that aren't in your library yet, ranked by how many Wikipedia languages have an article on each. It works offline.
+- Japanese releases of games you'd know under a western name (Bio Hazard and Resident Evil, say) are counted once.
+
 ## v3.71.0
 - On Home, move down from a game to find an "All Pokémon games" card (or Mario, Zelda and so on). It shows how many games of that series you have and on how many systems, and opens them all in one list.
 - Game info now names the game's series and how many of its games you have.

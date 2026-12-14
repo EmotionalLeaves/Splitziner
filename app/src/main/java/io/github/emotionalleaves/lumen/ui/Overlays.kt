@@ -153,6 +153,22 @@ fun LumenApp(nav: Nav) {
             Overlay.Perf -> CenterPanel(dims) { PerfPanel(nav, dims) }
             is Overlay.Confirm -> CenterPanel(dims) { ConfirmPanel(nav, o, dims) }
             is Overlay.CleanConfirm -> CenterPanel(dims) { CleanConfirmPanel(nav, o, dims) }
+            is Overlay.Missing -> CenterPanel(dims) {
+                Text("Well-known ${o.system} games you don't have", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                if (o.games.isEmpty()) Text("You already have every well-known ${o.system} game Lumen knows about.", color = InkSoft, fontSize = dims.sp(0.032f))
+                else Column(Modifier.heightIn(max = dims.h * 0.62f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    o.games.forEachIndexed { i, (title, score) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${i + 1}.", color = InkFaint, fontSize = dims.sp(0.03f), modifier = Modifier.width(dims.gap * 2.2f))
+                            Text(title, color = Ink, fontSize = dims.sp(0.03f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text("$score languages", color = InkFaint, fontSize = dims.sp(0.026f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Text("Ranked by how many Wikipedia languages have an article on the game  ·  any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
+            }
             is Overlay.Report -> CenterPanel(dims) {
                 Text("Last game launch", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(dims.gap * 0.5f))

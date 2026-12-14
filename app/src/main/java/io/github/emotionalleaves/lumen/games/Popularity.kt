@@ -62,6 +62,9 @@ object Popularity {
      * The game's score, or null when it isn't known (ROM hacks, homebrew). A name found only under another
      * system (a port, or a system Wikidata files differently) counts for half.
      */
+    /** The score of a name key on one platform (no cross-platform fallback). */
+    fun scoreFor(platform: String, key: String): Int? = table["${SAME_AS[platform] ?: platform}|$key"]
+
     fun score(game: Game): Int? {
         if (table.isEmpty()) return null
         if (game.platform == "steam") return table["steam|${game.fileName}"]

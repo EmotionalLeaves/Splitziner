@@ -1,0 +1,28 @@
+package io.github.emotionalleaves.lumen
+
+import io.github.emotionalleaves.lumen.games.Game
+import io.github.emotionalleaves.lumen.games.MissingGames
+import io.github.emotionalleaves.lumen.games.Popularity
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MissingGamesTest {
+    @Test fun listsBestKnownGamesYouDontHave() {
+        val names = listOf(
+            "Super Mario World (USA)", "Super Mario World (Europe)", "Legend of Zelda, The - A Link to the Past (USA)",
+            "Super Metroid (Japan, USA)", "Chrono Trigger (USA)", "Obscure Thing (Japan)", "Super Metroid (Beta)",
+            "Chrono Torigaa (Japan)", "Tales of Phantasia (Japan)",
+        )
+        val scores = mapOf("supermarioworld" to 46, "legendofzeldaalinktopast" to 40, "supermetroid" to 30, "chronotrigger" to 35, "obscurething" to 1, "chronotorigaa" to 35, "talesofphantasia" to 20)
+        val owned = listOf(Game("/r/snes/Super Metroid (USA).sfc", "snes", "Super Metroid", "USA", "Super Metroid (USA).sfc", 0L))
+        val out = MissingGames.find(names, owned) { k -> scores[k] }
+        assertEquals(listOf("Super Mario World" to 46, "The Legend of Zelda - A Link to the Past" to 40, "Chrono Trigger" to 35, "Tales of Phantasia" to 20), out)
+        assertEquals("legendofzeldaalinktopast", Popularity.key("Legend of Zelda, The - A Link to the Past (USA)"))
+    }
+
+    @Test fun displayNamesReadNaturally() {
+        assertEquals("The Legend of Zelda - A Link to the Past", MissingGames.display("Legend of Zelda, The - A Link to the Past (USA) (Rev 1)"))
+        assertEquals("The Simpsons", MissingGames.display("Simpsons, The (Europe)"))
+        assertEquals("Pokemon - Emerald Version", MissingGames.display("Pokemon - Emerald Version (USA, Europe)"))
+    }
+}

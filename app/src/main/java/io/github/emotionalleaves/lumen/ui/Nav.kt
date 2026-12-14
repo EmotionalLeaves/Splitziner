@@ -188,6 +188,8 @@ sealed interface Overlay {
     data class GetEmulator(val game: Game) : Overlay
     data class DeleteGame(val game: Game) : Overlay
     data class GameInfo(val game: Game) : Overlay
+    /** Well-known games of a system that aren't in the library: (title, popularity). */
+    data class Missing(val system: String, val games: List<Pair<String, Int>>) : Overlay
     data object ReinstallConfirm : Overlay
     data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
@@ -240,6 +242,8 @@ interface Effects {
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
+    /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
+    fun findMissing(platform: String, name: String) {}
     fun discChoiceChanged(choice: Map<String, Int>) {}
     fun versionChoiceChanged(choice: Map<String, Int>) {}
     fun downloadAllArt() {}
@@ -1188,6 +1192,7 @@ class Nav(private val fx: Effects) {
             Overlay.ReinstallConfirm -> confirmIndex = 1
             is Overlay.WhatsNew -> {}
             is Overlay.Report -> {}
+            is Overlay.Missing -> {}
             is Overlay.LaunchFailed -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(if (o.purpose == KbPurpose.ProfileName) settings.profileName else "")
             is Overlay.Confirm -> confirmIndex = 1
@@ -1255,6 +1260,7 @@ class Nav(private val fx: Effects) {
             }
             is Overlay.WhatsNew -> { overlay = null; fx.sound(Sfx.Back) }
             is Overlay.Report -> { overlay = null; fx.sound(Sfx.Back) }
+            is Overlay.Missing -> { overlay = null; fx.sound(Sfx.Back) }
             Overlay.ReinstallConfirm -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }
@@ -1457,7 +1463,7 @@ class Nav(private val fx: Effects) {
                 filesBusy -> toast = "Still sorting…"
                 looseGames == 0 -> toast = "Every game is already in its system's folder"
                 else -> { fx.sound(Sfx.Select); filesBusy = true; toast = "Sorting $looseGames game${if (looseGames == 1) "" else "s"}…"; fx.sortLooseGames() }
-            }
+            } else fileStats.getOrNull(listIndex - 1)?.let { s -> fx.sound(Sfx.Select); fx.findMissing(s.platform, s.name) }
             Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
             else -> {}
         }

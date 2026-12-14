@@ -554,6 +554,20 @@ class MainActivity : ComponentActivity(), Effects {
         }
     }
 
+    override fun findMissing(platform: String, name: String) {
+        lifecycleScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                val system = library.platforms[platform]?.libretro ?: return@withContext null
+                val names = library.art.knownGames(system) ?: return@withContext null
+                io.github.emotionalleaves.lumen.games.MissingGames.find(names, nav.games.filter { it.platform == platform }) { k ->
+                    io.github.emotionalleaves.lumen.games.Popularity.scoreFor(platform, k)
+                }
+            }
+            if (list == null) nav.toast = "Lumen doesn't have a game list for $name yet"
+            else nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.Missing(name, list)
+        }
+    }
+
     override fun sortLooseGames() {
         lifecycleScope.launch {
             val moved = withContext(Dispatchers.IO) {
