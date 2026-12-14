@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.65.0
+- **Sharper Dreamcast games:** Flycast now renders at twice the Dreamcast's resolution (1280x960). Like the N64 and PS1 settings, it's set once and only while it's still at the core's default.
+- Fix: Top picks and the Most popular sort could stay missing until something else changed on screen, because the popularity table loads in the background when Lumen starts. They now show as soon as it's ready.
+
 ## v3.64.0
 - **Top picks on Home:** Home now always suggests at least two games you haven't played yet. Games added in the last few days come first, then the best-known games in your library (from the popularity table), tagged "Top pick". There's always something good to try a press away, even with a long recently-played list. ROM hacks and homebrew aren't called top picks, and Steam games that still need downloading aren't suggested.
 

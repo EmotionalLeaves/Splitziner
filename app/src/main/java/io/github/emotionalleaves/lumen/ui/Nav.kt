@@ -374,6 +374,9 @@ class Nav(private val fx: Effects) {
     var firstSeen by mutableStateOf<Map<String, Long>>(emptyMap())
 
     /** "New" for games added in the last 3 days that haven't been played yet. */
+    /** Set once the popularity table has loaded (in the background at start), so Home and sorts redraw with it. */
+    var popularityReady by mutableStateOf(false)
+
     /** Home's suggested games (unplayed, well known), tagged "Top pick". */
     private var topPicks: Set<String> = emptySet()
 
@@ -437,7 +440,7 @@ class Nav(private val fx: Effects) {
      */
     fun homeItems(t: Tab = tab): List<HomeItem> {
         // Worked out once per change instead of on every frame (it sorts every app and game).
-        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden, favorites, io.github.emotionalleaves.lumen.games.Popularity.loaded, firstSeen)
+        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden, favorites, popularityReady, firstSeen)
         homeCache[t]?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] }) return v }
         return computeHome(t).also { homeCache[t] = key to it }
     }
@@ -514,7 +517,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) io.github.emotionalleaves.lumen.games.Popularity.loaded else null)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }

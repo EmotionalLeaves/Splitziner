@@ -93,5 +93,7 @@ class ControllerStyleTest {
         assertTrue(EmulatorSetup.tuneOptions(opt, n64, emptySet())!!.contains("mupen64plus-cpucore = \"dynamic_recompiler\""))
         assertNull(EmulatorSetup.tuneOptions(opt.replace("640x480", "960x720"), n64, emptySet())) // you chose: left alone
         assertNull(EmulatorSetup.tuneOptions(opt, n64, setOf("mupen64plus-43screensize")))     // tuned before
+        val dc = EmulatorSetup.CORE_TUNING.getValue("Flycast")
+        assertTrue(EmulatorSetup.tuneOptions("reicast_internal_resolution = \"640x480\"\n", dc, emptySet())!!.contains("1280x960"))
     }
 }
