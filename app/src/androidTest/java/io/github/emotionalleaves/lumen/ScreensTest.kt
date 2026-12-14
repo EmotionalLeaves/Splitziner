@@ -303,6 +303,10 @@ class ScreensTest {
         val menu = inst.startActivitySync(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(1200)
         shot("20-in-game-menu")
+        // The list is taller than the screen: moving down must scroll the focused row into view.
+        repeat(20) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(120) }
+        Thread.sleep(600)
+        shot("20b-in-game-menu-bottom")
         key(KeyEvent.KEYCODE_BACK)
         Thread.sleep(600)
         assertTrue(menu.isFinishing || menu.isDestroyed)

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -207,6 +208,9 @@ class GameMenuActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner)).background(Color(0x22FFFFFF)).padding(dims.gap * 0.6f))
                         }
                         Spacer(Modifier.height(dims.gap))
+                        // Keep the focused row on screen: the list is taller than the screen, and the pad moves the focus.
+                        val requesters = remember(items) { items.map { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
+                        LaunchedEffect(index) { requesters.getOrNull(index)?.bringIntoView() }
                         items.forEachIndexed { i, item ->
                             val f = i == index
                             val value = when (item) {
@@ -219,9 +223,9 @@ class GameMenuActivity : ComponentActivity() {
                                 else -> null
                             }
                             Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(dims.corner)).background(if (f) Ink else Color.Transparent)
+                                Modifier.fillMaxWidth().bringIntoViewRequester(requesters[i]).clip(RoundedCornerShape(dims.corner)).background(if (f) Ink else Color.Transparent)
                                     .clickable { index = i; activate(item) }
-                                    .padding(horizontal = dims.gap, vertical = dims.h * 0.018f),
+                                    .padding(horizontal = dims.gap, vertical = dims.h * 0.011f),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.label, color = if (f) Night else Ink, fontSize = dims.sp(0.038f), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
