@@ -132,8 +132,9 @@ fun BackupScreen(nav: Nav, dims: Dims) {
 }
 
 /** One system's line in the library check: games, duplicates merged, files its emulators can't open. */
-fun systemCheck(s: io.github.emotionalleaves.lumen.games.SystemFiles, skipped: Map<String, Int>): String = buildList {
+fun systemCheck(s: io.github.emotionalleaves.lumen.games.SystemFiles, skipped: Map<String, Int>, coverage: Pair<Int, Int>? = null): String = buildList {
     add("${s.games} game${if (s.games == 1) "" else "s"}")
+    if (coverage != null && coverage.second > 0) add("${coverage.first} of the ${coverage.second} best-known")
     if (s.merged > 0) add("${s.merged} duplicate${if (s.merged == 1) "" else "s"} merged")
     val n = skipped.values.sum()
     if (n > 0) add("$n file${if (n == 1) "" else "s"} skipped: " + skipped.entries.sortedByDescending { it.value }.take(3).joinToString { "${it.key} ×${it.value}" } + " (not a type its emulators open)")
@@ -146,7 +147,7 @@ fun FilesScreen(nav: Nav, dims: Dims) {
         if (nav.looseGames == 0) "Every game is already in its system's folder" else "${nav.looseGames} game${if (nav.looseGames == 1) " is" else "s are"} outside a system folder (in Download, say). Moves them in, disc tracks included.",
         when { nav.filesBusy -> "Sorting…"; nav.looseGames == 0 -> "Done"; else -> "Sort" }) }
     nav.fileStats.forEachIndexed { i, s ->
-        rows += { f -> ToolRow(nav, i + 1, f, dims, Icons.Rounded.SportsEsports, InkSoft, s.name, systemCheck(s, nav.skippedFiles[s.platform].orEmpty()), bytes(s.bytes)) }
+        rows += { f -> ToolRow(nav, i + 1, f, dims, Icons.Rounded.SportsEsports, InkSoft, s.name, systemCheck(s, nav.skippedFiles[s.platform].orEmpty(), nav.coverage[s.platform]), bytes(s.bytes)) }
     }
     // Folders that look like they hold games but whose name isn't a system Lumen knows.
     nav.unknownFolders.take(12).forEachIndexed { i, (path, n) ->

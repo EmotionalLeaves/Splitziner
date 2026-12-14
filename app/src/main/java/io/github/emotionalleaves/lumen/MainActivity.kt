@@ -556,6 +556,15 @@ class MainActivity : ComponentActivity(), Effects {
             nav.looseGames = library.loose.size
             nav.skippedFiles = library.skippedFiles
             nav.unknownFolders = library.unknownFolders
+            // "12 of the 50 best-known": worked out after the sizes, since it reads the big picture list.
+            nav.coverage = withContext(Dispatchers.IO) {
+                val systems = stats.mapNotNull { s -> library.platforms[s.platform]?.libretro?.let { s.platform to it } }
+                val names = library.art.knownGames(systems.map { it.second }.toSet())
+                systems.mapNotNull { (p, sys) ->
+                    val list = names[sys] ?: return@mapNotNull null
+                    io.github.emotionalleaves.lumen.games.MissingGames.coverage(list, games.filter { it.platform == p }) { k -> io.github.emotionalleaves.lumen.games.Popularity.scoreFor(p, k) }?.let { p to it }
+                }.toMap()
+            }
         }
     }
 

@@ -125,6 +125,22 @@ class ArtStore(private val cacheRoot: File, private val esdeMedia: () -> List<Fi
     /** Opens Lumen's bundled picture list (assets/art-index.dat), set by the app. */
     var bundledIndexFile: (() -> java.io.InputStream)? = null
 
+    /** Box-art names for several systems in one pass over the bundled list (it's big: read it once, not per system). */
+    fun knownGames(systems: Set<String>): Map<String, List<String>> {
+        val open = bundledIndexFile ?: return emptyMap()
+        val out = HashMap<String, MutableList<String>>()
+        runCatching {
+            java.util.zip.GZIPInputStream(open()).bufferedReader().useLines { lines ->
+                for (l in lines) {
+                    val tab = l.indexOf('\t'); if (tab <= 0) continue
+                    val sys = l.substring(0, tab); if (sys !in systems) continue
+                    val parts = l.split('\t'); if (parts.size >= 3 && 'B' in parts[2]) out.getOrPut(sys) { ArrayList() } += parts[1]
+                }
+            }
+        }
+        return out
+    }
+
     /** Every game the picture library knows for a system (from the bundled list), or null. */
     fun knownGames(system: String): List<String>? = bundledIndex(system, ArtKind.Box)
 

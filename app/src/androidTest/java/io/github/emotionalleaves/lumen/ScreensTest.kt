@@ -315,6 +315,11 @@ class ScreensTest {
         // Game files: space per system, measured from the test games.
         inst.runOnMainSync { act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Files) }
         Thread.sleep(1500)
+        var cov: Map<String, Pair<Int, Int>> = emptyMap()
+        for (i in 0 until 40) { inst.runOnMainSync { cov = act.nav.coverage }; if (cov.isNotEmpty()) break; Thread.sleep(250) }
+        log("collection coverage: $cov")
+        assertTrue("no collection count for SNES", (cov["snes"]?.first ?: 0) >= 1)
+        Thread.sleep(300)
         shot("21-game-files")
         assertEquals(Screen.Files, act.nav.screen)
         inst.runOnMainSync { act.nav.openScreen(Screen.Home) }

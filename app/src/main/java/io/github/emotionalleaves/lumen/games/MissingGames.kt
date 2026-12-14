@@ -17,8 +17,7 @@ object MissingGames {
      * ("Super Mario World (USA)"); [owned] are your games for that system; [score] looks up a name key.
      */
     fun find(names: List<String>, owned: List<Game>, limit: Int = LIMIT, score: (String) -> Int?): List<Pair<String, Int>> {
-        val have = owned.flatMap { listOf(it.title, it.fileName.substringBeforeLast('.')) + it.versions.map { v -> v.substringAfterLast('/').substringBeforeLast('.') } }
-            .map { Popularity.key(it) }.toHashSet()
+        val have = ownedKeys(owned)
         val found = ArtStore.matchTable(names).asSequence()
             .filter { (k, _) -> k !in have }
             .mapNotNull { (k, n) -> score(k)?.takeIf { it >= MIN_SCORE }?.let { n to it } }
@@ -33,6 +32,29 @@ object MissingGames {
             .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
             .take(limit)
     }
+
+    /** How many of a system's best-known games make up its "set" for the collection count. */
+    const val SET_SIZE = 50
+
+    /**
+     * Your share of a system's [SET_SIZE] best-known games: (have, of). "of" is smaller for systems with fewer
+     * well-known games. Null when the lists know nothing for the system.
+     */
+    fun coverage(names: List<String>, owned: List<Game>, score: (String) -> Int?): Pair<Int, Int>? {
+        val have = ownedKeys(owned)
+        val all = ArtStore.matchTable(names).mapNotNull { (k, n) -> score(k)?.takeIf { it >= MIN_SCORE }?.let { Triple(k, n, it) } }
+        if (all.isEmpty()) return null
+        val westernScores = all.filter { !japanOnly(it.second) }.map { it.third }.toHashSet()
+        val set = all.filter { !japanOnly(it.second) || it.third !in westernScores || it.first in have }
+            .distinctBy { Popularity.key(display(it.second)) }
+            .sortedWith(compareByDescending<Triple<String, String, Int>> { it.third }.thenBy { it.second })
+            .take(SET_SIZE)
+        return set.count { it.first in have } to set.size
+    }
+
+    private fun ownedKeys(owned: List<Game>) =
+        owned.flatMap { listOf(it.title, it.fileName.substringBeforeLast('.')) + it.versions.map { v -> v.substringAfterLast('/').substringBeforeLast('.') } }
+            .map { Popularity.key(it) }.toHashSet()
 
     /** Released only in Japan, judged by the bracketed tags alone (a title can contain "World"). */
     private fun japanOnly(name: String): Boolean {

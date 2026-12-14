@@ -352,6 +352,8 @@ class Nav(private val fx: Effects) {
     var playLog by mutableStateOf<Map<String, Long>>(emptyMap())
     /** Days you've played on, for the streak in Profile. */
     var playDays by mutableStateOf<Set<java.time.LocalDate>>(emptySet())
+    /** Per system: how many of its best-known games you have, and out of how many (Game files). */
+    var coverage by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap())
     var nowPlaying by mutableStateOf<String?>(null)
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())

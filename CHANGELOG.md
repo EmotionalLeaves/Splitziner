@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.79.0
+- Settings → Storage → Game files now shows, for each system, how many of its 50 best-known games you have, for example "SNES: 12 of the 50 best-known". Press confirm on a system to see which ones you're missing.
+
 ## v3.78.2
 - Open Search without typing and, after your recent games, you'll see the "Play next" games from series you've finished.
 - In the in-game menu, "Mark as finished" no longer shows ‹ › arrows, since it's a switch you press, not a value you slide.

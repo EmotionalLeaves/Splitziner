@@ -20,6 +20,15 @@ class MissingGamesTest {
         assertEquals("legendofzeldaalinktopast", Popularity.key("Legend of Zelda, The - A Link to the Past (USA)"))
     }
 
+    @Test fun coverageCountsYourShareOfTheBestKnown() {
+        val names = listOf("Alpha (USA)", "Beta (USA)", "Gamma (USA)", "Gamma Japan Title (Japan)", "Tiny (USA)")
+        val scores = mapOf("alpha" to 30, "beta" to 20, "gamma" to 10, "gammajapantitle" to 10, "tiny" to 1)
+        val owned = listOf(Game("/r/snes/Beta (USA).sfc", "snes", "Beta", "USA", "Beta (USA).sfc", 0L))
+        assertEquals(1 to 3, MissingGames.coverage(names, owned) { scores[it] })
+        assertEquals(null, MissingGames.coverage(listOf("Tiny (USA)"), owned) { scores[it] })
+        assertEquals("4 games  ·  1 of the 3 best-known", io.github.emotionalleaves.lumen.ui.systemCheck(io.github.emotionalleaves.lumen.games.SystemFiles("snes", "SNES", 4, 0), emptyMap(), 1 to 3))
+    }
+
     @Test fun displayNamesReadNaturally() {
         assertEquals("The Legend of Zelda - A Link to the Past", MissingGames.display("Legend of Zelda, The - A Link to the Past (USA) (Rev 1)"))
         assertEquals("The Simpsons", MissingGames.display("Simpsons, The (Europe)"))
@@ -36,5 +45,7 @@ class MissingGamesRealDataTest {
         val owned = listOf(Game("/r/snes/Super Mario World (USA).sfc", "snes", "Super Mario World", "USA", "Super Mario World (USA).sfc", 0L))
         val out = MissingGames.find(names, owned) { k -> Popularity.scoreFor("snes", k) }
         org.junit.Assert.assertTrue(out.toString(), out.none { it.first.startsWith("Super Mario World") })
+        val cov = MissingGames.coverage(names, owned) { k -> Popularity.scoreFor("snes", k) }!!
+        assertEquals(1 to 50, cov) // Super Mario World is one of the 50 best-known SNES games, counted once
     }
 }
