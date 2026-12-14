@@ -1262,7 +1262,7 @@ class Nav(private val fx: Effects) {
             is Overlay.GetEmulator -> confirmIndex = 0
             is Overlay.RestoreConfirm -> confirmIndex = 1
             is Overlay.DeleteGame -> confirmIndex = 1
-            is Overlay.GameInfo -> {}
+            is Overlay.GameInfo -> panelLine = 0
             Overlay.ReinstallConfirm -> confirmIndex = 1
             is Overlay.WhatsNew -> panelLine = 0
             is Overlay.Report -> panelLine = 0
@@ -1344,9 +1344,14 @@ class Nav(private val fx: Effects) {
                 Pad.Confirm -> { overlay = null; if (confirmIndex == 0) { fx.sound(Sfx.Select); fx.reinstallEmulators() } else fx.sound(Sfx.Back) }
                 else -> {}
             }
-            is Overlay.GameInfo -> if (p == Pad.Back || p == Pad.Confirm) {
-                fx.sound(Sfx.Back)
-                overlay = Overlay.GameMenu(o.game); menuIndex = gameActions(o.game).indexOf(GameAction.Info).coerceAtLeast(0)
+            is Overlay.GameInfo -> when (p) {
+                Pad.Up -> if (panelLine > 0) { panelLine--; fx.sound(Sfx.Move) }
+                Pad.Down -> if (panelLine < panelLines) { panelLine++; fx.sound(Sfx.Move) }
+                Pad.Back, Pad.Confirm -> {
+                    fx.sound(Sfx.Back)
+                    overlay = Overlay.GameMenu(o.game); menuIndex = gameActions(o.game).indexOf(GameAction.Info).coerceAtLeast(0)
+                }
+                else -> {}
             }
             is Overlay.DeleteGame -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }

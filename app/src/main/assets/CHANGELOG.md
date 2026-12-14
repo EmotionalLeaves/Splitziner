@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.83.3
+- Game info now scrolls with up and down when it has more lines than fit (a note, series, versions, play history…), so nothing is cut off at the bottom.
+
 ## v3.83.2
 - Search results now scroll to follow your selection, so moving down past the first few results no longer hides the one you're on.
 - What's new, the launch report and the missing-games list now scroll with up and down on the pad; any other button closes them, as before.

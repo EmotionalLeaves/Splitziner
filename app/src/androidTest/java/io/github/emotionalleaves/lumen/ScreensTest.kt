@@ -169,6 +169,21 @@ class ScreensTest {
         log("game menu: focus $at of $count rows")
         assertEquals(count - 1, at)
         shot("01c2-game-options-bottom")
+        // Game info with every row shown (note, finished, series…): it must fit or scroll.
+        var menuBefore: Overlay? = null
+        inst.runOnMainSync {
+            menuBefore = act.nav.overlay
+            val g = act.nav.games.first { it.title.contains("Metroid") }
+            act.nav.notes = mapOf(g.key to "Find the speed booster"); act.nav.finished = setOf(g.key)
+            act.nav.overlay = Overlay.GameInfo(g); act.nav.panelLine = 0
+        }
+        Thread.sleep(700)
+        shot("01c3-game-info")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, 4)
+        Thread.sleep(500)
+        shot("01c4-game-info-scrolled")
+        inst.runOnMainSync { act.nav.notes = emptyMap(); act.nav.finished = emptySet(); act.nav.overlay = menuBefore }
+        Thread.sleep(400)
         key(KeyEvent.KEYCODE_BUTTON_B)
         key(KeyEvent.KEYCODE_BUTTON_A)
         log("launch with no emulator says: ${act.nav.toast}")
@@ -288,6 +303,13 @@ class ScreensTest {
         // A query that matches a game, a setting and an action, to see mixed results.
         inst.runOnMainSync { act.nav.keyboard.reset("s") }
         shot("16b-search-mixed")
+        // Walk down the results: the list must follow the focus.
+        var resultCount = 0
+        inst.runOnMainSync { act.nav.searchInResults = true; act.nav.searchIndex = 0; resultCount = act.nav.searchResults().size }
+        repeat(minOf(resultCount - 1, 12)) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(120) }
+        Thread.sleep(700)
+        log("search: $resultCount results, focus at ${act.nav.searchIndex}")
+        shot("16c-search-scrolled")
         key(KeyEvent.KEYCODE_BACK)
         key(KeyEvent.KEYCODE_DPAD_UP)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)

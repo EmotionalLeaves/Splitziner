@@ -219,14 +219,16 @@ fun LumenApp(nav: Nav) {
                 }
                 val rows = nav.gameInfo(o.game).toMutableList()
                 size.value?.let { s -> rows.add(rows.indexOfFirst { it.first == "Folder" } + 1, "Size" to s) }
-                rows.forEach { (k, v) ->
-                    Row(Modifier.padding(vertical = 2.dp)) {
-                        Text(k, color = InkFaint, fontSize = dims.sp(0.032f), modifier = Modifier.width(dims.w * 0.12f))
-                        Text(v, color = Ink, fontSize = dims.sp(0.032f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.heightIn(max = dims.h * 0.58f).verticalScroll(panelScroll(nav, dims))) {
+                    rows.forEach { (k, v) ->
+                        Row(Modifier.padding(vertical = 2.dp)) {
+                            Text(k, color = InkFaint, fontSize = dims.sp(0.032f), modifier = Modifier.width(dims.w * 0.12f))
+                            Text(v, color = Ink, fontSize = dims.sp(0.032f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 Spacer(Modifier.height(dims.gap))
-                Text("${confirmGlyph(nav.settings.nintendoLayout)} or ${backGlyph(nav.settings.nintendoLayout)} goes back", color = InkSoft, fontSize = dims.sp(0.028f))
+                Text("▲▼ scroll  ·  ${confirmGlyph(nav.settings.nintendoLayout)} or ${backGlyph(nav.settings.nintendoLayout)} goes back", color = InkSoft, fontSize = dims.sp(0.028f))
             }
             is Overlay.DeleteGame -> CenterPanel(dims) {
                 Text("Delete ${o.game.title}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
