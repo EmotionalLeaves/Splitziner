@@ -209,7 +209,11 @@ fun SearchScreen(nav: Nav, dims: Dims) {
                 KeyboardView(nav, nav.keyboard, !nav.searchInResults && nav.overlay == null, dims)
             }
             Spacer(Modifier.width(dims.gap * 1.5f))
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = dims.h * 0.1f, bottom = dims.h * 0.2f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Keep the focused result on screen as the pad moves through up to 40 of them.
+            val resultList = rememberLazyListState()
+            val header = if (results.isNotEmpty() && nav.keyboard.text.isBlank()) 1 else 0
+            LaunchedEffect(nav.searchIndex, nav.searchInResults) { if (nav.searchInResults) resultList.animateScrollToItem((nav.searchIndex + header - 1).coerceAtLeast(0)) }
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = resultList, contentPadding = PaddingValues(top = dims.h * 0.1f, bottom = dims.h * 0.2f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (results.isEmpty()) item {
                     Text(if (nav.keyboard.text.isBlank()) "Find games, apps, systems, settings and actions. Words in any order, or initials like \"smw\"."
                         else "Nothing matches \"${nav.keyboard.text}\".", color = InkSoft, fontSize = dims.sp(0.036f))

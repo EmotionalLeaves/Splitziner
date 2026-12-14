@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.83.2
+- Search results now scroll to follow your selection, so moving down past the first few results no longer hides the one you're on.
+- What's new, the launch report and the missing-games list now scroll with up and down on the pad; any other button closes them, as before.
+
 ## v3.83.1
 - Fixed: the game menu (options button on a game) didn't scroll, so its lower options (Write a note, Mark as finished, Screenshots and clips, Hide and Delete) could sit below the screen where you couldn't see them. It now scrolls to follow your selection. Includes everything from v3.83.0.
 

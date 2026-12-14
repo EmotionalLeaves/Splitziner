@@ -414,6 +414,22 @@ class NavTest {
         assertEquals("Pokemon Emerald", nav.captureGame)
     }
 
+    @Test fun readingPanelsScrollWithThePadAndCloseWithOtherButtons() {
+        nav.overlay = Overlay.WhatsNew(listOf("3.0" to "a", "3.1" to "b")); nav.panelLine = 0
+        nav.panelLines = 2
+        keys(Pad.Down, Pad.Down, Pad.Down)
+        assertEquals(2, nav.panelLine)
+        keys(Pad.Up)
+        assertEquals(1, nav.panelLine)
+        assertTrue(nav.overlay is Overlay.WhatsNew)
+        keys(Pad.Back)
+        assertNull(nav.overlay)
+        nav.overlay = Overlay.Missing("SNES", emptyList()); nav.panelLine = 0
+        assertEquals(0, nav.panelLine)
+        keys(Pad.Confirm)
+        assertNull(nav.overlay)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

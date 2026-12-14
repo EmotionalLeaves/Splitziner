@@ -386,6 +386,10 @@ class Nav(private val fx: Effects) {
     var artProgress by mutableStateOf<Triple<Int, Int, Int>?>(null)
     /** The Retroid's controller style right now (Xbox or Retro), shown in Settings. */
     var controllerStyle by mutableStateOf(io.github.emotionalleaves.lumen.input.ButtonLabels.style)
+    /** How far a reading panel (What's new, launch report, missing games) is scrolled, in steps, and how many it has. */
+    var panelLine by mutableStateOf(0)
+    var panelLines by mutableStateOf(0)
+
     var captures by mutableStateOf<List<String>>(emptyList())
     /** Captures shows only this game's pictures and clips (L1 / R1 to change), or everything when null. */
     var captureGame by mutableStateOf<String?>(null)
@@ -1260,9 +1264,9 @@ class Nav(private val fx: Effects) {
             is Overlay.DeleteGame -> confirmIndex = 1
             is Overlay.GameInfo -> {}
             Overlay.ReinstallConfirm -> confirmIndex = 1
-            is Overlay.WhatsNew -> {}
-            is Overlay.Report -> {}
-            is Overlay.Missing -> {}
+            is Overlay.WhatsNew -> panelLine = 0
+            is Overlay.Report -> panelLine = 0
+            is Overlay.Missing -> panelLine = 0
             is Overlay.LaunchFailed -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
@@ -1328,9 +1332,12 @@ class Nav(private val fx: Effects) {
                     else -> {}
                 }
             }
-            is Overlay.WhatsNew -> { overlay = null; fx.sound(Sfx.Back) }
-            is Overlay.Report -> { overlay = null; fx.sound(Sfx.Back) }
-            is Overlay.Missing -> { overlay = null; fx.sound(Sfx.Back) }
+            // Reading panels: up and down scroll a long text, any other button closes it.
+            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing -> when (p) {
+                Pad.Up -> if (panelLine > 0) { panelLine--; fx.sound(Sfx.Move) }
+                Pad.Down -> if (panelLine < panelLines) { panelLine++; fx.sound(Sfx.Move) }
+                else -> { overlay = null; fx.sound(Sfx.Back) }
+            }
             Overlay.ReinstallConfirm -> when (p) {
                 Pad.Left, Pad.Up -> { move(confirmIndex != 0); confirmIndex = 0 }
                 Pad.Right, Pad.Down -> { move(confirmIndex != 1); confirmIndex = 1 }

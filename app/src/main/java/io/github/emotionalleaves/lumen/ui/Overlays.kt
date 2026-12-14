@@ -162,7 +162,7 @@ fun LumenApp(nav: Nav) {
                 Text("Well-known ${o.system} games you don't have", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(dims.gap * 0.5f))
                 if (o.games.isEmpty()) Text("You already have every well-known ${o.system} game Lumen knows about.", color = InkSoft, fontSize = dims.sp(0.032f))
-                else Column(Modifier.heightIn(max = dims.h * 0.62f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                else Column(Modifier.heightIn(max = dims.h * 0.62f).verticalScroll(panelScroll(nav, dims))) {
                     o.games.forEachIndexed { i, (title, score) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${i + 1}.", color = InkFaint, fontSize = dims.sp(0.03f), modifier = Modifier.width(dims.gap * 2.2f))
@@ -172,21 +172,21 @@ fun LumenApp(nav: Nav) {
                     }
                 }
                 Spacer(Modifier.height(dims.gap * 0.5f))
-                Text("Ranked by how many Wikipedia languages have an article on the game  ·  any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
+                Text("Ranked by how many Wikipedia languages have an article on the game  ·  ▲▼ scroll  ·  any other button closes", color = InkFaint, fontSize = dims.sp(0.026f))
             }
             is Overlay.Report -> CenterPanel(dims) {
                 Text("Last game launch", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(dims.gap * 0.5f))
-                Column(Modifier.heightIn(max = dims.h * 0.62f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Column(Modifier.heightIn(max = dims.h * 0.62f).verticalScroll(panelScroll(nav, dims))) {
                     Text(o.text, color = InkSoft, fontSize = dims.sp(0.026f), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
                 Spacer(Modifier.height(dims.gap * 0.5f))
-                Text("Also saved as Lumen/last-launch.txt  ·  any button closes", color = InkFaint, fontSize = dims.sp(0.03f))
+                Text("Also saved as Lumen/last-launch.txt  ·  ▲▼ scroll  ·  any other button closes", color = InkFaint, fontSize = dims.sp(0.03f))
             }
             is Overlay.WhatsNew -> CenterPanel(dims) {
                 Text("What's new in Lumen", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(dims.gap * 0.6f))
-                Column(Modifier.heightIn(max = dims.h * 0.6f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Column(Modifier.heightIn(max = dims.h * 0.6f).verticalScroll(panelScroll(nav, dims))) {
                     o.items.forEach { (v, line) ->
                         Row(Modifier.padding(vertical = 3.dp)) {
                             Text("v$v", color = InkFaint, fontSize = dims.sp(0.028f), modifier = Modifier.width(dims.h * 0.13f))
@@ -195,7 +195,7 @@ fun LumenApp(nav: Nav) {
                     }
                 }
                 Spacer(Modifier.height(dims.gap * 0.6f))
-                Text("Press any button to continue", color = InkFaint, fontSize = dims.sp(0.03f))
+                Text("▲▼ scroll  ·  any other button continues", color = InkFaint, fontSize = dims.sp(0.03f))
             }
                         Overlay.ReinstallConfirm -> CenterPanel(dims) {
                 Text("Reinstall all emulators?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
@@ -675,4 +675,15 @@ private fun Intro(nav: Nav, dims: Dims) {
             )
         }
     }
+}
+
+
+/** A reading panel's scroll, moved by the pad's up and down in steps of a few lines (see Nav.panelLine). */
+@Composable
+private fun panelScroll(nav: Nav, dims: Dims): androidx.compose.foundation.ScrollState {
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val step = with(androidx.compose.ui.platform.LocalDensity.current) { (dims.h * 0.15f).toPx() }.toInt().coerceAtLeast(1)
+    LaunchedEffect(scroll.maxValue) { nav.panelLines = (scroll.maxValue + step - 1) / step }
+    LaunchedEffect(nav.panelLine) { scroll.animateScrollTo((nav.panelLine * step).coerceAtMost(scroll.maxValue)) }
+    return scroll
 }
