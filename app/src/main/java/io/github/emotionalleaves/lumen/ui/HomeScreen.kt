@@ -75,7 +75,10 @@ fun HomeScreen(nav: Nav, dims: Dims) {
 
     val esFocused = focusedApp != null && focusedApp.pkg.startsWith("org.es_de") && nav.esRecent.isNotEmpty()
     Box(Modifier.fillMaxSize()) {
-        val photo = focusedGame?.let { nav.art(it, snap = true) ?: nav.art(it) }
+        // Your own latest screenshot of the game first (where you left off), then the library's picture.
+        val shot = focusedGame?.let { g -> nav.capturesOf(g).firstOrNull { it.endsWith(".png", true) } }
+        if (shot != null) LaunchedEffect(shot) { if (shot !in nav.captureThumbs) nav.fxCapture(shot) }
+        val photo = focusedGame?.let { shot?.let { p -> nav.captureThumbs[p] } ?: nav.art(it, snap = true) ?: nav.art(it) }
         HeroBackground(tint, focusedApp?.icon, dims, art = !esFocused, photo = photo)
         if (esFocused) CoverFan(nav.esRecent, dims, Modifier.align(Alignment.BottomEnd))
 

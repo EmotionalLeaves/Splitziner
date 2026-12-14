@@ -172,7 +172,7 @@ fun LumenApp(nav: Nav) {
                     }
                 }
                 Spacer(Modifier.height(dims.gap * 0.5f))
-                Text("Ranked by how many Wikipedia languages have an article on the game  ·  ▲▼ scroll  ·  any other button closes", color = InkFaint, fontSize = dims.sp(0.026f))
+                Text("Ranked by how many Wikipedia languages have an article on the game  ·  ${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
             }
             is Overlay.Report -> CenterPanel(dims) {
                 Text("Last game launch", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
@@ -181,7 +181,7 @@ fun LumenApp(nav: Nav) {
                     Text(o.text, color = InkSoft, fontSize = dims.sp(0.026f), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
                 Spacer(Modifier.height(dims.gap * 0.5f))
-                Text("Also saved as Lumen/last-launch.txt  ·  ▲▼ scroll  ·  any other button closes", color = InkFaint, fontSize = dims.sp(0.03f))
+                Text("Also saved as Lumen/last-launch.txt  ·  ${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.03f))
             }
             is Overlay.WhatsNew -> CenterPanel(dims) {
                 Text("What's new in Lumen", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
@@ -195,7 +195,7 @@ fun LumenApp(nav: Nav) {
                     }
                 }
                 Spacer(Modifier.height(dims.gap * 0.6f))
-                Text("▲▼ scroll  ·  any other button continues", color = InkFaint, fontSize = dims.sp(0.03f))
+                Text("${scrollHint(nav)}any button continues", color = InkFaint, fontSize = dims.sp(0.03f))
             }
                         Overlay.ReinstallConfirm -> CenterPanel(dims) {
                 Text("Reinstall all emulators?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
@@ -228,7 +228,7 @@ fun LumenApp(nav: Nav) {
                     }
                 }
                 Spacer(Modifier.height(dims.gap))
-                Text("▲▼ scroll  ·  ${confirmGlyph(nav.settings.nintendoLayout)} or ${backGlyph(nav.settings.nintendoLayout)} goes back", color = InkSoft, fontSize = dims.sp(0.028f))
+                Text("${scrollHint(nav)}${confirmGlyph(nav.settings.nintendoLayout)} or ${backGlyph(nav.settings.nintendoLayout)} goes back", color = InkSoft, fontSize = dims.sp(0.028f))
             }
             is Overlay.DeleteGame -> CenterPanel(dims) {
                 Text("Delete ${o.game.title}?", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
@@ -689,3 +689,7 @@ private fun panelScroll(nav: Nav, dims: Dims): androidx.compose.foundation.Scrol
     LaunchedEffect(nav.panelLine) { scroll.animateScrollTo((nav.panelLine * step).coerceAtMost(scroll.maxValue)) }
     return scroll
 }
+
+
+/** "▲▼ scroll  ·  " when the open reading panel has more than fits, otherwise nothing. */
+private fun scrollHint(nav: Nav) = if (nav.panelLines > 0) "▲▼ scroll  ·  " else ""

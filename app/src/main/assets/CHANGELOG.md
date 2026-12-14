@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.84.0
+- When you've taken a screenshot of a game, Home shows your latest one behind it when you pick that game, a reminder of where you left off. Games without screenshots show their usual picture.
+- The "▲▼ scroll" hint in Game info and other reading panels only appears when there's more to scroll.
+
 ## v3.83.3
 - Game info now scrolls with up and down when it has more lines than fit (a note, series, versions, play history…), so nothing is cut off at the bottom.
 
