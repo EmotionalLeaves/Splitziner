@@ -87,6 +87,8 @@ class RootedLaunchTest {
             assertTrue("stick dead zone not set for the game", cfg.contains("input_analog_deadzone = \"0.080000\""))
             val psx = Root.run("cat /data/media/0/RetroArch/config/PCSX-ReARMed/PCSX-ReARMed.opt 2>&1; ls -ln /data/media/0/RetroArch/config/PCSX-ReARMed 2>&1", 10).out
             log("core options: " + psx.replace("\n", " | "))
+            // Where this RetroArch keeps its shaders (for per-system screen filters).
+            log("shaders: " + Root.run("for d in /data/data/com.retroarch/shaders /data/data/com.retroarch/shaders_glsl /data/data/com.retroarch/files/shaders /data/media/0/RetroArch/shaders /data/media/0/Android/data/com.retroarch/files/shaders; do [ -d \$d ] && echo \"\$d: \$(ls \$d | head -8 | tr '\\n' ' ')\"; done; ls -d /data/data/com.retroarch/*/ 2>&1 | tr '\\n' ' '; grep -E '^video_shader_dir' /data/media/0/Android/data/com.retroarch/files/retroarch.cfg; find /data/data/com.retroarch /data/media/0/RetroArch -maxdepth 4 -name 'lcd*' 2>/dev/null | head -5", 20).out.replace("\n", " | "))
             assertTrue("PS1 enhanced resolution not set: $psx", psx.contains("pcsx_rearmed_neon_enhancement_enable = \"enabled\""))
             assertTrue("no run-ahead override for Gambatte: $runAhead", runAhead.contains("run_ahead_enabled = \"true\""))
             // Retroid controller profiles: does this RetroArch already have them, and can Lumen add them?
