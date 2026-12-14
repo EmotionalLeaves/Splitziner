@@ -403,8 +403,30 @@ class Nav(private val fx: Effects) {
     /** Home's suggested games (unplayed, well known), tagged "Top pick". */
     private var topPicks: Set<String> = emptySet()
 
+    /**
+     * "Play next": for each series you've finished a game of, the best-known one you haven't started yet.
+     * Finishing Pokémon Ruby suggests Pokémon Emerald, right on Home.
+     */
+    private var playNextCache: Pair<List<Any?>, List<Game>>? = null
+    fun playNextGames(): List<Game> {
+        if (finished.isEmpty()) return emptyList()
+        val vg = visibleGames()
+        val key = listOf(vg, finished, lastUsed, popularityReady)
+        playNextCache?.let { (k, v) -> if (k.indices.all { k[it] === key[it] || k[it] == key[it] }) return v }
+        return computePlayNext(vg).also { playNextCache = key to it }
+    }
+
+    private fun computePlayNext(vg: List<Game>): List<Game> {
+        val done = vg.filter { it.key in finished }.mapNotNull { seriesOf(it) }.toSet()
+        return done.mapNotNull { s ->
+            vg.filter { seriesOf(it) == s && it.key !in finished && it.key !in lastUsed && !io.github.emotionalleaves.lumen.ui.notDownloaded(it) }
+                .maxWithOrNull(compareBy<Game> { io.github.emotionalleaves.lumen.games.Popularity.score(it) ?: -1 }.thenByDescending { it.title.lowercase() })
+        }.sortedBy { it.title.lowercase() }
+    }
+
     fun badgeFor(g: Game): String? {
         if (g.key in finished) return "Finished"
+        if (finished.isNotEmpty() && g.key !in lastUsed && g in playNextGames()) return "Play next"
         val t = firstSeen[g.key] ?: return if (g.key in topPicks && g.key !in lastUsed) "Top pick" else null
         if (t > 0 && System.currentTimeMillis() - t < NEW_FOR_MS && g.key !in lastUsed && !notDownloaded(g)) return "New"
         return if (g.key in topPicks && g.key !in lastUsed) "Top pick" else null
@@ -479,7 +501,7 @@ class Nav(private val fx: Effects) {
      */
     fun homeItems(t: Tab = tab): List<HomeItem> {
         // Worked out once per change instead of on every frame (it sorts every app and game).
-        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden, favorites, popularityReady, firstSeen)
+        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden, favorites, popularityReady, firstSeen, finished)
         homeCache[t]?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] }) return v }
         return computeHome(t).also { homeCache[t] = key to it }
     }
@@ -516,9 +538,10 @@ class Nav(private val fx: Effects) {
                 .thenByDescending { score[it.key] }.thenByDescending { it.added },
         ).take(maxOf(2, 6 - played.size - favs.size))
         topPicks = fresh.filter { (score[it.key] ?: -1) > 0 }.map { it.key }.toSet()
+        val next = playNextGames().filter { it !in played }.take(3)
         val playedItems = played.map { HomeItem.GameTile(it) to lastUsed[it.key]!! } + appItems.filter { it.second > 0 }
-        val ordered = playedItems.sortedByDescending { it.second }.map { it.first } +
-            favs.map { HomeItem.GameTile(it) } + fresh.map { HomeItem.GameTile(it) } + appItems.filter { it.second == 0L }.map { it.first }
+        val ordered = playedItems.sortedByDescending { it.second }.map { it.first } + next.map { HomeItem.GameTile(it) } +
+            favs.filter { it !in next }.map { HomeItem.GameTile(it) } + fresh.filter { it !in next }.map { HomeItem.GameTile(it) } + appItems.filter { it.second == 0L }.map { it.first }
         return ordered.take(MAX_HOME) + HomeItem.LibraryTile
     }
 
@@ -1390,7 +1413,9 @@ class Nav(private val fx: Effects) {
                             val on = o.game.key !in finished
                             finished = if (on) finished + o.game.key else finished - o.game.key
                             fx.finishedChanged(finished); fx.sound(Sfx.Select)
-                            toast = if (on) "Finished! ${finished.count { k -> visibleGames().any { it.key == k } }} games finished so far" else "Marked as not finished"
+                            val next = if (on) seriesOf(o.game)?.let { s -> playNextGames().firstOrNull { seriesOf(it) == s } } else null
+                            toast = if (!on) "Marked as not finished"
+                                else "Finished! ${finished.count { k -> visibleGames().any { it.key == k } }} games finished so far" + (next?.let { "  ·  Up next on Home: ${it.title}" } ?: "")
                             if (!on && libTab == LibTab.Finished) { overlay = null; clampFocus() }
                         }
                         GameAction.Missing -> { fx.sound(Sfx.Select); overlay = null; fx.findMissing(o.game.platform, systemName(o.game)) }

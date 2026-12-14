@@ -363,6 +363,20 @@ class NavTest {
         assertTrue(nav.finished.isEmpty())
     }
 
+    @Test fun finishingAGameSuggestsTheNextOneInItsSeries() {
+        val ruby = g("Pokemon Ruby", "gba"); val emerald = g("Pokemon Emerald", "gba"); val red = g("Pokemon Red", "gb"); val other = g("Golden Sun", "gba")
+        nav.games = listOf(ruby, emerald, red, other)
+        nav.lastUsed = mapOf(red.key to 1L)
+        nav.overlay = Overlay.GameMenu(ruby); nav.menuIndex = nav.gameActions(ruby).indexOf(GameAction.Finished)
+        keys(Pad.Confirm)
+        // Red has been started, so Emerald is the one to play next; it moves up to just after what you've played.
+        assertEquals(listOf(emerald), nav.playNextGames())
+        assertEquals("Play next", nav.badgeFor(emerald))
+        val home = nav.homeItems().filterIsInstance<io.github.emotionalleaves.lumen.ui.HomeItem.GameTile>().map { it.game }
+        assertEquals(listOf(red, emerald), home.take(2))
+        assertTrue(nav.toast!!.contains("Up next on Home: Pokemon Emerald"))
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

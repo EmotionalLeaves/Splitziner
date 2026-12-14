@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.76.0
+- When you mark a game as finished, Lumen picks the best-known game from the same series that you haven't started yet and puts it on Home with a "Play next" tag. For example, finish Pokémon Ruby and Pokémon Emerald shows up, right after the games you've been playing.
+
 ## v3.75.0
 - Beat a game? Press the options button on it and choose "Mark as finished". It gets a gold "Finished" tag, goes on a new Finished tab in the Library, and your Profile counts how many games you've finished.
 
