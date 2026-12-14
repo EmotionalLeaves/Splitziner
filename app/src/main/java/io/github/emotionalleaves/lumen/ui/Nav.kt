@@ -582,6 +582,7 @@ class Nav(private val fx: Effects) {
             add("${items.size} $noun")
             if (items.size > 1) add("${libIndex.coerceIn(0, items.lastIndex) + 1} of ${items.size}")
             if (sortableTab()) add("by ${sortMode.label.lowercase()}")
+            (libTab as? LibTab.Games)?.platform?.let { coverage[it] }?.takeIf { it.second > 0 }?.let { (have, of) -> add("$have of the $of best-known") }
         }.joinToString("  ·  ")
     }
 

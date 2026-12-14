@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.80.0
+- A system's Library tab now shows its collection count in the line under the tabs, for example "SNES · 120 games · by name · 31 of the 50 best-known". It updates by itself when your games change.
+
 ## v3.79.0
 - Settings → Storage → Game files now shows, for each system, how many of its 50 best-known games you have, for example "SNES: 12 of the 50 best-known". Press confirm on a system to see which ones you're missing.
 

@@ -153,7 +153,10 @@ class MainActivity : ComponentActivity(), Effects {
         // The popularity table for the "Most popular" sort ships in the app (works offline).
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { assets.open("popularity.dat").use { io.github.emotionalleaves.lumen.games.Popularity.load(it) } }
-            withContext(Dispatchers.Main) { nav.popularityReady = io.github.emotionalleaves.lumen.games.Popularity.loaded }
+            withContext(Dispatchers.Main) {
+                nav.popularityReady = io.github.emotionalleaves.lumen.games.Popularity.loaded
+                if (nav.popularityReady && nav.games.isNotEmpty()) lifecycleScope.launch { refreshCoverage(nav.games.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }) }
+            }
         }
         nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.entries.firstOrNull { it.name == prefs.sortMode } ?: io.github.emotionalleaves.lumen.ui.SortMode.Name
         nav.androidTheme = prefs.androidTheme
@@ -557,14 +560,7 @@ class MainActivity : ComponentActivity(), Effects {
             nav.skippedFiles = library.skippedFiles
             nav.unknownFolders = library.unknownFolders
             // "12 of the 50 best-known": worked out after the sizes, since it reads the big picture list.
-            nav.coverage = withContext(Dispatchers.IO) {
-                val systems = stats.mapNotNull { s -> library.platforms[s.platform]?.libretro?.let { s.platform to it } }
-                val names = library.art.knownGames(systems.map { it.second }.toSet())
-                systems.mapNotNull { (p, sys) ->
-                    val list = names[sys] ?: return@mapNotNull null
-                    io.github.emotionalleaves.lumen.games.MissingGames.coverage(list, games.filter { it.platform == p }) { k -> io.github.emotionalleaves.lumen.games.Popularity.scoreFor(p, k) }?.let { p to it }
-                }.toMap()
-            }
+            refreshCoverage(games)
         }
     }
 
@@ -580,6 +576,23 @@ class MainActivity : ComponentActivity(), Effects {
             if (list == null) nav.toast = "Lumen doesn't have a game list for $name yet"
             else nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.Missing(name, list)
         }
+    }
+
+    private var coverageFor: Set<String>? = null
+
+    /** Each system's "N of the 50 best-known" count; only redone when the game list has changed. */
+    private suspend fun refreshCoverage(games: List<io.github.emotionalleaves.lumen.games.Game>) {
+        val keys = games.map { it.key }.toSet()
+        if (keys == coverageFor && nav.coverage.isNotEmpty()) return
+        nav.coverage = withContext(Dispatchers.IO) {
+            val systems = games.map { it.platform }.distinct().mapNotNull { p -> library.platforms[p]?.libretro?.let { p to it } }
+            val names = library.art.knownGames(systems.map { it.second }.toSet())
+            systems.mapNotNull { (p, sys) ->
+                val list = names[sys] ?: return@mapNotNull null
+                io.github.emotionalleaves.lumen.games.MissingGames.coverage(list, games.filter { it.platform == p }) { k -> io.github.emotionalleaves.lumen.games.Popularity.scoreFor(p, k) }?.let { p to it }
+            }.toMap()
+        }
+        coverageFor = keys
     }
 
     override fun sortLooseGames() {
@@ -991,6 +1004,7 @@ class MainActivity : ComponentActivity(), Effects {
             if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games" + if (fresh.isNotEmpty()) ", ${fresh.size} new" else ""
             else io.github.emotionalleaves.lumen.ui.newGamesText(fresh)?.let { nav.toast = it }
             prefetchArt(found)
+            launch { if (nav.popularityReady) refreshCoverage(found.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }) }
             maybeAutoSetup(found)
             maybeAutoBackup()
             installBundledCores()

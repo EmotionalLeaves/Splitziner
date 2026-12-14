@@ -318,6 +318,10 @@ class NavTest {
         nav.overlay = Overlay.GameMenu(zelda[0]); nav.menuIndex = nav.gameActions(zelda[0]).indexOf(GameAction.Series)
         keys(Pad.Confirm)
         assertEquals(LibTab.Series("Zelda"), nav.libTab)
+        nav.coverage = mapOf("gba" to (2 to 50))
+        nav.openLibrary(LibTab.Games("gba", "GBA"))
+        assertTrue(nav.libSummary(), nav.libSummary().endsWith("2 of the 50 best-known"))
+        nav.openLibrary(LibTab.Series("Zelda"))
         assertEquals(2, nav.libraryItems().size)
         assertTrue("the open series stays in the tab row", LibTab.Series("Zelda") in nav.libTabs())
         // Home: the focused game's hub offers its series first (after Continue), and Game info names it.
