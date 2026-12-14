@@ -375,6 +375,8 @@ class NavTest {
         val home = nav.homeItems().filterIsInstance<io.github.emotionalleaves.lumen.ui.HomeItem.GameTile>().map { it.game }
         assertEquals(listOf(red, emerald), home.take(2))
         assertTrue(nav.toast!!.contains("Up next on Home: Pokemon Emerald"))
+        nav.keyboard.reset("")
+        assertEquals(listOf(red, emerald), nav.searchResults().filterIsInstance<io.github.emotionalleaves.lumen.ui.SearchHit.Lib>().map { (it.item as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
     }
 
     @Test fun libraryHasATabPerSystem() {

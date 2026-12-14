@@ -229,7 +229,7 @@ class GameMenuActivity : ComponentActivity() {
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.label, color = if (f) Night else Ink, fontSize = dims.sp(0.038f), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                                    if (value != null) Text(if (f) "‹  $value  ›" else value, color = if (f) Night else InkSoft, fontSize = dims.sp(0.034f))
+                                    if (value != null) Text(if (f && item != InGame.Finished) "‹  $value  ›" else value, color = if (f) Night else InkSoft, fontSize = dims.sp(0.034f))
                                 }
                                 val level = when (item) { InGame.Volume -> volume; InGame.Brightness -> brightness; else -> null }
                                 if (level != null) {

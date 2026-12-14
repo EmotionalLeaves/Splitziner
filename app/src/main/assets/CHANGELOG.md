@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.78.2
+- Open Search without typing and, after your recent games, you'll see the "Play next" games from series you've finished.
+- In the in-game menu, "Mark as finished" no longer shows ‹ › arrows, since it's a switch you press, not a value you slide.
+
 ## v3.78.1
 - The in-game Lumen menu now scrolls to follow your selection. Before, moving down past the bottom of the screen hid the item you were on (Volume, Brightness, Close game and the rest).
 - Its rows are a little more compact, so more of the menu fits on screen at once. Includes everything from v3.78.0.

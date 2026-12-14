@@ -651,7 +651,7 @@ class Nav(private val fx: Effects) {
     private var searchCache: Pair<List<Any?>, List<SearchHit>>? = null
 
     fun searchResults(): List<SearchHit> {
-        val key = listOf(keyboard.text, visibleGames(), apps, hidden, lastUsed, settings, nowPlaying, update, rootAvailable, platformNames, isDefaultHome, fileAccess)
+        val key = listOf(keyboard.text, visibleGames(), apps, hidden, lastUsed, settings, nowPlaying, update, rootAvailable, platformNames, isDefaultHome, fileAccess, finished)
         searchCache?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] || (it == 0 && k[0] == key[0]) }) return v }
         return computeSearch().also { searchCache = key to it }
     }
@@ -659,7 +659,9 @@ class Nav(private val fx: Effects) {
     private fun computeSearch(): List<SearchHit> {
         val q = keyboard.text.trim()
         if (q.isEmpty()) {
-            val recent: List<SearchHit> = visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(8).map { SearchHit.Lib(LibItem.G(it)) }
+            val recentGames = visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(8)
+            // Then what to play next in series you've finished, so the empty search is a "what now?" list too.
+            val recent: List<SearchHit> = (recentGames + playNextGames().filter { it !in recentGames }.take(4)).map { SearchHit.Lib(LibItem.G(it)) }
             return if (visibleGames().size > 1) recent + SearchHit.Surprise else recent
         }
         val scored = ArrayList<Pair<Int, SearchHit>>()
