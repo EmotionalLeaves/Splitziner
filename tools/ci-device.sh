@@ -2,7 +2,18 @@
 # Everything run on the CI emulator, in one shell (the emulator step runs each workflow line on its own).
 adb logcat -c
 RES=app/build/outputs/androidTest-results/connected/release
-./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.ScreensTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output.txt 2>&1; echo $? > device-exit.txt
+# Runs one device test class into a log file; retried when Maven Central rate-limits the test runner's downloads.
+devtest() {
+  local cls=$1 out=$2 code=1
+  for attempt in 1 2 3; do
+    ./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.$cls -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > "$out" 2>&1
+    code=$?
+    if [ $code -eq 0 ] || ! grep -qE "status code 429|Too Many Requests|Could not GET|Could not download" "$out"; then break; fi
+    echo "Rate-limited downloading the test runner (attempt $attempt), retrying..."; sleep 45
+  done
+  return $code
+}
+devtest ScreensTest device-output.txt; echo $? > device-exit.txt
 tail -40 device-output.txt
 mkdir -p results; cp $RES/*.xml results/screens.xml 2>/dev/null || true
 mkdir -p shots; adb pull /sdcard/Android/data/io.github.emotionalleaves.lumen/files/shots/. shots/ || true
@@ -11,7 +22,7 @@ adb logcat -d > logcat.txt || true
 sh tools/ci-retroarch.sh > retroarch-setup.txt 2>&1 || true
 cat retroarch-setup.txt
 adb logcat -c
-./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.RetroArchLaunchTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output-ra.txt 2>&1; echo $? > device-exit-ra.txt
+devtest RetroArchLaunchTest device-output-ra.txt; echo $? > device-exit-ra.txt
 tail -40 device-output-ra.txt
 cp $RES/*.xml results/retroarch.xml 2>/dev/null || true
 adb logcat -d > logcat-retroarch.txt || true
@@ -19,7 +30,7 @@ adb logcat -d > logcat-retroarch.txt || true
 sh tools/ci-root.sh > root-setup.txt 2>&1 || true
 cat root-setup.txt
 adb logcat -c
-./gradlew --no-daemon -PnoUpdates=true -PdeviceTest=true :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.emotionalleaves.lumen.RootedLaunchTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true > device-output-root.txt 2>&1
+devtest RootedLaunchTest device-output-root.txt
 tail -30 device-output-root.txt
 cp $RES/*.xml results/rooted.xml 2>/dev/null || true
 adb logcat -d > logcat-rooted.txt || true
