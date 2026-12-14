@@ -34,7 +34,11 @@ object MissingGames {
             .take(limit)
     }
 
-    private fun japanOnly(name: String) = name.contains("(Japan") && !Regex("USA|Europe|World").containsMatchIn(name)
+    /** Released only in Japan, judged by the bracketed tags alone (a title can contain "World"). */
+    private fun japanOnly(name: String): Boolean {
+        val tags = Regex("""\(([^)]*)\)""").findAll(name).map { it.groupValues[1] }.toList()
+        return tags.any { "Japan" in it } && tags.none { Regex("USA|Europe|World").containsMatchIn(it) }
+    }
 
     /** "Legend of Zelda, The - A Link to the Past (USA) (Rev 1)" → "The Legend of Zelda - A Link to the Past". */
     fun display(name: String): String {

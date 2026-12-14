@@ -26,3 +26,15 @@ class MissingGamesTest {
         assertEquals("Pokemon - Emerald Version", MissingGames.display("Pokemon - Emerald Version (USA, Europe)"))
     }
 }
+
+class MissingGamesRealDataTest {
+    @Test fun realListsLeaveOutGamesYouHaveUnderAnyName() {
+        Popularity.load(java.io.File("src/main/assets/popularity.dat").inputStream())
+        val names = java.util.zip.GZIPInputStream(java.io.File("src/main/assets/art-index.dat").inputStream()).bufferedReader().useLines { l ->
+            l.filter { it.startsWith("Nintendo - Super Nintendo Entertainment System\t") && 'B' in it.split('\t')[2] }.map { it.split('\t')[1] }.toList()
+        }
+        val owned = listOf(Game("/r/snes/Super Mario World (USA).sfc", "snes", "Super Mario World", "USA", "Super Mario World (USA).sfc", 0L))
+        val out = MissingGames.find(names, owned) { k -> Popularity.scoreFor("snes", k) }
+        org.junit.Assert.assertTrue(out.toString(), out.none { it.first.startsWith("Super Mario World") })
+    }
+}

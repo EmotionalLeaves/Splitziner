@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.72.2
+- Fixed for real this time: a game you already own no longer shows up under its Japanese title in the "well-known games you don't have" list. Version 3.72.1 got fooled by titles with "World" in the name. Includes everything from v3.72.0.
+
 ## v3.72.1
 - The "well-known games you don't have" list no longer shows a game you already own under its Japanese title (it listed "Super Mario World - Super Mario Bros. 4" next to an owned Super Mario World). Includes everything from v3.72.0.
 
