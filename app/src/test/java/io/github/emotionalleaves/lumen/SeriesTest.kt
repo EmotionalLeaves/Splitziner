@@ -28,7 +28,7 @@ class SeriesTest {
             "Ratchet & Clank (USA)" to "Ratchet & Clank",
             "EarthBound (USA)" to "Mother",
             "Mother 3 (Japan)" to "Mother",
-            "Tales of Symphonia (USA)" to "Tales of",
+            "Tales of Symphonia (USA)" to "Tales",
         )
         cases.forEach { (title, series) -> assertEquals(title, series, Series.of(title)) }
     }

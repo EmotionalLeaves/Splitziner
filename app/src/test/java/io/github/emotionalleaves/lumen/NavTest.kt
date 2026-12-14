@@ -315,6 +315,10 @@ class NavTest {
         assertEquals(LibTab.Series("Zelda"), nav.libTab)
         assertEquals(2, nav.libraryItems().size)
         assertTrue("the open series stays in the tab row", LibTab.Series("Zelda") in nav.libTabs())
+        // Home: the focused game's hub offers its series first (after Continue), and Game info names it.
+        assertEquals("All Zelda games", nav.hubCards(io.github.emotionalleaves.lumen.ui.HomeItem.GameTile(zelda[1])).first())
+        assertEquals(null, nav.seriesCard(nav.games.last()))
+        assertTrue(nav.gameInfo(poke[0]).any { it.first == "Series" && it.second.startsWith("Pokémon  ·  4") })
     }
 
     @Test fun libraryHasATabPerSystem() {

@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.71.0
+- On Home, move down from a game to find an "All Pokémon games" card (or Mario, Zelda and so on). It shows how many games of that series you have and on how many systems, and opens them all in one list.
+- Game info now names the game's series and how many of its games you have.
+
 ## v3.70.0
 - Your biggest game series now get their own Library tabs, for example Pokémon, Mario or Zelda, with every game from every system in one place. Press L1/R1 to reach them, right after Favorites.
 - Smaller series show up in Search: type "zelda" and pick the series to see all of its games.

@@ -48,7 +48,7 @@ object Series {
         "Breath of Fire" to "breath of fire",
         "Suikoden" to "suikoden|genso suikoden",
         "Wild Arms" to "wild arms",
-        "Tales of" to "tales of (the abyss|the world|symphonia|phantasia|destiny|eternia|legendia|vesperia|graces|xillia|berseria|zestiria|arise|hearts|innocence|rebirth|the tempest|vs)",
+        "Tales" to "tales of (the abyss|the world|symphonia|phantasia|destiny|eternia|legendia|vesperia|graces|xillia|berseria|zestiria|arise|hearts|innocence|rebirth|the tempest|vs)",
         "Megami Tensei" to "megami tensei|persona",
         "Xeno" to "xenogears|xenosaga|xenoblade",
         "Monster Hunter" to "monster hunter",

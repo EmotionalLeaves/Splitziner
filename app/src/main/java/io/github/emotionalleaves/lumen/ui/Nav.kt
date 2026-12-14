@@ -730,6 +730,7 @@ class Nav(private val fx: Effects) {
     fun gameInfo(game: Game, now: Long = System.currentTimeMillis()): List<Pair<String, String>> = buildList {
         val pc = io.github.emotionalleaves.lumen.games.PcGames.isPc(game)
         add("System" to systemName(game))
+        seriesOf(game)?.let { s -> add("Series" to "$s  ·  ${seriesGames(s).size} in your library") }
         if (pc) add("Runs in" to "GameNative" + if (game.region != null) "  ·  not downloaded yet" else "")
         else {
             add("File" to game.fileName)
@@ -912,10 +913,13 @@ class Nav(private val fx: Effects) {
     /** The cards under Play: quick ways into things about the focused game or app. */
     fun hubCards(item: HomeItem?): List<String> = when (item) {
         is HomeItem.GameTile -> (if (rootAvailable && item.game.key in saveStates) listOf("Continue") else emptyList()) +
-            listOf("More ${systemName(item.game)} games", "Surprise me", "Emulator", "Play time")
+            listOfNotNull(seriesCard(item.game), "More ${systemName(item.game)} games", "Surprise me", "Emulator", "Play time")
         is HomeItem.AppTile -> buildList { add("App info"); if (rootAvailable) add("Performance"); add(if (isOnHome(item.app)) "Remove from Home" else "Add to Home") }
         else -> emptyList()
     }
+
+    /** The hub card for the focused game's series ("All Pokémon games"), when you have more than one of them. */
+    fun seriesCard(g: Game): String? = seriesOf(g)?.takeIf { s -> seriesGames(s).size > 1 }?.let { "All $it games" }
 
     private fun activateHub(item: HomeItem?, i: Int) {
         when (item) {
@@ -924,6 +928,7 @@ class Nav(private val fx: Effects) {
                 "Emulator" -> { openOverlay(Overlay.GameMenu(item.game)); menuIndex = gameActions(item.game).indexOf(GameAction.Emulator).coerceAtLeast(0) }
                 "Play time" -> openScreen(Screen.Profile)
                 "Surprise me" -> surprise()
+                seriesCard(item.game) -> seriesOf(item.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == item.game.key }.coerceAtLeast(0) }
                 else -> openLibrary(LibTab.Games(item.game.platform, systemName(item.game)))
             }
             is HomeItem.AppTile -> {

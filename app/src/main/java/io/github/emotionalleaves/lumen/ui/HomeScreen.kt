@@ -371,6 +371,7 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                         nav.lastUsed[item.game.key]?.let { android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS).toString().lowercase() },
                     ).joinToString("  ·  ").ifEmpty { "Not played yet" }
                     "Surprise me" -> "Random game"
+                    nav.seriesCard(item.game) -> nav.seriesOf(item.game)?.let { s -> val gs = nav.seriesGames(s); val systems = gs.map { it.platform }.distinct().size; "${gs.size} games" + if (systems > 1) " on $systems systems" else "" } ?: ""
                     else -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
                 }
                 is HomeItem.AppTile -> when (label) {
