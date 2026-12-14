@@ -1129,6 +1129,12 @@ class Nav(private val fx: Effects) {
 
     private fun handleSettings(p: Pad) {
         val cats = SettingsCat.entries
+        // L1 / R1: the previous or next section from anywhere, staying where you are (in the list or its rows).
+        if (p == Pad.L1 || p == Pad.R1) {
+            val next = (settingsCat + if (p == Pad.R1) 1 else -1).coerceIn(0, cats.lastIndex)
+            if (next != settingsCat) { settingsCat = next; settingsIndex = 0; fx.sound(Sfx.Move) }
+            return
+        }
         if (!settingsInRows) {
             when (p) {
                 Pad.Back -> back()

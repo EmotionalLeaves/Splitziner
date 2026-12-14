@@ -383,6 +383,15 @@ class NavTest {
         assertEquals(listOf(red, emerald), nav.searchResults().filterIsInstance<io.github.emotionalleaves.lumen.ui.SearchHit.Lib>().map { (it.item as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
     }
 
+    @Test fun shoulderButtonsChangeSettingsSection() {
+        nav.openScreen(io.github.emotionalleaves.lumen.ui.Screen.Settings)
+        nav.settingsInRows = true; nav.settingsIndex = 3
+        keys(Pad.R1)
+        assertEquals(1, nav.settingsCat); assertEquals(0, nav.settingsIndex); assertTrue(nav.settingsInRows)
+        keys(Pad.L1, Pad.L1)
+        assertEquals(0, nav.settingsCat)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

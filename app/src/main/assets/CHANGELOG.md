@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.80.1
+- In Settings, L1 and R1 now jump to the previous or next section from anywhere, even while you're in a section's list.
+
 ## v3.80.0
 - A system's Library tab now shows its collection count in the line under the tabs, for example "SNES · 120 games · by name · 31 of the 50 best-known". It updates by itself when your games change.
 

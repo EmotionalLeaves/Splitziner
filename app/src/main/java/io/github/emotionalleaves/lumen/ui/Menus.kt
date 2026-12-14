@@ -147,7 +147,7 @@ fun SettingsScreen(nav: Nav, dims: Dims) {
         }
         BottomScrim(dims, Modifier.align(Alignment.BottomCenter))
         HintBar(
-            listOf(confirmGlyph(nav.settings.nintendoLayout) to "Choose", "◀ ▶" to "Change", backGlyph(nav.settings.nintendoLayout) to "Back"),
+            listOf(confirmGlyph(nav.settings.nintendoLayout) to "Choose", "◀ ▶" to "Change", "L1 R1" to "Section", backGlyph(nav.settings.nintendoLayout) to "Back"),
             dims, Modifier.align(Alignment.BottomStart).padding(start = dims.pad, bottom = dims.h * 0.045f),
         )
     }
