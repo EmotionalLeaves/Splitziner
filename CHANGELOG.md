@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.60.0
+- **Stick sensitivity and dead zone for PSP games in PPSSPP:** the two stick settings in the game menu (press both sticks in) now also work in PPSSPP, saved per game. Auto leaves PPSSPP's own tuned feel; your values are relative to it, so 120% is a bit more than PPSSPP's normal. Changes apply the next time the game starts.
+
 ## v3.59.0
 - **Stick sensitivity and dead zone in the game menu:** press both sticks in during a RetroArch game and use **Stick sensitivity** (50–200%) and **Stick dead zone** (0–30%) with ← →. They're saved for that game. Each starts on **Auto**, tuned for its system: a little extra sensitivity for N64 (its games expect a shorter stick throw) and the 3D consoles, and a small dead zone that hides jitter without making small movements sticky. Changes apply the next time the game starts, because RetroArch on Android can't take new stick settings mid-game.
 - **Fix (v3.58.0):** the run-ahead settings went to RetroArch's app folder, but with the full storage access Lumen gives it, RetroArch reads its config from /RetroArch/config. Lumen now writes them where RetroArch actually looks, so the lower input lag really applies. Includes everything from v3.58.0 (Most popular sort, RetroArch tuning).

@@ -29,4 +29,17 @@ class StickTest {
         assertEquals(StickSetting(), StickSetting.decode(null))
         assertEquals(mapOf("input_analog_sensitivity" to "1.150000", "input_analog_deadzone" to "0.100000"), Stick.retroArch(115, 10))
     }
+
+    @Test fun ppssppGetsTheGamesStickValues() {
+        val ini = "[General]\nFoo = 1\n[Control]\nAnalogDeadzone = 0.150000\nHapticFeedback = False\n[Graphics]\nBar = 2"
+        val own = io.github.emotionalleaves.lumen.games.StandaloneControls.ppssppStick(ini, 120, 6)!!
+        org.junit.Assert.assertTrue(own.contains("AnalogDeadzone = 0.060000"))
+        org.junit.Assert.assertTrue(own.contains("AnalogSensitivity = 1.320000\nHapticFeedback") || own.contains("AnalogSensitivity = 1.320000"))
+        org.junit.Assert.assertTrue(own.indexOf("AnalogSensitivity") < own.indexOf("[Graphics]")) // stays in [Control]
+        // Back to Auto: PPSSPP's own defaults.
+        val auto = io.github.emotionalleaves.lumen.games.StandaloneControls.ppssppStick(own, null, null)!!
+        org.junit.Assert.assertTrue(auto.contains("AnalogDeadzone = 0.150000") && auto.contains("AnalogSensitivity = 1.100000"))
+        assertNull(io.github.emotionalleaves.lumen.games.StandaloneControls.ppssppStick(auto, null, null))
+        org.junit.Assert.assertTrue(io.github.emotionalleaves.lumen.games.StandaloneControls.ppssppStick("[General]\n", 100, 10)!!.contains("[Control]\nAnalogSensitivity = 1.100000\nAnalogDeadzone = 0.100000"))
+    }
 }

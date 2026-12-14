@@ -149,6 +149,32 @@ object StandaloneControls {
     fun isMelonDs(pkg: String) = pkg.startsWith("me.magnum.melonds")
     fun melonDsPaths(pkg: String) = listOf("/data/data/$pkg/files/controller_config.json")
 
+    /**
+     * PPSSPP's own stick settings (ppsspp.ini, [Control]): AnalogSensitivity (default 1.1) and AnalogDeadzone
+     * (default 0.15), per PPSSPP's source (Core/Config.cpp). Lumen's percent is relative to PPSSPP's natural feel:
+     * 100% = its 1.1. Null values mean Auto: PPSSPP's defaults. Returns null when nothing changes.
+     */
+    fun ppssppStick(ini: String, sensitivity: Int?, deadZone: Int?): String? {
+        val want = mapOf(
+            "AnalogSensitivity" to String.format(java.util.Locale.US, "%.6f", 1.1 * (sensitivity ?: 100) / 100.0),
+            "AnalogDeadzone" to String.format(java.util.Locale.US, "%.6f", (deadZone ?: 15) / 100.0),
+        )
+        val lines = ini.lines().toMutableList()
+        var start = lines.indexOfFirst { it.trim().equals("[Control]", ignoreCase = true) }
+        if (start < 0) { if (lines.lastOrNull()?.isBlank() == true) lines.removeAt(lines.lastIndex); lines += "[Control]"; start = lines.lastIndex }
+        val end = (start + 1 until lines.size).firstOrNull { lines[it].trim().startsWith("[") } ?: lines.size
+        var changed = false; var insertAt = end
+        for ((k, v) in want) {
+            val i = (start + 1 until end).firstOrNull { lines[it].substringBefore('=').trim() == k }
+            if (i != null) {
+                val cur = lines[i].substringAfter('=').trim().toDoubleOrNull()
+                if (cur == null || kotlin.math.abs(cur - v.toDouble()) > 1e-4) { lines[i] = "$k = $v"; changed = true }
+            } else { lines.add(insertAt, "$k = $v"); insertAt++; changed = true }
+        }
+        return if (changed) lines.joinToString("\n") else null
+    }
+    fun ppssppSettingsPaths(pkg: String) = listOf("/data/media/0/PSP/SYSTEM/ppsspp.ini", "/data/media/0/Android/data/$pkg/files/PSP/SYSTEM/ppsspp.ini")
+
     /** PPSSPP's packages and where each keeps controls.ini (paths as root sees them). */
     val PPSSPP_PACKAGES = listOf("org.ppsspp.ppsspp", "org.ppsspp.ppssppgold")
     fun ppssppIniPaths(pkg: String) = listOf(

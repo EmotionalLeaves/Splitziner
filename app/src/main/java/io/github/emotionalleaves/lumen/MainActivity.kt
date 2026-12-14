@@ -1147,7 +1147,10 @@ class MainActivity : ComponentActivity(), Effects {
                 val (sens, dead) = io.github.emotionalleaves.lumen.input.Stick.effective(io.github.emotionalleaves.lumen.input.StickSetting.decode(prefs.stickFor(game.key)), game.platform)
                 setup.writeConfig(player.pkg, io.github.emotionalleaves.lumen.input.Stick.retroArch(sens, dead)); setup.mirrorBios(player.pkg)
             }
-            else if (nav.rootAvailable) withContext(Dispatchers.IO) { setup.fixStandaloneControls(player.pkg) }?.let { launchSteps += "$it\n" }
+            else if (nav.rootAvailable) withContext(Dispatchers.IO) {
+                setup.applyStandaloneStick(player.pkg, io.github.emotionalleaves.lumen.input.StickSetting.decode(prefs.stickFor(game.key)))
+                setup.fixStandaloneControls(player.pkg)
+            }?.let { launchSteps += "$it\n" }
             mark("RetroArch settings and BIOS")
             val intent = GameLauncher.toIntent(spec, if (player.args.contains("{file.uri}")) uri else null)
             withContext(Dispatchers.IO) {

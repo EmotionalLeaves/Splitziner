@@ -232,6 +232,28 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         if (ok) todo.forEach { prefs.setFlag("runahead2_${pkg}_$it") }
     }
 
+    /**
+     * A game's stick settings for PPSSPP (see [StandaloneControls.ppssppStick]); Auto puts PPSSPP's own defaults back
+     * only if Lumen changed them before. Root.
+     */
+    fun applyStandaloneStick(pkg: String, own: io.github.emotionalleaves.lumen.input.StickSetting): Boolean {
+        if (pkg !in StandaloneControls.PPSSPP_PACKAGES || !Root.available()) return false
+        val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
+        val isAuto = own.sensitivity == null && own.deadZone == null
+        if (isAuto && !prefs.flag("pspstick_$pkg")) return false
+        var wrote = false
+        for (path in StandaloneControls.ppssppSettingsPaths(pkg)) {
+            val ini = Root.run("cat '$path' 2>/dev/null", 5).takeIf { it.ok && it.out.isNotBlank() }?.out ?: continue
+            val fixed = StandaloneControls.ppssppStick(ini, own.sensitivity, own.deadZone) ?: continue
+            Root.run("am force-stop $pkg", 5)
+            val tmp = File(context.cacheDir, "ppsspp.ini").apply { writeText(fixed) }
+            wrote = Root.run("cat '${tmp.absolutePath}' > '$path'", 5).ok || wrote
+            tmp.delete()
+        }
+        if (isAuto) prefs.clearFlag("pspstick_$pkg") else if (wrote) prefs.setFlag("pspstick_$pkg")
+        return wrote
+    }
+
     /** Where RetroArch looks for BIOS files: its own setting if set, otherwise its default folder. */
     fun raSystemDir(pkg: String = RA): String {
         val cfg = Root.run("cat '${raConfigRootPath(pkg)}' 2>/dev/null").out

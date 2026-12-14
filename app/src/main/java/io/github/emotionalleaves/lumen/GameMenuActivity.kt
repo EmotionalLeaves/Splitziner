@@ -130,8 +130,8 @@ enum class InGame(val label: String, val raOnly: Boolean = false, val rootOnly: 
     Shader("Next screen filter", raOnly = true),
     Reset("Restart game", raOnly = true),
     Perf("Performance", rootOnly = true),
-    StickSensitivity("Stick sensitivity", raOnly = true),
-    StickDeadZone("Stick dead zone", raOnly = true),
+    StickSensitivity("Stick sensitivity"),
+    StickDeadZone("Stick dead zone"),
     Volume("Volume"),
     Brightness("Brightness", rootOnly = true),
     Screenshot("Screenshot", rootOnly = true),
@@ -161,7 +161,8 @@ class GameMenuActivity : ComponentActivity() {
         gameKey = NowPlaying.gameKey(this); platform = NowPlaying.platform(this)
         stick = io.github.emotionalleaves.lumen.input.StickSetting.decode(gameKey?.let { Prefs(this).stickFor(it) })
         items = InGame.entries.filter { (!it.raOnly || ra) && (!it.rootOnly || root) }
-            .filter { (it != InGame.StickSensitivity && it != InGame.StickDeadZone) || gameKey != null }
+            // Stick settings for games Lumen can tune them for: RetroArch and PPSSPP.
+            .filter { (it != InGame.StickSensitivity && it != InGame.StickDeadZone) || (gameKey != null && (ra || NowPlaying.pkg(this) in io.github.emotionalleaves.lumen.games.StandaloneControls.PPSSPP_PACKAGES)) }
         volume = system.volume(); brightness = system.brightness()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {

@@ -34,7 +34,9 @@ object Stick {
     fun auto(platform: String?): Pair<Int, Int> = when (platform) {
         "n64" -> 115 to 10
         "dreamcast", "saturn", "gc", "wii", "ps2" -> 105 to 8
-        "nds", "3ds", "psp" -> 100 to 10
+        // PSP: PPSSPP's own natural feel (its 15% dead zone), which Auto leaves in place there.
+        "psp", "pspminis" -> 100 to 15
+        "nds", "3ds" -> 100 to 10
         else -> 100 to 8
     }
 
