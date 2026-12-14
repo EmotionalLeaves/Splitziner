@@ -135,6 +135,8 @@ enum class InGame(val label: String, val raOnly: Boolean = false, val rootOnly: 
     Volume("Volume"),
     Brightness("Brightness", rootOnly = true),
     Screenshot("Screenshot", rootOnly = true),
+    /** Credits rolling? Mark it finished right here, the moment it happens. */
+    Finished("Mark as finished"),
     Close("Close game", rootOnly = true),
     Home("Go to Lumen"),
 }
@@ -152,6 +154,7 @@ class GameMenuActivity : ComponentActivity() {
     private var gameKey: String? = null
     private var platform: String? = null
     private var stick by mutableStateOf(io.github.emotionalleaves.lumen.input.StickSetting())
+    private var isFinished by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -160,7 +163,8 @@ class GameMenuActivity : ComponentActivity() {
         val ra = NowPlaying.retroArch(this)
         gameKey = NowPlaying.gameKey(this); platform = NowPlaying.platform(this)
         stick = io.github.emotionalleaves.lumen.input.StickSetting.decode(gameKey?.let { Prefs(this).stickFor(it) })
-        items = InGame.entries.filter { (!it.raOnly || ra) && (!it.rootOnly || root) }
+        isFinished = gameKey?.let { it in Prefs(this).finished() } == true
+        items = InGame.entries.filter { (!it.raOnly || ra) && (!it.rootOnly || root) && (it != InGame.Finished || gameKey != null) }
             // Stick settings for games Lumen can tune them for: RetroArch and PPSSPP.
             .filter {
                 val pkg = NowPlaying.pkg(this) ?: ""
@@ -207,6 +211,7 @@ class GameMenuActivity : ComponentActivity() {
                             val f = i == index
                             val value = when (item) {
                                 InGame.Perf -> perf.label
+                                InGame.Finished -> if (isFinished) "Finished ✓" else null
                                 InGame.StickSensitivity -> io.github.emotionalleaves.lumen.input.Stick.label(stick.sensitivity, io.github.emotionalleaves.lumen.input.Stick.auto(platform).first)
                                 InGame.StickDeadZone -> io.github.emotionalleaves.lumen.input.Stick.label(stick.deadZone, io.github.emotionalleaves.lumen.input.Stick.auto(platform).second)
                                 InGame.Volume -> "${(volume * 100).toInt()}%"
@@ -320,6 +325,12 @@ class GameMenuActivity : ComponentActivity() {
                 goHome()
             }
             InGame.Home -> goHome()
+            InGame.Finished -> gameKey?.let { key ->
+                val prefs = Prefs(this)
+                isFinished = key !in prefs.finished()
+                prefs.setFinished(if (isFinished) prefs.finished() + key else prefs.finished() - key)
+                note = if (isFinished) "Well played! It's on your Finished shelf in the Library." else "Taken off your Finished shelf."
+            }
         }
     }
 

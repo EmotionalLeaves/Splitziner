@@ -266,6 +266,7 @@ class MainActivity : ComponentActivity(), Effects {
         super.onResume()
         // Coming back (from a game, or the screen turning on) counts as activity: never wake up dimmed.
         nav.lastInput = System.currentTimeMillis(); nav.dimmed = false
+        prefs.finished().let { if (it != nav.finished) nav.finished = it } // the in-game menu can mark games finished
         detectControllerStyle()
         watchJob?.cancel()
         goImmersive()

@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.78.0
+- Credits rolling? The in-game Lumen menu now has "Mark as finished", so you can put the game on your Finished shelf the moment you beat it, without leaving the game. Choose it again to undo.
+
 ## v3.77.2
 - The play-streak tile in Profile now reads "day streak" on one line, so all the stat tiles stay the same height.
 
