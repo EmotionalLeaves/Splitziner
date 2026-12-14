@@ -85,6 +85,9 @@ class RootedLaunchTest {
             // The game's stick settings (Auto for this system) go into RetroArch when it starts.
             log("stick: " + cfg.lines().filter { it.startsWith("input_analog_sensitivity") || it.startsWith("input_analog_deadzone") }.joinToString("; "))
             assertTrue("stick dead zone not set for the game", cfg.contains("input_analog_deadzone = \"0.080000\""))
+            val psx = Root.run("cat /data/media/0/RetroArch/config/PCSX-ReARMed/PCSX-ReARMed.opt 2>&1; ls -ln /data/media/0/RetroArch/config/PCSX-ReARMed 2>&1", 10).out
+            log("core options: " + psx.replace("\n", " | "))
+            assertTrue("PS1 enhanced resolution not set: $psx", psx.contains("pcsx_rearmed_neon_enhancement_enable = \"enabled\""))
             assertTrue("no run-ahead override for Gambatte: $runAhead", runAhead.contains("run_ahead_enabled = \"true\""))
             // Retroid controller profiles: does this RetroArch already have them, and can Lumen add them?
             val before = Root.run("ls /data/data/$pkg/autoconfig/android 2>&1 | grep -i -c retroid_pocket_5; ls -d /data/data/$pkg/autoconfig 2>&1", 10).out.replace('\n', ' ')

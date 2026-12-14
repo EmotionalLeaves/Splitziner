@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.61.0
+- **Sharper N64 and PlayStation games:** N64 games now render at twice their resolution (1280x960 instead of 640x480), and PS1 games get RetroArch's "Enhanced Resolution" (double resolution for 3D). The Retroid's chip runs both at full speed. Each option is set once, and only while it's still at the core's default, so a setting you picked yourself is kept.
+
 ## v3.60.0
 - **Stick sensitivity and dead zone for PSP games in PPSSPP:** the two stick settings in the game menu (press both sticks in) now also work in PPSSPP, saved per game. Auto leaves PPSSPP's own tuned feel; your values are relative to it, so 120% is a bit more than PPSSPP's normal. Changes apply the next time the game starts.
 

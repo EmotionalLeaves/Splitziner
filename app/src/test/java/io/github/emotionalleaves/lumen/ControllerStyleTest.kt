@@ -84,4 +84,14 @@ class ControllerStyleTest {
         assertTrue(EmulatorSetup.tunedSettings(cfg, setOf("input_overlay_enable"))["input_overlay_enable"] == null)
         assertTrue(EmulatorSetup.RUN_AHEAD_OVERRIDE.contains("run_ahead_frames = \"1\""))
     }
+
+    @Test fun coreOptionsSharpen3DOnlyFromDefaults() {
+        val n64 = EmulatorSetup.CORE_TUNING.getValue("Mupen64Plus-Next")
+        assertEquals("mupen64plus-43screensize = \"1280x960\"\n", EmulatorSetup.tuneOptions(null, n64, emptySet())) // no file yet
+        val opt = "mupen64plus-cpucore = \"dynamic_recompiler\"\nmupen64plus-43screensize = \"640x480\"\n"
+        assertTrue(EmulatorSetup.tuneOptions(opt, n64, emptySet())!!.contains("mupen64plus-43screensize = \"1280x960\""))
+        assertTrue(EmulatorSetup.tuneOptions(opt, n64, emptySet())!!.contains("mupen64plus-cpucore = \"dynamic_recompiler\""))
+        assertNull(EmulatorSetup.tuneOptions(opt.replace("640x480", "960x720"), n64, emptySet())) // you chose: left alone
+        assertNull(EmulatorSetup.tuneOptions(opt, n64, setOf("mupen64plus-43screensize")))     // tuned before
+    }
 }

@@ -115,6 +115,30 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val RUN_AHEAD_CORES = listOf("Snes9x", "Genesis Plus GX", "Mesen", "FCEUmm", "Nestopia", "Gambatte", "SameBoy", "PicoDrive", "SMS Plus GX", "Beetle PCE Fast")
         const val RUN_AHEAD_OVERRIDE = "run_ahead_enabled = \"true\"\nrun_ahead_frames = \"1\"\nrun_ahead_secondary_instance = \"true\"\n"
 
+        /**
+         * Core options for sharper 3D games, which the Snapdragon 865 runs at full speed:
+         * core folder (its library name) to option to (the core's default, Lumen's value). From each core's own
+         * libretro_core_options.h. Set once, and only while still at the core's default.
+         */
+        val CORE_TUNING = linkedMapOf(
+            "Mupen64Plus-Next" to mapOf("mupen64plus-43screensize" to ("640x480" to "1280x960")), // N64 at twice its resolution
+            "PCSX-ReARMed" to mapOf("pcsx_rearmed_neon_enhancement_enable" to ("disabled" to "enabled")), // PS1 3D at twice its resolution
+        )
+
+        /** A core options file (`key = "value"` lines) with the tuning applied where still at the default; null if unchanged. */
+        fun tuneOptions(opt: String?, tuning: Map<String, Pair<String, String>>, skip: Set<String>): String? {
+            val lines = opt?.lines()?.filter { it.isNotBlank() }?.toMutableList() ?: mutableListOf()
+            var changed = false
+            for ((k, v) in tuning) {
+                if (k in skip) continue
+                val i = lines.indexOfFirst { it.substringBefore('=').trim() == k }
+                val cur = if (i >= 0) lines[i].substringAfter('=').trim().trim('"') else null
+                if (cur == null) { lines += "$k = \"${v.second}\""; changed = true }
+                else if (cur == v.first) { lines[i] = "$k = \"${v.second}\""; changed = true }
+            }
+            return if (changed) lines.joinToString("\n") + "\n" else null
+        }
+
         /** RetroArch's official Pocket 5 profiles (Retro and Xbox mode), bundled in Lumen's assets/autoconfig. */
         val PAD_PROFILES = listOf("Retroid_Pocket_5.cfg", "Retroid_Pocket_5_Xbox.cfg")
 
@@ -155,6 +179,7 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         val tuned = tunedSettings(existing, tunedBefore)
         val want = configText(existing, safeMode(pkg), controlSettings(style, swap) + tuned + forGame)
         installRunAhead(pkg, existing)
+        tuneCores(pkg, existing)
         // Every tuned key is looked at once: set now, or left alone for good because you'd already changed it.
         fun markTuned() = TUNED.keys.forEach { prefs.setFlag("tuned_${pkg}_$it") }
         if (want.lines().filter { it.isNotBlank() }.toSet() == existing.lines().filter { it.isNotBlank() }.toSet()) { markTuned(); return true }
@@ -211,16 +236,43 @@ class EmulatorSetup(private val context: Context, private val library: GameLibra
         return if (changed.isEmpty()) null else "$name buttons set for ${style.label} mode"
     }
 
+    /**
+     * RetroArch's config folders as root sees them, each with the folder that must exist for it to be in use:
+     * its own setting if set; otherwise /RetroArch/config (RetroArch with full storage access, which Lumen gives it)
+     * and its app folder.
+     */
+    private fun raConfigDirs(pkg: String, config: String): List<Pair<String, String>> {
+        val set = Regex("""(?m)^rgui_config_directory\s*=\s*"([^"]*)"""").find(config)?.groupValues?.get(1)
+        return set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") }?.let { listOf(rootPath(it) to rootPath(it).substringBeforeLast('/')) }
+            ?: listOf("/data/media/0/RetroArch/config" to "/data/media/0/RetroArch", rootPath("/storage/emulated/0/Android/data/$pkg/files/config") to rootPath("/storage/emulated/0/Android/data/$pkg"))
+    }
+
+    /** Applies [CORE_TUNING] to each core's options file, once per option (root). */
+    private fun tuneCores(pkg: String, config: String) {
+        val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
+        for ((core, tuning) in CORE_TUNING) {
+            val done = tuning.keys.filter { prefs.flag("coreopt_${pkg}_$it") }.toSet()
+            if (done.size == tuning.size) continue
+            var ok = false
+            for ((dir, base) in raConfigDirs(pkg, config)) {
+                if (!Root.run("[ -d '$base' ]", 5).ok) continue
+                val path = "$dir/$core/$core.opt"
+                val cur = Root.run("cat '$path' 2>/dev/null", 5).out.takeIf { it.isNotBlank() }
+                val tuned = tuneOptions(cur, tuning, done) ?: run { ok = true; null } ?: continue
+                val tmp = File(context.cacheDir, "core.opt").apply { writeText(tuned) }
+                ok = Root.run("mkdir -p '$dir/$core' && cat '${tmp.absolutePath}' > '$path'; o=\$(stat -c %u:%g '$base' 2>/dev/null) && chown -R \$o '$dir/$core'; chmod -R a+rX '$dir/$core'; true", 10).ok || ok
+                tmp.delete()
+            }
+            if (ok) tuning.keys.forEach { prefs.setFlag("coreopt_${pkg}_$it") }
+        }
+    }
+
     /** Adds the run-ahead overrides (see [RUN_AHEAD_CORES]) once per core, where RetroArch has none yet (root). */
     private fun installRunAhead(pkg: String, config: String) {
         val prefs = io.github.emotionalleaves.lumen.data.Prefs(context)
         val todo = RUN_AHEAD_CORES.filter { !prefs.flag("runahead2_${pkg}_$it") }
         if (todo.isEmpty()) return
-        val set = Regex("""(?m)^rgui_config_directory\s*=\s*"([^"]*)"""").find(config)?.groupValues?.get(1)
-        // RetroArch with full storage access (which Lumen gives it) keeps its config in /RetroArch/config; otherwise
-        // in its app folder. An explicit setting wins. Writing to a folder it doesn't use is harmless.
-        val dirs = set?.takeIf { it.isNotBlank() && it != "default" && !it.startsWith(":") }?.let { listOf(rootPath(it) to rootPath(it).substringBeforeLast('/')) }
-            ?: listOf("/data/media/0/RetroArch/config" to "/data/media/0/RetroArch", rootPath("/storage/emulated/0/Android/data/$pkg/files/config") to rootPath("/storage/emulated/0/Android/data/$pkg"))
+        val dirs = raConfigDirs(pkg, config)
         val tmp = File(context.cacheDir, "runahead.cfg").apply { writeText(RUN_AHEAD_OVERRIDE) }
         val script = dirs.joinToString("; ") { (dir, base) ->
             val cmds = todo.joinToString("; ") { core -> "mkdir -p '$dir/$core' && { [ -e '$dir/$core/$core.cfg' ] || cp '${tmp.absolutePath}' '$dir/$core/$core.cfg'; }" }
