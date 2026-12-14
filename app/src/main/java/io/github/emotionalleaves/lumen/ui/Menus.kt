@@ -380,7 +380,7 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Captures", color = Ink, fontSize = dims.sp(0.062f), fontWeight = FontWeight.Light)
                 Spacer(Modifier.weight(1f))
-                Text("${nav.captures.size}  ·  In a game: Select + R1 screenshot, Select + L1 start/stop a clip", color = InkFaint, fontSize = dims.sp(0.032f))
+                Text(listOfNotNull(nav.captureGame, "${nav.shownCaptures().size}", if (nav.captureGames().isNotEmpty()) "L1 R1 one game at a time" else null, "In a game: Select + R1 screenshot, Select + L1 start/stop a clip").joinToString("  ·  "), color = InkFaint, fontSize = dims.sp(0.032f))
             }
             Spacer(Modifier.height(dims.gap))
             if (nav.captures.isEmpty()) Text("No captures yet. While playing, Select + R1 saves a screenshot and Select + L1 records a clip.", color = InkSoft, fontSize = dims.sp(0.04f))
@@ -391,8 +391,9 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
                 horizontalArrangement = Arrangement.spacedBy(dims.gap * 0.7f), verticalArrangement = Arrangement.spacedBy(dims.gap * 0.7f),
                 contentPadding = PaddingValues(bottom = dims.h * 0.2f),
             ) {
-                items(nav.captures.size) { i ->
-                    val path = nav.captures[i]
+                val shown = nav.shownCaptures()
+                items(shown.size) { i ->
+                    val path = shown[i]
                     val f = i == nav.captureIndex && !nav.captureOpen && nav.overlay == null
                     Box(
                         Modifier.fillMaxWidth().height(dims.h * 0.22f).clip(RoundedCornerShape(dims.corner * 0.6f)).background(Glass)
@@ -413,7 +414,7 @@ fun CapturesScreen(nav: Nav, dims: Dims) {
                 }
             }
         }
-        if (nav.captureOpen) nav.captures.getOrNull(nav.captureIndex)?.let { path ->
+        if (nav.captureOpen) nav.shownCaptures().getOrNull(nav.captureIndex)?.let { path ->
             Box(Modifier.fillMaxSize().background(Night), contentAlignment = Alignment.Center) {
                 nav.captureThumbs[path]?.let { Image(it, null, contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
                 Text(captureLabel(path), color = InkSoft, fontSize = dims.sp(0.032f), modifier = Modifier.align(Alignment.TopStart).padding(dims.pad))

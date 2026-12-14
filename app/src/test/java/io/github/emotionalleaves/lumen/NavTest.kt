@@ -392,6 +392,18 @@ class NavTest {
         assertEquals(0, nav.settingsCat)
     }
 
+    @Test fun capturesFilterByGame() {
+        nav.captures = listOf("/c/Lumen_Pokemon-Emerald_20261214_190000.png", "/c/Lumen_Golden-Sun_20261214_180000.png", "/c/Lumen_Pokemon-Emerald_20261213_120000.mp4", "/c/Lumen_20261201_100000.png")
+        nav.openScreen(io.github.emotionalleaves.lumen.ui.Screen.Captures)
+        assertEquals(listOf("Pokemon Emerald", "Golden Sun"), nav.captureGames())
+        keys(Pad.R1)
+        assertEquals("Pokemon Emerald", nav.captureGame); assertEquals(2, nav.shownCaptures().size)
+        keys(Pad.R1, Pad.R1)
+        assertNull(nav.captureGame); assertEquals(4, nav.shownCaptures().size)
+        keys(Pad.L1)
+        assertEquals("Golden Sun", nav.captureGame)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

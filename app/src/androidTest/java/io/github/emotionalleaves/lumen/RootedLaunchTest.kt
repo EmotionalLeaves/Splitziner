@@ -167,6 +167,15 @@ class RootedLaunchTest {
             assertTrue("Mark as finished from the in-game menu didn't save", game.key in done)
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B)
             Thread.sleep(800)
+            // Screenshot from the in-game menu (row 12): the file is named after the game.
+            ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Thread.sleep(2000)
+            repeat(12) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
+            var shots = ""
+            for (i in 0 until 10) { Thread.sleep(1000); shots = Root.run("ls /data/media/0/Pictures/Lumen 2>/dev/null; true").out; if (shots.contains("Pokemon-Unbound-Test")) break }
+            log("captures: ${shots.replace('\n', ' ')}")
+            assertTrue("the in-game Screenshot wasn't named after the game", Regex("Lumen_Pokemon-Unbound-Test_\\d{8}_\\d{6}\\.png").containsMatchIn(shots))
         } finally {
             Root.su = "su"
         }

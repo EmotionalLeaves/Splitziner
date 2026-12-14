@@ -387,6 +387,14 @@ class Nav(private val fx: Effects) {
     /** The Retroid's controller style right now (Xbox or Retro), shown in Settings. */
     var controllerStyle by mutableStateOf(io.github.emotionalleaves.lumen.input.ButtonLabels.style)
     var captures by mutableStateOf<List<String>>(emptyList())
+    /** Captures shows only this game's pictures and clips (L1 / R1 to change), or everything when null. */
+    var captureGame by mutableStateOf<String?>(null)
+
+    /** The games your captures are from, most recent first (captures are newest first). */
+    fun captureGames(): List<String> = captures.mapNotNull { io.github.emotionalleaves.lumen.root.Root.captureInfo(it.substringAfterLast('/'))?.first }.distinct()
+
+    /** The captures on screen: all, or one game's. */
+    fun shownCaptures(): List<String> = captureGame?.let { g -> captures.filter { io.github.emotionalleaves.lumen.root.Root.captureInfo(it.substringAfterLast('/'))?.first == g } } ?: captures
     var captureIndex by mutableStateOf(0)
     var captureOpen by mutableStateOf(false)
     val captureThumbs = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
@@ -1566,7 +1574,17 @@ class Nav(private val fx: Effects) {
 
     private fun handleCaptures(p: Pad) {
         val cols = 4
-        val last = captures.lastIndex
+        val shown = shownCaptures()
+        val last = shown.lastIndex
+        // L1 / R1: one game's captures at a time, then all of them again.
+        if ((p == Pad.L1 || p == Pad.R1) && !captureOpen) {
+            val choices = listOf<String?>(null) + captureGames()
+            if (choices.size > 1) {
+                captureGame = choices[(choices.indexOf(captureGame) + if (p == Pad.R1) 1 else -1).mod(choices.size)]
+                captureIndex = 0; fx.sound(Sfx.Move)
+            }
+            return
+        }
         if (captureOpen) {
             when (p) {
                 Pad.Back, Pad.Confirm -> { captureOpen = false; fx.sound(Sfx.Back) }
@@ -1583,7 +1601,7 @@ class Nav(private val fx: Effects) {
             Pad.Right -> if (captureIndex < last && captureIndex % cols < cols - 1) { captureIndex++; fx.sound(Sfx.Move) }
             Pad.Up -> if (captureIndex >= cols) { captureIndex -= cols; fx.sound(Sfx.Move) }
             Pad.Down -> if (captureIndex + cols <= last) { captureIndex += cols; fx.sound(Sfx.Move) }
-            Pad.Confirm -> captures.getOrNull(captureIndex)?.let { path ->
+            Pad.Confirm -> shown.getOrNull(captureIndex)?.let { path ->
                 fx.sound(Sfx.Select)
                 if (path.endsWith(".mp4", true)) fx.playClip(path) else captureOpen = true
             }
@@ -1597,11 +1615,12 @@ class Nav(private val fx: Effects) {
     fun fxCapture(path: String) { fx.capture(path) }
 
     private fun deleteFocusedCapture() {
-        val path = captures.getOrNull(captureIndex) ?: return
+        val path = shownCaptures().getOrNull(captureIndex) ?: return
         fx.deleteCapture(path)
         captures = captures - path
-        captureIndex = captureIndex.coerceAtMost((captures.size - 1).coerceAtLeast(0))
-        if (captures.isEmpty()) captureOpen = false
+        if (shownCaptures().isEmpty()) captureGame = null
+        captureIndex = captureIndex.coerceAtMost((shownCaptures().size - 1).coerceAtLeast(0))
+        if (shownCaptures().isEmpty()) captureOpen = false
         toast = "Capture deleted"
         fx.sound(Sfx.Back)
     }
