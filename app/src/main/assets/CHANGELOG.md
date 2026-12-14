@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.77.2
+- The play-streak tile in Profile now reads "day streak" on one line, so all the stat tiles stay the same height.
+
 ## v3.77.1
 - "Surprise me" no longer picks games you've marked as finished, unless they're the only ones you have.
 

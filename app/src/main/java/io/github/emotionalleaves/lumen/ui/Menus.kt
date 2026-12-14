@@ -279,7 +279,7 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
                     nav.visibleGames().count { it.key in nav.finished }.takeIf { it > 0 }?.let { Stat("$it", "finished", dims, Modifier.weight(1f)) }
                     val streak = io.github.emotionalleaves.lumen.data.PlayLog.streak(nav.playDays, java.time.LocalDate.now())
                     val best = io.github.emotionalleaves.lumen.data.PlayLog.bestStreak(nav.playDays)
-                    if (streak >= 2) Stat("$streak", if (best > streak) "days in a row · best $best" else "days in a row", dims, Modifier.weight(1f))
+                    if (streak >= 2) Stat("$streak", if (best > streak) "streak · best $best" else "day streak", dims, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(dims.gap))
                 WeekChart(nav, dims)
@@ -309,7 +309,7 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
 private fun Stat(value: String, label: String, dims: Dims, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(dims.corner)).background(Glass).padding(dims.gap)) {
         Text(value, color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(label, color = InkSoft, fontSize = dims.sp(0.032f))
+        Text(label, color = InkSoft, fontSize = dims.sp(0.032f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
