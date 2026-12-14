@@ -374,9 +374,13 @@ class Nav(private val fx: Effects) {
     var firstSeen by mutableStateOf<Map<String, Long>>(emptyMap())
 
     /** "New" for games added in the last 3 days that haven't been played yet. */
+    /** Home's suggested games (unplayed, well known), tagged "Top pick". */
+    private var topPicks: Set<String> = emptySet()
+
     fun badgeFor(g: Game): String? {
-        val t = firstSeen[g.key] ?: return null
-        return if (t > 0 && System.currentTimeMillis() - t < NEW_FOR_MS && g.key !in lastUsed && !notDownloaded(g)) "New" else null
+        val t = firstSeen[g.key] ?: return if (g.key in topPicks && g.key !in lastUsed) "Top pick" else null
+        if (t > 0 && System.currentTimeMillis() - t < NEW_FOR_MS && g.key !in lastUsed && !notDownloaded(g)) return "New"
+        return if (g.key in topPicks && g.key !in lastUsed) "Top pick" else null
     }
 
     var screen by mutableStateOf(Screen.Home)
@@ -433,7 +437,7 @@ class Nav(private val fx: Effects) {
      */
     fun homeItems(t: Tab = tab): List<HomeItem> {
         // Worked out once per change instead of on every frame (it sorts every app and game).
-        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden, favorites)
+        val key = listOf(apps, games, lastUsed, pinned, unpinned, hidden, favorites, io.github.emotionalleaves.lumen.games.Popularity.loaded, firstSeen)
         homeCache[t]?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] }) return v }
         return computeHome(t).also { homeCache[t] = key to it }
     }
@@ -460,7 +464,16 @@ class Nav(private val fx: Effects) {
         val played = vg.filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.take(10)
         // Favorites you haven't played lately come next, so they're always a few presses away.
         val favs = vg.filter { it.key in favorites && it !in played }.sortedBy { it.title.lowercase() }.take(8)
-        val fresh = if (played.size + favs.size >= 6) emptyList() else vg.filter { it.key !in lastUsed && it.key !in favorites }.sortedByDescending { it.added }.take(6 - played.size - favs.size)
+        // Top picks: games you haven't played, ones just added first, then the best-known (see Popularity).
+        // At least two always show, so there's something new to try even with a long recent list.
+        val now = System.currentTimeMillis()
+        val unplayed = vg.filter { it.key !in lastUsed && it.key !in favorites && !io.github.emotionalleaves.lumen.ui.notDownloaded(it) }
+        val score = unplayed.associate { it.key to (io.github.emotionalleaves.lumen.games.Popularity.score(it) ?: -1) }
+        val fresh = unplayed.sortedWith(
+            compareByDescending<Game> { (firstSeen[it.key] ?: 0L).let { t -> t > 0 && now - t < NEW_FOR_MS } }
+                .thenByDescending { score[it.key] }.thenByDescending { it.added },
+        ).take(maxOf(2, 6 - played.size - favs.size))
+        topPicks = fresh.filter { (score[it.key] ?: -1) > 0 }.map { it.key }.toSet()
         val playedItems = played.map { HomeItem.GameTile(it) to lastUsed[it.key]!! } + appItems.filter { it.second > 0 }
         val ordered = playedItems.sortedByDescending { it.second }.map { it.first } +
             favs.map { HomeItem.GameTile(it) } + fresh.map { HomeItem.GameTile(it) } + appItems.filter { it.second == 0L }.map { it.first }

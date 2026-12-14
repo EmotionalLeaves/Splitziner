@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.64.0
+- **Top picks on Home:** Home now always suggests at least two games you haven't played yet. Games added in the last few days come first, then the best-known games in your library (from the popularity table), tagged "Top pick". There's always something good to try a press away, even with a long recently-played list. ROM hacks and homebrew aren't called top picks, and Steam games that still need downloading aren't suggested.
+
 ## v3.63.0
 - **Stick dead zone for GameCube games in Dolphin:** the game menu's **Stick dead zone** (press both sticks in) now works in Dolphin too, saved per game, for the Retroid's own controller. Auto gives a small dead zone (8%) that hides stick jitter. It's only filled in where Dolphin is still at its factory setting, so a value you set in Dolphin yourself stays. Dolphin has no sensitivity setting, so only the dead zone shows there. Applies the next time the game starts.
 

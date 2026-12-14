@@ -689,6 +689,19 @@ class NavTest {
         assertFalse(nav.dimmed) // not over an open menu
     }
 
+    @Test fun homeSuggestsWellKnownGamesYouHaventPlayed() {
+        val f = listOf("src/main/assets/popularity.tsv.gz", "app/src/main/assets/popularity.tsv.gz").map { java.io.File(it) }.first { it.isFile }
+        f.inputStream().use { io.github.emotionalleaves.lumen.games.Popularity.load(it) }
+        val hack = g("Pokemon Unbound", "gba"); val famous = g("Super Mario World", "snes"); val played = g("Golden Sun", "gba")
+        nav.games = listOf(hack, famous, played) + (1..8).map { g("Played $it", "nes") }
+        nav.lastUsed = (listOf(played) + nav.games.filter { it.title.startsWith("Played") }).associate { it.key to 1000L }
+        val home = nav.homeItems().filterIsInstance<HomeItem.GameTile>().map { it.game }
+        assertTrue("Super Mario World should be suggested", famous in home) // even with a long recent list
+        assertEquals("Top pick", nav.badgeFor(famous))
+        assertNull(nav.badgeFor(hack))   // unknown games aren't called top picks
+        assertNull(nav.badgeFor(played))
+    }
+
     @Test fun searchTypesAndFindsGames() {
         nav.games = listOf(g("Metroid Fusion", "gba"), g("Mario Kart", "gba"))
         nav.openScreen(Screen.Search)
