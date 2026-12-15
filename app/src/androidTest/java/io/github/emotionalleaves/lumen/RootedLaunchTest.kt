@@ -203,7 +203,7 @@ class RootedLaunchTest {
             // "Save and close" (row 14) over the running game: a fresh save state, then RetroArch is gone.
             ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
             Thread.sleep(3000)
-            val statesBefore = Root.run("ls -l --time-style=+%s /data/media/0/RetroArch/states/mGBA/ 2>/dev/null; true").out
+            val statesBefore = Root.run("for f in /data/media/0/RetroArch/states/*/*.state* /data/media/0/Android/data/$pkg/files/states/*/*.state*; do [ -f \"${'$'}f\" ] && stat -c '%Y %n' \"${'$'}f\"; done; true").out
             NowPlaying.set(ctx, game.title, pkg, true, game.key, game.platform)
             ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             Thread.sleep(2000)
@@ -212,7 +212,7 @@ class RootedLaunchTest {
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
             var gone = false
             for (i in 0 until 15) { Thread.sleep(1000); gone = Root.run("pidof $pkg; true").out.isBlank(); if (gone) break }
-            val statesAfter = Root.run("ls -l --time-style=+%s /data/media/0/RetroArch/states/mGBA/ 2>/dev/null; true").out
+            val statesAfter = Root.run("for f in /data/media/0/RetroArch/states/*/*.state* /data/media/0/Android/data/$pkg/files/states/*/*.state*; do [ -f \"${'$'}f\" ] && stat -c '%Y %n' \"${'$'}f\"; done; true").out
             log("save and close: closed=$gone; states before: ${statesBefore.replace("\n", " | ")}; after: ${statesAfter.replace("\n", " | ")}")
             assertTrue("Save and close didn't close the game", gone)
             assertTrue("Save and close didn't write a new save state", statesAfter != statesBefore)
