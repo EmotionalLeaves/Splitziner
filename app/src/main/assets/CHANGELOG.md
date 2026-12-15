@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.91.2
+- Settings → Games lists your game folders briefly ("Download/EmuDeck-ROMs/Emulation/roms: snes, gba, psx, megadrive") instead of every full path.
+- Play times read "1 h" instead of "1 h 0 min", so Profile's summary fits on one line more often.
+- Device monitor shows a dash instead of "0 MHz" when the CPU speed can't be read without root.
+
 ## v3.91.1
 - Profile's summary line now also counts the games you've finished this month, next to your week's play time.
 

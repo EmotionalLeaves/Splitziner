@@ -223,7 +223,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
             "Games",
             when { nav.gamesScanning -> "Looking…"; nav.games.isEmpty() -> "None found"; else -> "${nav.games.size} games" },
             if (nav.romFolders.isEmpty()) (if (!nav.fileAccess) "Lumen needs file access first (System → Root access, or File access below). " else "Searched everywhere on " + nav.searchedPlaces.joinToString(", ") { it.removePrefix("/storage/").replace("emulated/0", "internal storage") } + ". ") + "Press to look again, or add the folder below."
-            else "Found in " + nav.romFolders.joinToString(", ") + ". Press to look again.",
+            else "Found in " + folderSummary(nav.romFolders) + ". Press to look again.",
         )
         SettingRow.RootAccess -> Triple("Root access", if (nav.rootAvailable) "Granted" else "Ask", if (nav.rootAvailable) "Lumen uses it for setup, power, performance, clean-up and silent updates" else "Press to ask again, then tap Grant")
         SettingRow.Cleanup -> Triple("Clean up", "Open", "Remove apps you don't use and clear caches")
@@ -277,3 +277,13 @@ fun ControllerTestScreen(nav: Nav, dims: Dims) {
         }
     }
 }
+
+
+/**
+ * Game folders said briefly: system folders that share a parent are listed once under it,
+ * "Download/ROMs: snes, gba, psx" rather than three full paths.
+ */
+fun folderSummary(paths: List<String>): String =
+    paths.groupBy { it.substringBeforeLast('/', "") }.entries.joinToString("; ") { (parent, kids) ->
+        if (parent.isEmpty() || kids.size == 1) kids.joinToString(", ") else "$parent: " + kids.joinToString(", ") { it.substringAfterLast('/') }
+    }

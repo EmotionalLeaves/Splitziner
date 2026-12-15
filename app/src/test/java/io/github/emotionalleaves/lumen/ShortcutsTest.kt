@@ -13,3 +13,12 @@ class ShortcutsTest {
         assertEquals(listOf("L3 + R3", "Home"), inGameShortcuts(Settings(combo = Combo.HomeButton, captureButton = false), root = true, retroArch = false).map { it.first })
     }
 }
+
+class FolderSummaryTest {
+    @Test fun sharedParentsAreSaidOnce() {
+        assertEquals("Download/EmuDeck/roms: snes, gba; ROMs/psx",
+            io.github.emotionalleaves.lumen.ui.folderSummary(listOf("Download/EmuDeck/roms/snes", "Download/EmuDeck/roms/gba", "ROMs/psx")))
+        assertEquals("1 h", io.github.emotionalleaves.lumen.ui.hours(3600_000L))
+        assertEquals("1 h 20 min", io.github.emotionalleaves.lumen.ui.hours(80 * 60_000L))
+    }
+}

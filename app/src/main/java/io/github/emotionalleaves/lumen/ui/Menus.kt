@@ -254,7 +254,7 @@ fun SearchScreen(nav: Nav, dims: Dims) {
 
 fun hours(ms: Long): String {
     val m = ms / 60_000
-    return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
+    return if (m < 60) "$m min" else if (m % 60 == 0L) "${m / 60} h" else "${m / 60} h ${m % 60} min"
 }
 
 @Composable
@@ -511,8 +511,10 @@ fun MonitorScreen(nav: Nav, dims: Dims) {
             if (v == null) { Text("Reading…", color = InkSoft, fontSize = dims.sp(0.04f)); return@Column }
             val gap = Arrangement.spacedBy(dims.gap * 0.8f)
             Row(horizontalArrangement = gap) {
-                VitalCard("CPU", v.cpuMhz.takeIf { it.isNotEmpty() }?.let { "${it.max()} MHz" } ?: "—",
-                    v.cpuMhz.joinToString(" / ") { "$it" }.ifEmpty { "Speeds unavailable" } + (nav.governor?.let { "  ·  $it" } ?: ""),
+                // Without root the speeds can read as zeros: show a dash rather than a misleading "0 MHz".
+                val mhz = v.cpuMhz.filter { it > 0 }
+                VitalCard("CPU", mhz.takeIf { it.isNotEmpty() }?.let { "${it.max()} MHz" } ?: "—",
+                    mhz.joinToString(" / ") { "$it" }.ifEmpty { "Speeds unavailable" } + (nav.governor?.let { "  ·  $it" } ?: ""),
                     nav.vitals.mapNotNull { it.cpuMhz.maxOrNull()?.toFloat() }, 3200f, dims, Modifier.weight(1f))
                 VitalCard("CPU temperature", deg(v.cpuTemp), "Hottest core", nav.vitals.mapNotNull { it.cpuTemp }, 100f, dims, Modifier.weight(1f))
                 VitalCard("GPU", v.gpuLoad?.let { "$it%" } ?: "—", v.gpuMhz?.let { "$it MHz" } ?: "Load", nav.vitals.mapNotNull { it.gpuLoad?.toFloat() }, 100f, dims, Modifier.weight(1f))
