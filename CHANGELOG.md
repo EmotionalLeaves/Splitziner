@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.92.2
+- Leave Search or Settings and come back within five minutes, and you pick up where you were: the same search words, the same Settings section.
+
 ## v3.92.1
 - The Library tile on Home now takes you back to the tab and game you left the Library on, not the top of the list.
 

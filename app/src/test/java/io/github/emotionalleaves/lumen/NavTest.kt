@@ -516,6 +516,19 @@ class NavTest {
         assertEquals(LibTab.Games("snes", "SNES"), nav.libTab); assertEquals(9, nav.libIndex)
     }
 
+    @Test fun searchAndSettingsPickUpWhereYouWereForAWhile() {
+        nav.openScreen(io.github.emotionalleaves.lumen.ui.Screen.Search)
+        nav.keyboard.reset("zelda")
+        keys(Pad.Back)
+        nav.openScreen(io.github.emotionalleaves.lumen.ui.Screen.Search)
+        assertEquals("zelda", nav.keyboard.text)
+        nav.openScreen(io.github.emotionalleaves.lumen.ui.Screen.Settings)
+        nav.settingsCat = 3
+        keys(Pad.Back)
+        nav.openScreen(io.github.emotionalleaves.lumen.ui.Screen.Settings)
+        assertEquals(3, nav.settingsCat)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

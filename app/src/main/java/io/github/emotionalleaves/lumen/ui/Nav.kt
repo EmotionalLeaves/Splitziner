@@ -55,6 +55,9 @@ sealed interface SettingItem {
 
 enum class KbPurpose { WifiPassword, ProfileName, GameNote }
 
+/** How long Search and Settings remember where you were after you leave them. */
+const val RETURN_WINDOW_MS = 5 * 60_000L
+
 /** Sleep timer lengths in minutes, in the order the Power menu steps through them. */
 val SLEEP_TIMER_CHOICES = listOf(15, 30, 60, 90)
 
@@ -929,8 +932,9 @@ class Nav(private val fx: Effects) {
     fun openScreen(s: Screen) {
         fx.sound(Sfx.Select); overlay = null
         when (s) {
-            Screen.Settings -> { settingsCat = 0; settingsInRows = false; settingsIndex = 0 }
-            Screen.Search -> { keyboard.reset(); searchInResults = false; searchIndex = 0 }
+            // Coming back within a few minutes picks up where you were: the same section, the same search.
+            Screen.Settings -> { if (!recently(Screen.Settings)) settingsCat = 0; settingsInRows = false; settingsIndex = 0 }
+            Screen.Search -> { if (!recently(Screen.Search)) keyboard.reset(); searchInResults = false; searchIndex = 0 }
             Screen.Wifi -> { listIndex = 0; fx.loadWifi() }
             Screen.Bluetooth -> { listIndex = 0; fx.loadBluetooth() }
             Screen.Cleanup -> { cleanupIndex = 0; fx.loadCleanup() }
@@ -947,6 +951,7 @@ class Nav(private val fx: Effects) {
 
     private fun back() {
         fx.sound(Sfx.Back)
+        leftAt[screen] = System.currentTimeMillis()
         if (screen == Screen.Library) tabPlace[libTab] = libIndex
         screen = Screen.Home
     }
@@ -1066,6 +1071,10 @@ class Nav(private val fx: Effects) {
     }
 
     /** The Library tab you were last on, so the Home tile takes you back there (if it still exists). */
+    /** When each screen was last left with Back, so a quick return can pick up where you were. */
+    private val leftAt = HashMap<Screen, Long>()
+    private fun recently(s: Screen) = leftAt[s]?.let { System.currentTimeMillis() - it < RETURN_WINDOW_MS } == true
+
     /** Where you were in each Library tab, for coming back to it with L1 / R1. */
     private val tabPlace = HashMap<LibTab, Int>()
 
