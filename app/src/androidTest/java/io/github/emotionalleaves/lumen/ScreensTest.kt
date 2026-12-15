@@ -342,8 +342,9 @@ class ScreensTest {
         Thread.sleep(600)
         assertTrue(menu.isFinishing || menu.isDestroyed)
         // A nearly flat battery: the menu warns in amber to save soon, and Home's reading turns amber too.
-        sh("dumpsys battery unplug"); sh("dumpsys battery set level 9")
-        Thread.sleep(800)
+        sh("dumpsys battery unplug"); sh("dumpsys battery set status 3"); sh("dumpsys battery set level 9")
+        Thread.sleep(7000) // let Android's own "battery saver?" pop-up slide away first
+        sh("cmd statusbar collapse")
         val lowMenu = inst.startActivitySync(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         Thread.sleep(1200)
         shot("20c-in-game-menu-low-battery")
