@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.notes = prefs.notes()
         nav.sleepAt = getSharedPreferences("lumen", MODE_PRIVATE).getLong("sleep_at", 0L).takeIf { it > System.currentTimeMillis() }
         nav.finished = prefs.finished()
+        nav.finishedAt = prefs.finishedAt()
         nav.discChoice = prefs.discChoice()
         nav.versionChoice = prefs.versionChoice()
         // The popularity table for the "Most popular" sort ships in the app (works offline).
@@ -270,7 +271,7 @@ class MainActivity : ComponentActivity(), Effects {
         super.onResume()
         // Coming back (from a game, or the screen turning on) counts as activity: never wake up dimmed.
         nav.lastInput = System.currentTimeMillis(); nav.dimmed = false
-        prefs.finished().let { if (it != nav.finished) nav.finished = it } // the in-game menu can mark games finished
+        prefs.finished().let { if (it != nav.finished) { nav.finished = it; nav.finishedAt = prefs.finishedAt() } } // the in-game menu can mark games finished
         loadCaptures() // new screenshots from the game you just left, for its menu's "Screenshots and clips"
         detectControllerStyle()
         watchJob?.cancel()
@@ -465,6 +466,7 @@ class MainActivity : ComponentActivity(), Effects {
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
     override fun notesChanged(notes: Map<String, String>) = prefs.setNotes(notes)
     override fun finishedChanged(keys: Set<String>) = prefs.setFinished(keys)
+    override fun finishedAtChanged(at: Map<String, Long>) = prefs.setFinishedAt(at)
     override fun discChoiceChanged(choice: Map<String, Int>) = prefs.setDiscChoice(choice)
     override fun versionChoiceChanged(choice: Map<String, Int>) = prefs.setVersionChoice(choice)
     override fun sortChanged(mode: io.github.emotionalleaves.lumen.ui.SortMode) { prefs.sortMode = mode.name }

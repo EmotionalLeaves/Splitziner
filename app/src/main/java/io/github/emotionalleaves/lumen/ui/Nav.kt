@@ -270,6 +270,7 @@ interface Effects {
     /** Saves your notes on games ("stuck at the third gym"). */
     fun notesChanged(notes: Map<String, String>) {}
     fun finishedChanged(keys: Set<String>) {}
+    fun finishedAtChanged(at: Map<String, Long>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
     fun findMissing(platform: String, name: String) {}
     fun discChoiceChanged(choice: Map<String, Int>) {}
@@ -384,6 +385,7 @@ class Nav(private val fx: Effects) {
     var notes by mutableStateOf<Map<String, String>>(emptyMap())
     /** Games you've beaten or are done with (you mark them in the game menu). */
     var finished by mutableStateOf<Set<String>>(emptySet())
+    var finishedAt by mutableStateOf<Map<String, Long>>(emptyMap())
     /** Device monitor readings, oldest first (about the last minute). */
     /** How battery care controls charging on this device: "threshold", a control file name, "none", or null if not started. */
     var batteryCare by mutableStateOf<String?>(null)
@@ -524,7 +526,7 @@ class Nav(private val fx: Effects) {
     fun seriesGames(name: String): List<Game> = visibleGames().filter { seriesOf(it) == name }
 
     /** Library tabs that sort like a game list (by name, recent, popular…). */
-    fun sortableTab(t: LibTab = libTab) = t is LibTab.Games || t == LibTab.Favorites || t is LibTab.Series || t == LibTab.Finished
+    fun sortableTab(t: LibTab = libTab) = t is LibTab.Games || t == LibTab.Favorites || t is LibTab.Series
 
     /** Loaded art by key ("B:" box, "S:" screenshot). A state map, so only the tile whose art arrived redraws. */
     val artMap = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
@@ -630,7 +632,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, finishedAt, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
@@ -639,7 +641,8 @@ class Nav(private val fx: Effects) {
         is LibTab.Apps -> visible().filter { it.kind in t.filter.kinds }.map { LibItem.A(it) }
         is LibTab.Games -> sortGames(visibleGames().filter { t.platform == null || it.platform == t.platform }).map { LibItem.G(it) }
         LibTab.Favorites -> sortGames(visibleGames().filter { it.key in favorites }).map { LibItem.G(it) }
-        LibTab.Finished -> sortGames(visibleGames().filter { it.key in finished }).map { LibItem.G(it) }
+        // Newest first: the trophy shelf reads like a diary (games finished before dates were kept go last).
+        LibTab.Finished -> visibleGames().filter { it.key in finished }.sortedByDescending { finishedAt[it.key] ?: 0L }.map { LibItem.G(it) }
         is LibTab.Series -> sortGames(seriesGames(t.name)).map { LibItem.G(it) }
         LibTab.Recent -> visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.map { LibItem.G(it) }
         LibTab.Tools -> Tool.entries.map { LibItem.T(it) }
@@ -823,7 +826,7 @@ class Nav(private val fx: Effects) {
         val pc = io.github.emotionalleaves.lumen.games.PcGames.isPc(game)
         add("System" to systemName(game))
         notes[game.key]?.let { add("Your note" to it) }
-        if (game.key in finished) add("Finished" to "Yes")
+        if (game.key in finished) add("Finished" to (finishedAt[game.key]?.takeIf { it > 0 }?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) } ?: "Yes"))
         seriesOf(game)?.let { s -> add("Series" to "$s  ·  ${seriesGames(s).size} in your library") }
         if (pc) add("Runs in" to "GameNative" + if (game.region != null) "  ·  not downloaded yet" else "")
         else {
@@ -1495,7 +1498,8 @@ class Nav(private val fx: Effects) {
                         GameAction.Finished -> {
                             val on = o.game.key !in finished
                             finished = if (on) finished + o.game.key else finished - o.game.key
-                            fx.finishedChanged(finished); fx.sound(Sfx.Select)
+                            finishedAt = if (on) finishedAt + (o.game.key to System.currentTimeMillis()) else finishedAt - o.game.key
+                            fx.finishedChanged(finished); fx.finishedAtChanged(finishedAt); fx.sound(Sfx.Select)
                             val next = if (on) seriesOf(o.game)?.let { s -> playNextGames().firstOrNull { seriesOf(it) == s } } else null
                             toast = if (!on) "Marked as not finished"
                                 else "Finished! ${finished.count { k -> visibleGames().any { it.key == k } }} games finished so far" + (next?.let { "  ·  Up next on Home: ${it.title}" } ?: "")

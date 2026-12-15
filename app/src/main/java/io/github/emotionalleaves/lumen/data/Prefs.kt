@@ -186,6 +186,14 @@ class Prefs(context: Context) {
     fun setNotes(notes: Map<String, String>) = writeMap("notes", notes)
 
     fun finished(): Set<String> = sp.getStringSet("finished", emptySet())!!.toSet()
+    /** When each game was marked finished (games finished before this was kept have no date). */
+    fun finishedAt(): Map<String, Long> = readMap("finishedAt") { it.toString().toLongOrNull() ?: 0L }
+    fun setFinishedAt(m: Map<String, Long>) = writeMap("finishedAt", m)
+    /** Marks a game finished or not, keeping the date (used by the in-game menu, outside Lumen's screens). */
+    fun setFinishedOne(key: String, on: Boolean, now: Long = System.currentTimeMillis()) {
+        setFinished(if (on) finished() + key else finished() - key)
+        setFinishedAt(if (on) finishedAt() + (key to now) else finishedAt() - key)
+    }
     fun setFinished(keys: Set<String>) = sp.edit().putStringSet("finished", keys).apply()
 
     fun favorites(): Set<String> = sp.getStringSet("favorites", emptySet())!!.toSet()

@@ -389,7 +389,7 @@ class GameMenuActivity : ComponentActivity() {
             InGame.Finished -> gameKey?.let { key ->
                 val prefs = Prefs(this)
                 isFinished = key !in prefs.finished()
-                prefs.setFinished(if (isFinished) prefs.finished() + key else prefs.finished() - key)
+                prefs.setFinishedOne(key, isFinished)
                 note = if (isFinished) "Well played! It's on your Finished shelf in the Library." else "Taken off your Finished shelf."
             }
         }

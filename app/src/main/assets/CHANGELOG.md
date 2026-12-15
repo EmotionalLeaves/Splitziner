@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.91.0
+- Lumen now remembers the day you mark a game as finished. Game info shows the date, and the Finished tab lists your most recent ones first. Games finished earlier keep their place at the end.
+
 ## v3.90.2
 - On the Power menu's sleep timer, left and right now make it shorter or longer (pressing it still steps through the lengths). The line under it is shorter so it fits on one line.
 

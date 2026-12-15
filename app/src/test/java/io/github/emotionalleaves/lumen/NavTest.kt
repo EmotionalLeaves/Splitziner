@@ -369,6 +369,23 @@ class NavTest {
         assertTrue(nav.finished.isEmpty())
     }
 
+    @Test fun finishedShelfIsNewestFirstAndInfoHasTheDate() {
+        val a = g("Golden Sun", "gba"); val b = g("Metroid Fusion", "gba"); val c = g("Advance Wars", "gba")
+        nav.games = listOf(a, b, c)
+        nav.finished = setOf(a.key, b.key, c.key)
+        nav.finishedAt = mapOf(a.key to 1_790_000_000_000L, b.key to 1_797_000_000_000L) // c was finished before dates were kept
+        assertEquals(listOf(b, a, c), nav.libraryItems(LibTab.Finished).map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
+        assertFalse(nav.sortableTab(LibTab.Finished))
+        assertTrue(nav.gameInfo(c).contains("Finished" to "Yes"))
+        assertTrue(nav.gameInfo(b).first { it.first == "Finished" }.second.contains("2026"))
+        nav.overlay = Overlay.GameMenu(c); nav.menuIndex = nav.gameActions(c).indexOf(GameAction.Finished)
+        keys(Pad.Confirm) // un-finish
+        assertFalse(c.key in nav.finishedAt)
+        nav.overlay = Overlay.GameMenu(c); nav.menuIndex = nav.gameActions(c).indexOf(GameAction.Finished)
+        keys(Pad.Confirm) // finish again: now dated, and first on the shelf
+        assertEquals(c, (nav.libraryItems(LibTab.Finished).first() as io.github.emotionalleaves.lumen.ui.LibItem.G).game)
+    }
+
     @Test fun finishingAGameSuggestsTheNextOneInItsSeries() {
         val ruby = g("Pokemon Ruby", "gba"); val emerald = g("Pokemon Emerald", "gba"); val red = g("Pokemon Red", "gb"); val other = g("Golden Sun", "gba")
         nav.games = listOf(ruby, emerald, red, other)
