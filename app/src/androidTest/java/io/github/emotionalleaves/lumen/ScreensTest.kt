@@ -377,6 +377,22 @@ class ScreensTest {
         assertTrue("no collection count for SNES", (cov["snes"]?.first ?: 0) >= 1)
         Thread.sleep(300)
         shot("21-game-files")
+        // The remaining screens, for the layout check.
+        for ((name, open) in listOf<Pair<String, () -> Unit>>(
+            "22-wifi" to { act.nav.openScreen(Screen.Wifi) },
+            "23-bluetooth" to { act.nav.openScreen(Screen.Bluetooth) },
+            "24-bios" to { act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Bios) },
+            "25-backup" to { act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Backup) },
+        )) {
+            inst.runOnMainSync { open() }
+            Thread.sleep(1500)
+            shot(name)
+        }
+        inst.runOnMainSync { act.nav.openScreen(Screen.Home); act.nav.launchFailed(act.nav.games.first(), "RetroArch", "Some systems also need BIOS files in RetroArch's system folder (PlayStation, Sega CD, PC Engine CD).\n\nWhat it said: Failed to load content") }
+        Thread.sleep(800)
+        shot("26-launch-failed")
+        inst.runOnMainSync { act.nav.overlay = null; act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Files) }
+        Thread.sleep(800)
         assertEquals(Screen.Files, act.nav.screen)
         inst.runOnMainSync { act.nav.openScreen(Screen.Home) }
         Thread.sleep(500)

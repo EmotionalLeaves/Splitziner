@@ -443,12 +443,14 @@ private fun MenuRow(icon: ImageVector?, text: String, focused: Boolean, dims: Di
             Spacer(Modifier.width(dims.gap))
         }
         Column(Modifier.weight(1f)) {
-            Text(text, color = if (focused) Night else Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium)
+            // The value sits beside the label; the line below gets the full width under both.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text, color = if (focused) Night else Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                if (value != null) Text(if (focused) "‹  $value  ›" else value, color = if (focused) Night else InkSoft, fontSize = dims.sp(0.036f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = dims.gap * 0.5f).widthIn(max = dims.w * 0.17f))
+            }
             if (sub != null) Text(sub, color = if (focused) Night.copy(alpha = 0.7f) else InkFaint, fontSize = dims.sp(0.029f), maxLines = 2)
         }
-        // The value never takes more than about a third of the row, so the label and its line below keep room.
-        if (value != null) Text(if (focused) "‹  $value  ›" else value, color = if (focused) Night else InkSoft, fontSize = dims.sp(0.036f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = dims.gap * 0.5f).widthIn(max = dims.w * 0.17f))
         if (picture != null) Image(
             picture, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier.padding(start = dims.gap).height(dims.h * 0.09f).aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1)).clip(RoundedCornerShape(dims.corner * 0.4f)),

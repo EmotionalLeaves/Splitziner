@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.91.4
+- In menus, the small line under an option now uses the full width, even when the option shows a value on the right, so hints like "Same as other Genesis games · ◀ ▶ for just this one" are no longer cut off.
+
 ## v3.91.3
 - In the game menu, long values (like an emulator's name) no longer squeeze the text beside them, and "Missing Genesis games" (or your system) fits on one line.
 
