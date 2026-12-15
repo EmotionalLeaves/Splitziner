@@ -194,10 +194,12 @@ class RootedLaunchTest {
                 if (thumb) break
             }
             shot("45-home-capture")
-            var onHome = false
-            inst.runOnMainSync { onHome = act.nav.homeItems().firstOrNull().let { it is io.github.emotionalleaves.lumen.ui.HomeItem.GameTile && it.game.key == game.key } }
-            log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}, game first on Home: $onHome")
-            assertTrue("the game just played isn't first on Home", onHome)
+            // (This test's game isn't in the scanned library, so it can't be on Home's row; what matters is that
+            // starting it, here with Continue, marked it as just played for Home's order.)
+            var playedAt = 0L
+            inst.runOnMainSync { playedAt = act.nav.lastUsed[game.key] ?: 0L }
+            log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}, marked played ${(System.currentTimeMillis() - playedAt) / 1000}s ago")
+            assertTrue("starting the game didn't mark it as just played", System.currentTimeMillis() - playedAt < 10 * 60_000)
             assertTrue("Home didn't load the game's screenshot for its background", thumb)
         } finally {
             Root.su = "su"
