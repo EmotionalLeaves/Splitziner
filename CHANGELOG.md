@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.90.1
+- The Power menu's sleep timer now also says the exact time the device will sleep, like "Sleeps at 11:45 PM".
+
 ## v3.90.0
 - The in-game Lumen menu has a "Button shortcuts" row at the bottom. Open it to see which buttons do what while you play (this menu, back to Lumen, screenshot, video clip, RetroArch's menu). It only lists the ones that are turned on.
 

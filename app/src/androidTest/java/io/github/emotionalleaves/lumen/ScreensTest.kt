@@ -225,6 +225,10 @@ class ScreensTest {
         shot("06-quick-menu")
         key(KeyEvent.KEYCODE_BUTTON_A)
         shot("07-power")
+        inst.runOnMainSync { act.nav.sleepAt = System.currentTimeMillis() + 30 * 60_000L + 20_000L; act.nav.powerIndex = io.github.emotionalleaves.lumen.ui.PowerAction.entries.size }
+        Thread.sleep(500)
+        shot("07b-power-sleep-timer")
+        inst.runOnMainSync { act.nav.sleepAt = null; act.nav.powerIndex = 0 }
         key(KeyEvent.KEYCODE_BUTTON_B)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, 2)
         key(KeyEvent.KEYCODE_BUTTON_A)
