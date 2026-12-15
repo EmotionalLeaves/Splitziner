@@ -554,7 +554,10 @@ class NavTest {
         assertEquals(full, nav.searchResults().filterIsInstance<io.github.emotionalleaves.lumen.ui.SearchHit.Lib>().size)
         val tabs = ms { repeat(60) { nav.libTabs() } }; val home = ms { repeat(60) { nav.homeItems() } }
         val lib = ms { repeat(60) { nav.libraryItems(LibTab.Games(null, "All games")) } }; val badge = ms { repeat(60) { nav.badgeFor(nav.games[5]) } }
-        println("big library: first $first ms, 60 frames $again ms, search $search ms; tabs $tabs home $home lib $lib badge $badge")
+        nav.openLibrary(LibTab.Games(null, "All games"))
+        val jump = ms { repeat(5) { nav.jumpLetter(1) } }
+        assertTrue("letter jumps too slow: $jump ms", jump < 500)
+        println("big library: letter jumps $jump ms; first $first ms, 60 frames $again ms, search $search ms; tabs $tabs home $home lib $lib badge $badge")
         assertTrue("first build too slow: $first ms", first < 4000)
         assertTrue("per-frame work too slow: $again ms for 60 frames", again < 100)
         assertTrue("search too slow: $search ms", search < 2500)

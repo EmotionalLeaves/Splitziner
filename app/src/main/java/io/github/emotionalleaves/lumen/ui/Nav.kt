@@ -1186,21 +1186,23 @@ class Nav(private val fx: Effects) {
             sortMode = SortMode.Name; libIndex = 0; toast = "Sorted by name"; fx.sortChanged(sortMode)
         }
         val items = libraryItems()
-        fun title(i: LibItem) = when (i) { is LibItem.G -> i.game.title; is LibItem.A -> i.app.label; is LibItem.T -> i.tool.label }
-        val cur = items.getOrNull(libIndex)?.let { letterOf(title(it)) } ?: return
-        val target = if (dir > 0) items.indexOfFirst { letterOf(title(it)) > cur && items.indexOf(it) > libIndex }
+        // Each item's letter, worked out once per list (cleaning thousands of titles on every press was the slow part).
+        val letters = lettersCache?.takeIf { it.first === items }?.second
+            ?: items.map { i -> letterOf(when (i) { is LibItem.G -> i.game.title; is LibItem.A -> i.app.label; is LibItem.T -> i.tool.label }) }.also { lettersCache = items to it }
+        val cur = letters.getOrNull(libIndex) ?: return
+        val target = if (dir > 0) (libIndex + 1 until items.size).firstOrNull { letters[it] > cur } ?: -1
         else {
             // The start of the previous letter's group (or this one's, if we're inside it).
-            val startOfCur = items.indexOfFirst { letterOf(title(it)) == cur }
+            val startOfCur = letters.indexOfFirst { it == cur }
             if (libIndex > startOfCur) startOfCur
-            else items.withIndex().lastOrNull { it.index < libIndex && letterOf(title(it.value)) < cur }
-                ?.let { prev -> items.indexOfFirst { letterOf(title(it)) == letterOf(title(prev.value)) } } ?: -1
+            else (libIndex - 1 downTo 0).firstOrNull { letters[it] < cur }?.let { prev -> letters.indexOfFirst { it == letters[prev] } } ?: -1
         }
         if (target >= 0 && target != libIndex) {
             libIndex = target; fx.sound(Sfx.Move)
-            letterShown = letterOf(title(items[target]))
+            letterShown = letters[target]
         }
     }
+    private var lettersCache: Pair<List<LibItem>, List<Char>>? = null
 
     /** The letter just jumped to, shown big for a moment. */
     var letterShown by mutableStateOf<Char?>(null)
