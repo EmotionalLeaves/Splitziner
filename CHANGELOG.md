@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.91.3
+- In the game menu, long values (like an emulator's name) no longer squeeze the text beside them, and "Missing Genesis games" (or your system) fits on one line.
+
 ## v3.91.2
 - Settings → Games lists your game folders briefly ("Download/EmuDeck-ROMs/Emulation/roms: snes, gba, psx, megadrive") instead of every full path.
 - Play times read "1 h" instead of "1 h 0 min", so Profile's summary fits on one line more often.

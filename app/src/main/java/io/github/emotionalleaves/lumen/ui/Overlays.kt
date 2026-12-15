@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -445,7 +446,9 @@ private fun MenuRow(icon: ImageVector?, text: String, focused: Boolean, dims: Di
             Text(text, color = if (focused) Night else Ink, fontSize = dims.sp(0.04f), fontWeight = FontWeight.Medium)
             if (sub != null) Text(sub, color = if (focused) Night.copy(alpha = 0.7f) else InkFaint, fontSize = dims.sp(0.029f), maxLines = 2)
         }
-        if (value != null) Text(if (focused) "‹  $value  ›" else value, color = if (focused) Night else InkSoft, fontSize = dims.sp(0.036f))
+        // The value never takes more than about a third of the row, so the label and its line below keep room.
+        if (value != null) Text(if (focused) "‹  $value  ›" else value, color = if (focused) Night else InkSoft, fontSize = dims.sp(0.036f),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = dims.gap * 0.5f).widthIn(max = dims.w * 0.17f))
         if (picture != null) Image(
             picture, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier.padding(start = dims.gap).height(dims.h * 0.09f).aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1)).clip(RoundedCornerShape(dims.corner * 0.4f)),
@@ -586,7 +589,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 GameAction.Emulator -> MenuRow(
                     Icons.Rounded.VideogameAsset, "Emulator", f, dims,
                     value = nav.chosenPlayer(game)?.second ?: "None installed",
-                    sub = if (nav.gameHasOwnPlayer(game)) "Just for this game" else "Same as other ${nav.systemName(game)} games  ·  ← → changes it for this game", onClick = click,
+                    sub = if (nav.gameHasOwnPlayer(game)) "Just for this game" else "Same as other ${nav.systemName(game)} games  ·  ◀ ▶ for just this one", onClick = click,
                 )
                 GameAction.Version -> MenuRow(
                     Icons.Rounded.Album, "Version", f, dims,
@@ -601,7 +604,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 GameAction.EmulatorForAll -> MenuRow(Icons.Rounded.DoneAll, "Use it for every ${nav.systemName(game)} game", f, dims, onClick = click)
                 GameAction.Favorite -> MenuRow(Icons.Rounded.Star, if (game.key in nav.favorites) "Remove from Favorites" else "Add to Favorites", f, dims, onClick = click)
                 GameAction.Series -> MenuRow(Icons.Rounded.CollectionsBookmark, "More from this series", f, dims, sub = nav.seriesOf(game)?.let { s -> "${nav.seriesGames(s).size} ${s} games on all your systems" }, onClick = click)
-                GameAction.Missing -> MenuRow(Icons.Rounded.Search, "${nav.systemName(game)} games you don't have", f, dims, sub = "The best-known ones, to fill the gaps in your collection", onClick = click)
+                GameAction.Missing -> MenuRow(Icons.Rounded.Search, "Missing ${nav.systemName(game)} games", f, dims, sub = "The best-known ones you don't have yet", onClick = click)
                 GameAction.Note -> MenuRow(Icons.Rounded.EditNote, if (game.key in nav.notes) "Edit your note" else "Write a note", f, dims, sub = nav.notes[game.key] ?: "Where you left off, a password, what to do next", onClick = click)
                 GameAction.Finished -> MenuRow(Icons.Rounded.EmojiEvents, if (game.key in nav.finished) "Not finished yet" else "Mark as finished", f, dims, sub = if (game.key in nav.finished) "Takes it off your Finished shelf" else "Beat it? Put it on your Finished shelf", onClick = click)
                 GameAction.Captures -> nav.capturesOf(game).size.let { n -> MenuRow(Icons.Rounded.PhotoLibrary, "Screenshots and clips", f, dims, sub = "$n from this game", onClick = click) }
