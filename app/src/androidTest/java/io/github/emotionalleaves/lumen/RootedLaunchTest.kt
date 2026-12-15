@@ -216,6 +216,22 @@ class RootedLaunchTest {
             log("save and close: closed=$gone; states before: ${statesBefore.replace("\n", " | ")}; after: ${statesAfter.replace("\n", " | ")}")
             assertTrue("Save and close didn't close the game", gone)
             assertTrue("Save and close didn't write a new save state", statesAfter != statesBefore)
+            // The Quick menu's "Save and close": start the game again, then save and close it from Lumen.
+            inst.runOnMainSync { act.continueGame(game) }
+            var running = false
+            for (i in 0 until 30) { Thread.sleep(1000); running = Root.run("pidof $pkg; true").out.isNotBlank(); if (running) break }
+            Thread.sleep(6000) // let the game (and its state) load
+            var quickHasIt = false
+            inst.runOnMainSync { quickHasIt = io.github.emotionalleaves.lumen.ui.QuickCard.SaveAndClose in act.nav.quickCards() }
+            val before2 = Root.run("for f in /data/media/0/RetroArch/states/*/*.state; do [ -f \"${'$'}f\" ] && stat -c '%Y %n' \"${'$'}f\"; done; true").out
+            inst.runOnMainSync { act.saveAndCloseLast() }
+            var gone2 = false
+            for (i in 0 until 20) { Thread.sleep(1000); gone2 = Root.run("pidof $pkg; true").out.isBlank(); if (gone2) break }
+            val after2 = Root.run("for f in /data/media/0/RetroArch/states/*/*.state; do [ -f \"${'$'}f\" ] && stat -c '%Y %n' \"${'$'}f\"; done; true").out
+            log("quick save and close: card shown=$quickHasIt running=$running closed=$gone2 before=${before2.trim()} after=${after2.trim()}")
+            assertTrue("the Quick menu didn't offer Save and close", quickHasIt)
+            assertTrue("Quick menu Save and close didn't close the game", gone2)
+            assertTrue("Quick menu Save and close didn't write a new save state", after2 != before2)
             assertTrue("Home didn't load the game's screenshot for its background", thumb)
         } finally {
             Root.su = "su"

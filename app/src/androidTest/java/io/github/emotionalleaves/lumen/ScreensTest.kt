@@ -152,11 +152,13 @@ class ScreensTest {
         inst.runOnMainSync {
             act.nav.finished = setOf(act.nav.games.first().key)
             act.nav.playDays = (0L..2L).map { java.time.LocalDate.now().minusDays(it) }.toSet()
+            val today = java.time.LocalDate.now(); val k = act.nav.games.first().key
+            act.nav.playLog = mapOf("$today|$k" to 2 * 3600_000L, "${today.minusDays(2)}|game:/x" to 3600_000L + 20 * 60_000L, "${today.minusDays(9)}|$k" to 3600_000L)
             act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Profile
         }
         Thread.sleep(800)
         shot("01a3-profile-streak")
-        inst.runOnMainSync { act.nav.finished = emptySet(); act.nav.playDays = emptySet(); act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Home }
+        inst.runOnMainSync { act.nav.finished = emptySet(); act.nav.playDays = emptySet(); act.nav.playLog = emptyMap(); act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Home }
         Thread.sleep(500)
         key(KeyEvent.KEYCODE_BUTTON_X)
         assertTrue(act.nav.overlay is Overlay.GameMenu)
