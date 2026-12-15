@@ -387,9 +387,19 @@ class ScreensTest {
             Thread.sleep(1500)
             shot(name)
         }
-        inst.runOnMainSync { act.nav.openScreen(Screen.Home); act.nav.launchFailed(act.nav.games.first(), "RetroArch", "Some systems also need BIOS files in RetroArch's system folder (PlayStation, Sega CD, PC Engine CD).\n\nWhat it said: Failed to load content") }
+        inst.runOnMainSync { act.nav.openScreen(Screen.Home); act.nav.launchFailed(act.nav.games.firstOrNull { it.platform == "psx" } ?: act.nav.games.first(), "RetroArch", "Some systems also need BIOS files in RetroArch's system folder (PlayStation, Sega CD, PC Engine CD).\n\nWhat it said: Failed to load content") }
         Thread.sleep(800)
         shot("26-launch-failed")
+        // "Check BIOS files" opens the BIOS check on that game's system.
+        inst.runOnMainSync { act.nav.menuIndex = act.nav.launchFailedOptions().indexOf("Check BIOS files") }
+        key(KeyEvent.KEYCODE_BUTTON_A)
+        Thread.sleep(1500)
+        var focused: String? = null
+        inst.runOnMainSync { focused = act.nav.bios.getOrNull(act.nav.listIndex - 1)?.req?.platform }
+        log("bios from failed start: screen=${act.nav.screen} focused=$focused")
+        assertEquals(Screen.Bios, act.nav.screen)
+        assertEquals("psx", focused)
+        shot("27-bios-from-failed-start")
         inst.runOnMainSync { act.nav.overlay = null; act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Files) }
         Thread.sleep(800)
         assertEquals(Screen.Files, act.nav.screen)
