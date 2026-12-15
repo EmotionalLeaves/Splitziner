@@ -498,6 +498,17 @@ class NavTest {
         assertFalse("Check BIOS files" in nav.launchFailedOptions())
     }
 
+    @Test fun libraryTabsKeepTheirPlace() {
+        nav.games = (1..12).map { g("Game $it", "snes") } + listOf(g("Alpha", "gba"), g("Beta", "gba"))
+        nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
+        nav.openLibrary(LibTab.Games("snes", "SNES"))
+        nav.libIndex = 7
+        keys(Pad.L1) // to GBA
+        assertEquals(LibTab.Games("gba", "GBA"), nav.libTab); assertEquals(0, nav.libIndex)
+        keys(Pad.R1) // back to SNES
+        assertEquals(7, nav.libIndex)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

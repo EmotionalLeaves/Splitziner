@@ -1064,6 +1064,9 @@ class Nav(private val fx: Effects) {
     }
 
     /** The Library tab you were last on, so the Home tile takes you back there (if it still exists). */
+    /** Where you were in each Library tab, for coming back to it with L1 / R1. */
+    private val tabPlace = HashMap<LibTab, Int>()
+
     private val lastLibTab: LibTab? get() = if (libVisited && libTab !is LibTab.Apps) libTab else null
     private var libVisited = false
 
@@ -1150,7 +1153,11 @@ class Nav(private val fx: Effects) {
                 val tabs = libTabs()
                 val at = tabs.indexOf(libTab).coerceAtLeast(0)
                 val next = tabs.getOrElse(at + if (p == Pad.R1) 1 else -1) { tabs[at] }
-                if (next != libTab) { libTab = next; libIndex = 0; fx.sound(Sfx.Move) }
+                if (next != libTab) {
+                    // Each tab keeps its place: flicking to another system and back lands where you were.
+                    tabPlace[libTab] = libIndex
+                    libTab = next; libIndex = (tabPlace[next] ?: 0).coerceIn(0, (libraryItems(next).size - 1).coerceAtLeast(0)); fx.sound(Sfx.Move)
+                }
             }
             Pad.Left -> if (libIndex % cols > 0) { libIndex--; fx.sound(Sfx.Move) }
             Pad.Right -> if (libIndex % cols < cols - 1 && libIndex < items.lastIndex) { libIndex++; fx.sound(Sfx.Move) }
