@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.93.0
+- When a game is your only one for its system, the card under it on Home now offers "Missing Genesis games" (or that system) instead of a list of just one game, opening the best-known ones you don't have yet.
+
 ## v3.92.3
 - The Play time card under a game on Home now reads "Played today" (or yesterday, and so on) for a game you've only just tried, instead of a lone "today".
 

@@ -393,6 +393,7 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                         }
                     }
                     "Surprise me" -> "Random game"
+                    "Missing ${nav.systemName(item.game)} games" -> "The best-known ones"
                     nav.seriesCard(item.game) -> nav.seriesOf(item.game)?.let { s -> val gs = nav.seriesGames(s); val systems = gs.map { it.platform }.distinct().size; "${gs.size} games" + if (systems > 1) " on $systems systems" else "" } ?: ""
                     else -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
                 }

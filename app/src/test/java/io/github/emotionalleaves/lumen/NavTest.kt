@@ -529,6 +529,14 @@ class NavTest {
         assertEquals(3, nav.settingsCat)
     }
 
+    @Test fun aLoneGameOffersTheMissingListInsteadOfMoreGames() {
+        val sonic = g("Sonic", "genesis"); val a = g("Alpha", "snes"); val b = g("Beta", "snes")
+        nav.games = listOf(sonic, a, b)
+        nav.platformNames = mapOf("genesis" to "Genesis", "snes" to "SNES")
+        assertTrue("Missing Genesis games" in nav.hubCards(io.github.emotionalleaves.lumen.ui.HomeItem.GameTile(sonic)))
+        assertTrue("More SNES games" in nav.hubCards(io.github.emotionalleaves.lumen.ui.HomeItem.GameTile(a)))
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
@@ -1016,7 +1024,7 @@ class NavTest {
 
     @Test fun hubSitsUnderPlay() {
         val game = g("Alpha", "snes")
-        nav.games = listOf(game)
+        nav.games = listOf(game, g("Beta", "snes")) // two, so the card is "More SNES games" (one alone gets "Missing")
         keys(Pad.Down, Pad.Down)
         assertEquals(Zone.Hub, nav.zone)
         keys(Pad.Confirm)

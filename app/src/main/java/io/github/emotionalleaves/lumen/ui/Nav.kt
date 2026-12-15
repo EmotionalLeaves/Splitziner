@@ -1019,12 +1019,21 @@ class Nav(private val fx: Effects) {
     /** The cards under Play: quick ways into things about the focused game or app. */
     fun hubCards(item: HomeItem?): List<String> = when (item) {
         is HomeItem.GameTile -> (if (rootAvailable && item.game.key in saveStates) listOf("Continue") else emptyList()) +
-            listOfNotNull(seriesCard(item.game), "More ${systemName(item.game)} games", "Surprise me", "Emulator", "Play time")
+            listOfNotNull(seriesCard(item.game), systemCard(item.game), "Surprise me", "Emulator", "Play time")
         is HomeItem.AppTile -> buildList { add("App info"); if (rootAvailable) add("Performance"); add(if (isOnHome(item.app)) "Remove from Home" else "Add to Home") }
         else -> emptyList()
     }
 
     /** The hub card for the focused game's series ("All Pokémon games"), when you have more than one of them. */
+    /**
+     * The system card: "More GBA games", or, when this is your only game for the system, "Missing GBA games"
+     * (a list of one isn't worth opening; the best-known ones you don't have are).
+     */
+    fun systemCard(g: Game): String {
+        val alone = visibleGames().count { it.platform == g.platform } <= 1 && !io.github.emotionalleaves.lumen.games.PcGames.isPc(g)
+        return if (alone) "Missing ${systemName(g)} games" else "More ${systemName(g)} games"
+    }
+
     fun seriesCard(g: Game): String? = seriesOf(g)?.takeIf { s -> seriesGames(s).size > 1 }?.let { "All $it games" }
 
     private fun activateHub(item: HomeItem?, i: Int) {
@@ -1034,6 +1043,7 @@ class Nav(private val fx: Effects) {
                 "Emulator" -> { openOverlay(Overlay.GameMenu(item.game)); menuIndex = gameActions(item.game).indexOf(GameAction.Emulator).coerceAtLeast(0) }
                 "Play time" -> openScreen(Screen.Profile)
                 "Surprise me" -> surprise()
+                "Missing ${systemName(item.game)} games" -> { fx.sound(Sfx.Select); fx.findMissing(item.game.platform, systemName(item.game)) }
                 seriesCard(item.game) -> seriesOf(item.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == item.game.key }.coerceAtLeast(0) }
                 else -> openLibrary(LibTab.Games(item.game.platform, systemName(item.game)))
             }
