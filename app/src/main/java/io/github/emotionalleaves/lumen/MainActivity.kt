@@ -376,6 +376,18 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     /** Back in Lumen: count the time since the launch as play time (up to 12 hours, at least a minute). */
+    /** Records a finished session's play time; after a good long one, sometimes suggests leaving a note. */
+    private fun afterPlay(key: String, ms: Long) {
+        if (ms !in 60_000..12 * 3600_000L) return
+        prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
+        val game = nav.games.firstOrNull { it.key == key } ?: return
+        val shown = prefs.noteTipsShown()
+        if (io.github.emotionalleaves.lumen.ui.noteTip(ms, game.key in nav.notes, shown)) {
+            prefs.setNoteTipsShown(shown + 1)
+            nav.toast = "Played ${io.github.emotionalleaves.lumen.ui.hours(ms)} of ${game.title}. Tip: ${io.github.emotionalleaves.lumen.ui.xGlyph()} on it, then Write a note, to remember where you stopped."
+        }
+    }
+
     private fun endSession() {
         val (key, at, _) = session ?: return
         val ms = System.currentTimeMillis() - at
@@ -401,7 +413,7 @@ class MainActivity : ComponentActivity(), Effects {
                     val crash = withContext(Dispatchers.IO) { setup.recentCrash(player.pkg) }
                     if (crash != null) tryNext(game, player, crash)
                 }
-                if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays() }
+                afterPlay(key, ms)
                 session = session?.copy(second = System.currentTimeMillis())
                 return
             }
@@ -416,7 +428,7 @@ class MainActivity : ComponentActivity(), Effects {
                 nav.launchFailed(game, player.name, if (err != null) "$hint\n\nWhat it said: $err" else hint)
             }
         }
-        if (ms in 60_000..12 * 3600_000L) { prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays() }
+        afterPlay(key, ms)
         session = session?.copy(second = System.currentTimeMillis())
     }
 

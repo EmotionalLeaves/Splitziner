@@ -201,6 +201,8 @@ class Prefs(context: Context) {
 
     /** How many times the launch-screen tip has been shown (it stops after [LAUNCH_TIPS]). */
     fun tipsShown() = sp.getInt("tipsShown", 0)
+    fun noteTipsShown() = sp.getInt("noteTips", 0)
+    fun setNoteTipsShown(n: Int) = sp.edit().putInt("noteTips", n).apply()
     fun noteTipShown() = sp.edit().putInt("tipsShown", tipsShown() + 1).apply()
 
     fun flag(name: String) = sp.getBoolean("flag_$name", false)

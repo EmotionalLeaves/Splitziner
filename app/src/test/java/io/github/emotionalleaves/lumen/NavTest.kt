@@ -583,6 +583,13 @@ class NavTest {
         org.junit.Assert.assertFalse(io.github.emotionalleaves.lumen.ui.lumenSetsButtons("dev.eden.eden_emulator"))
     }
 
+    @Test fun noteTipOnlyAfterALongSessionAndAFewTimes() {
+        assertTrue(io.github.emotionalleaves.lumen.ui.noteTip(25 * 60_000L, hasNote = false, shown = 0))
+        assertFalse(io.github.emotionalleaves.lumen.ui.noteTip(5 * 60_000L, hasNote = false, shown = 0))
+        assertFalse(io.github.emotionalleaves.lumen.ui.noteTip(25 * 60_000L, hasNote = true, shown = 0))
+        assertFalse(io.github.emotionalleaves.lumen.ui.noteTip(25 * 60_000L, hasNote = false, shown = 3))
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

@@ -62,6 +62,11 @@ fun lumenSetsButtons(pkg: String): Boolean = pkg.startsWith("com.retroarch") ||
     io.github.emotionalleaves.lumen.games.StandaloneControls.isCitraFamily(pkg) ||
     io.github.emotionalleaves.lumen.games.StandaloneControls.isMelonDs(pkg)
 
+/** After a session this long, a game without a note gets a one-line tip about notes (only the first few times). */
+const val NOTE_TIP_AFTER_MS = 10 * 60_000L
+const val NOTE_TIPS_MAX = 3
+fun noteTip(sessionMs: Long, hasNote: Boolean, shown: Int) = sessionMs >= NOTE_TIP_AFTER_MS && !hasNote && shown < NOTE_TIPS_MAX
+
 /** How long Search and Settings remember where you were after you leave them. */
 const val RETURN_WINDOW_MS = 5 * 60_000L
 

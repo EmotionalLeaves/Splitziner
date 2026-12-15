@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.94.1
+- After a long session (10 minutes or more) with a game that has no note, Lumen suggests writing one so you remember where you stopped. It only says this the first three times.
+
 ## v3.94.0
 - Settings → Controllers has a new "Buttons in each emulator" row. It lists your emulators and shows which ones Lumen keeps in step with the Retroid's Retro and Xbox modes (RetroArch, PPSSPP, Dolphin, the Citra family and melonDS), and which use their own button settings.
 
