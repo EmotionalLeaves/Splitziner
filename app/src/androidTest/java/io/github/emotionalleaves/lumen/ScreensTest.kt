@@ -344,6 +344,9 @@ class ScreensTest {
         repeat(20) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(120) }
         Thread.sleep(600)
         shot("20b-in-game-menu-bottom")
+        inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A) // the last row: Button shortcuts
+        Thread.sleep(700)
+        shot("20b2-in-game-shortcuts")
         key(KeyEvent.KEYCODE_BACK)
         Thread.sleep(600)
         assertTrue(menu.isFinishing || menu.isDestroyed)

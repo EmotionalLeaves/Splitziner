@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.90.0
+- The in-game Lumen menu has a "Button shortcuts" row at the bottom. Open it to see which buttons do what while you play (this menu, back to Lumen, screenshot, video clip, RetroArch's menu). It only lists the ones that are turned on.
+
 ## v3.89.2
 - While the sleep timer is on, Home's top bar shows a moon and the minutes left, and the in-game menu says when the device will sleep (in amber for the last five minutes).
 

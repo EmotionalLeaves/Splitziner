@@ -144,6 +144,20 @@ enum class InGame(val label: String, val raOnly: Boolean = false, val rootOnly: 
     SaveAndClose("Save and close", raOnly = true, rootOnly = true),
     Close("Close game", rootOnly = true),
     Home("Go to Lumen"),
+    /** The button shortcuts that work while playing, so nobody has to remember them. */
+    Controls("Button shortcuts"),
+}
+
+/** The shortcuts that work in a game with these settings: (buttons, what they do). */
+fun inGameShortcuts(s: io.github.emotionalleaves.lumen.data.Settings, root: Boolean, retroArch: Boolean): List<Pair<String, String>> = buildList {
+    if (root && s.gameMenu) add("L3 + R3" to "This menu")
+    when (s.combo) {
+        io.github.emotionalleaves.lumen.data.Combo.SelectStart -> if (root) add("Select + Start" to "Back to Lumen")
+        io.github.emotionalleaves.lumen.data.Combo.HomeButton -> if (root) add("Home" to "Back to Lumen")
+        io.github.emotionalleaves.lumen.data.Combo.Off -> {}
+    }
+    if (root && s.captureButton) { add("Select + R1" to "Screenshot"); add("Select + L1" to "Start or stop a video clip") }
+    if (retroArch) add("Start + Select" to "RetroArch's own menu")
 }
 
 class GameMenuActivity : ComponentActivity() {
@@ -160,6 +174,7 @@ class GameMenuActivity : ComponentActivity() {
     private var platform: String? = null
     private var stick by mutableStateOf(io.github.emotionalleaves.lumen.input.StickSetting())
     private var isFinished by mutableStateOf(false)
+    private var showControls by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -189,6 +204,7 @@ class GameMenuActivity : ComponentActivity() {
         }
         val title = NowPlaying.title(this) ?: "Game"
         val gameNote = gameKey?.let { Prefs(this).notes()[it] }
+        val shortcuts = inGameShortcuts(Prefs(this).settings(), root, ra)
         // Battery, with time left: the in-game menu is where you'd want to know before the game gets cut off.
         val (pct, charging, hours) = io.github.emotionalleaves.lumen.ui.batteryNow(this)
         val batteryLine = pct?.let { p ->
@@ -229,6 +245,7 @@ class GameMenuActivity : ComponentActivity() {
                             val value = when (item) {
                                 InGame.Perf -> perf.label
                                 InGame.Finished -> if (isFinished) "Finished ✓" else null
+                                InGame.Controls -> if (showControls) "Hide" else "Show"
                                 InGame.StickSensitivity -> io.github.emotionalleaves.lumen.input.Stick.label(stick.sensitivity, io.github.emotionalleaves.lumen.input.Stick.auto(platform).first)
                                 InGame.StickDeadZone -> io.github.emotionalleaves.lumen.input.Stick.label(stick.deadZone, io.github.emotionalleaves.lumen.input.Stick.auto(platform).second)
                                 InGame.Volume -> "${(volume * 100).toInt()}%"
@@ -242,13 +259,23 @@ class GameMenuActivity : ComponentActivity() {
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.label, color = if (f) Night else Ink, fontSize = dims.sp(0.038f), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                                    if (value != null) Text(if (f && item != InGame.Finished) "‹  $value  ›" else value, color = if (f) Night else InkSoft, fontSize = dims.sp(0.034f))
+                                    if (value != null) Text(if (f && item != InGame.Finished && item != InGame.Controls) "‹  $value  ›" else value, color = if (f) Night else InkSoft, fontSize = dims.sp(0.034f))
                                 }
                                 val level = when (item) { InGame.Volume -> volume; InGame.Brightness -> brightness; else -> null }
                                 if (level != null) {
                                     Spacer(Modifier.height(4.dp))
                                     LinearProgressIndicator(progress = { level }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)),
                                         color = if (f) Night else Ink, trackColor = if (f) Night.copy(alpha = 0.2f) else Glass)
+                                }
+                                if (item == InGame.Controls && showControls) {
+                                    Spacer(Modifier.height(4.dp))
+                                    if (shortcuts.isEmpty()) Text("No shortcuts are on. Turn them on in Lumen's Settings.", color = if (f) Night else InkSoft, fontSize = dims.sp(0.03f))
+                                    shortcuts.forEach { (keys, what) ->
+                                        Row {
+                                            Text(keys, color = if (f) Night else Ink, fontSize = dims.sp(0.03f), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(dims.w * 0.12f))
+                                            Text(what, color = if (f) Night else InkSoft, fontSize = dims.sp(0.03f))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -358,6 +385,7 @@ class GameMenuActivity : ComponentActivity() {
                 goHome()
             }
             InGame.Home -> goHome()
+            InGame.Controls -> showControls = !showControls
             InGame.Finished -> gameKey?.let { key ->
                 val prefs = Prefs(this)
                 isFinished = key !in prefs.finished()
