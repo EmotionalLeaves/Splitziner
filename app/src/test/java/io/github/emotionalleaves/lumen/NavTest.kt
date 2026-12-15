@@ -537,6 +537,25 @@ class NavTest {
         assertTrue("More SNES games" in nav.hubCards(io.github.emotionalleaves.lumen.ui.HomeItem.GameTile(a)))
     }
 
+    @Test fun bigLibraryStaysQuick() {
+        // A full romset's worth of games: the per-frame work must stay small (cached), the per-change work bounded.
+        val systems = listOf("snes", "gba", "nes", "genesis", "psx", "n64", "gb", "nds")
+        val names = listOf("Super Mario", "Pokemon", "Zelda", "Sonic", "Final Fantasy", "Mega Man", "Castlevania", "Metroid", "Kirby", "Tetris")
+        nav.games = (0 until 6000).map { i -> g("${names[i % names.size]} ${i / 10}", systems[i % systems.size], added = i.toLong()) }
+        nav.lastUsed = nav.games.take(40).mapIndexed { i, gm -> gm.key to (1000L + i) }.toMap()
+        fun ms(block: () -> Unit): Long { val t = System.nanoTime(); block(); return (System.nanoTime() - t) / 1_000_000 }
+        val first = ms { nav.libTabs(); nav.homeItems(); nav.libraryItems(LibTab.Games(null, "All games")) }
+        val again = ms { repeat(60) { nav.libTabs(); nav.homeItems(); nav.libraryItems(LibTab.Games(null, "All games")); nav.badgeFor(nav.games[5]) } }
+        nav.keyboard.reset("mario 12")
+        val search = ms { nav.searchResults() }
+        val tabs = ms { repeat(60) { nav.libTabs() } }; val home = ms { repeat(60) { nav.homeItems() } }
+        val lib = ms { repeat(60) { nav.libraryItems(LibTab.Games(null, "All games")) } }; val badge = ms { repeat(60) { nav.badgeFor(nav.games[5]) } }
+        println("big library: first $first ms, 60 frames $again ms, search $search ms; tabs $tabs home $home lib $lib badge $badge")
+        assertTrue("first build too slow: $first ms", first < 4000)
+        assertTrue("per-frame work too slow: $again ms for 60 frames", again < 100)
+        assertTrue("search too slow: $search ms", search < 2500)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

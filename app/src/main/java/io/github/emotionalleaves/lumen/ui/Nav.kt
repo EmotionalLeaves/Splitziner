@@ -605,7 +605,16 @@ class Nav(private val fx: Effects) {
     /** The series tabs for a game list (counting series over thousands of games on every frame adds up). */
     private var seriesTabsCache: Pair<Any, List<LibTab.Series>>? = null
 
+    private var libTabsCache: Pair<List<Any?>, List<LibTab>>? = null
+
+    /** The Library's tabs; asked for on every frame, so rebuilt only when what they depend on changes. */
     fun libTabs(): List<LibTab> {
+        val key = listOf(visibleGames(), favorites, finished, lastUsed, apps, libTab as? LibTab.Series, platformNames)
+        libTabsCache?.let { (k, v) -> if (k.indices.all { k[it] === key[it] || (it == 5 && k[it] == key[it]) }) return v }
+        return computeLibTabs().also { libTabsCache = key to it }
+    }
+
+    private fun computeLibTabs(): List<LibTab> {
         val vg = visibleGames()
         if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) } + LibTab.Tools
         val systems = vg.groupBy { it.platform }.keys.sortedBy { systemLabel(it).lowercase() }

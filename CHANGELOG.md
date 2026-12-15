@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.93.3
+- The Library's tab row is no longer rebuilt on every frame: with a 6,000-game library, the work per frame dropped from about a millisecond to almost nothing, so moving around the Library stays smooth on big collections.
+
 ## v3.93.2
 - Home, Captures and the Library tabs do less work on every frame (series and screenshot names are worked out once, not each time), so scrolling stays smooth with thousands of games and lots of screenshots.
 
