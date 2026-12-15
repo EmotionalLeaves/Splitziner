@@ -602,6 +602,9 @@ class Nav(private val fx: Effects) {
 
     fun focusedHome(): HomeItem? = homeItems().getOrNull(homeIndex)
 
+    /** The series tabs for a game list (counting series over thousands of games on every frame adds up). */
+    private var seriesTabsCache: Pair<Any, List<LibTab.Series>>? = null
+
     fun libTabs(): List<LibTab> {
         val vg = visibleGames()
         if (vg.isEmpty()) return LibFilter.entries.map { LibTab.Apps(it) } + LibTab.Tools
@@ -610,7 +613,8 @@ class Nav(private val fx: Effects) {
         val fav = (if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()) +
             (if (vg.any { it.key in finished }) listOf(LibTab.Finished) else emptyList())
         val recent = if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()
-        val series = io.github.emotionalleaves.lumen.games.Series.tabs(vg.map { seriesOf(it) }).map { LibTab.Series(it.first) }
+        val series = (seriesTabsCache?.takeIf { it.first === vg }?.second
+            ?: io.github.emotionalleaves.lumen.games.Series.tabs(vg.map { seriesOf(it) }).map { LibTab.Series(it.first) }.also { seriesTabsCache = vg to it })
             .let { s -> val cur = libTab; if (cur is LibTab.Series && cur !in s && vg.any { seriesOf(it) == cur.name }) s + cur else s }
         return listOf(LibTab.Games(null, "All games")) + recent + fav + series + systems +
             listOf(LibTab.Apps(LibFilter.All, "Apps")) + (if (apps.any { it.kind == Kind.Cloud }) listOf(LibTab.Apps(LibFilter.Cloud)) else emptyList()) +

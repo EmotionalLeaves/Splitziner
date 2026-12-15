@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.93.2
+- Home, Captures and the Library tabs do less work on every frame (series and screenshot names are worked out once, not each time), so scrolling stays smooth with thousands of games and lots of screenshots.
+
 ## v3.93.1
 - The "Missing games" card on Home now shows how many of the system's best-known games you own (for example "1 of 50 owned"), which fits on the card instead of being cut off.
 

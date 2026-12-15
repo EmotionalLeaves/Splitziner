@@ -143,6 +143,13 @@ object Root {
 
     /** (game title or null, when) from a capture's file name; null for names Lumen didn't make. */
     fun captureInfo(fileName: String): Pair<String?, java.time.LocalDateTime>? {
+        // Asked for on every frame Home or Captures draws, so each name is worked out once.
+        captureInfoCache[fileName]?.let { return it.orElse(null) }
+        return parseCaptureInfo(fileName).also { if (captureInfoCache.size < 5000) captureInfoCache[fileName] = java.util.Optional.ofNullable(it) }
+    }
+    private val captureInfoCache = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<Pair<String?, java.time.LocalDateTime>>>()
+
+    private fun parseCaptureInfo(fileName: String): Pair<String?, java.time.LocalDateTime>? {
         val m = Regex("""^Lumen_(?:(.+)_)?(\d{8}_\d{6})\.\w+$""").find(fileName) ?: return null
         val at = runCatching { java.time.LocalDateTime.parse(m.groupValues[2], java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) }.getOrNull() ?: return null
         return m.groupValues[1].ifEmpty { null }?.replace('-', ' ') to at
