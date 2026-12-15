@@ -63,7 +63,8 @@ object Root {
      * while a game is in front or Lumen is closed. A new timer replaces the old one.
      */
     fun sleepTimer(minutes: Int) = run(buildString {
-        append("[ -f $SLEEP_PID ] && kill ${'$'}(cat $SLEEP_PID) 2>/dev/null; rm -f $SLEEP_PID; ")
+        // The waiting shell leads its own session: end the whole group (shell and its sleep), so it can't fire later.
+        append("if [ -f $SLEEP_PID ]; then p=${'$'}(cat $SLEEP_PID); pkill -9 -P ${'$'}p 2>/dev/null; kill -9 -${'$'}p ${'$'}p 2>/dev/null; fi; rm -f $SLEEP_PID; ")
         if (minutes > 0) append("setsid sh -c 'sleep ${minutes * 60}; rm -f $SLEEP_PID; input keyevent 223' >/dev/null 2>&1 < /dev/null & echo ${'$'}! > $SLEEP_PID")
     })
     fun reboot() = run("svc power reboot || reboot")

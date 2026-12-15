@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.89.1
+- Fixed: turning the sleep timer off (or changing it) could leave the old timer waiting, so the device might still go to sleep at the first time you chose. Includes everything from v3.89.0.
+
 ## v3.89.0
 - The Power menu has a sleep timer (with root). Press it to step through 15, 30, 60 and 90 minutes, then off. The device goes to sleep on its own when time's up, even in the middle of a game, which is handy at bedtime.
 

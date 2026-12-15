@@ -236,11 +236,13 @@ class RootedLaunchTest {
             Root.sleepTimer(30)
             Thread.sleep(800)
             val pid = Root.run("cat /data/local/tmp/lumen-sleep.pid 2>/dev/null; true").out.trim()
-            val alive = pid.isNotEmpty() && Root.run("kill -0 $pid 2>/dev/null && echo yes; true").out.contains("yes")
+            val aliveOut = Root.run("grep -q '^State:.*[RS]' /proc/$pid/status 2>/dev/null && echo yes; ps -A -o ARGS 2>/dev/null | grep -c '[s]leep 1800'; true").out
+            val alive = aliveOut.contains("yes")
             Root.sleepTimer(0)
             Thread.sleep(500)
-            val stillThere = pid.isNotEmpty() && Root.run("kill -0 $pid 2>/dev/null && echo yes; true").out.contains("yes")
-            log("sleep timer: pid=$pid waiting=$alive after cancel=$stillThere")
+            val afterOut = Root.run("grep -q '^State:.*[RS]' /proc/$pid/status 2>/dev/null && echo yes; ps -A -o ARGS 2>/dev/null | grep -c '[s]leep 1800'; true").out
+            val stillThere = afterOut.contains("yes") || (afterOut.lines().lastOrNull { it.isNotBlank() }?.trim()?.toIntOrNull() ?: 0) > 0
+            log("sleep timer: pid=$pid waiting=$alive (${aliveOut.trim().replace("\n", " ")}) after cancel=$stillThere (${afterOut.trim().replace("\n", " ")})")
             assertTrue("the sleep timer didn't start", alive)
             org.junit.Assert.assertFalse("cancelling the sleep timer didn't stop it", stillThere)
             assertTrue("Home didn't load the game's screenshot for its background", thumb)
