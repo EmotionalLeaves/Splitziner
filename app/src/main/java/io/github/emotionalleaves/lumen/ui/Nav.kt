@@ -947,6 +947,7 @@ class Nav(private val fx: Effects) {
 
     private fun back() {
         fx.sound(Sfx.Back)
+        if (screen == Screen.Library) tabPlace[libTab] = libIndex
         screen = Screen.Home
     }
 
@@ -1046,7 +1047,8 @@ class Nav(private val fx: Effects) {
         when (item) {
             is HomeItem.AppTile -> launch(item.app)
             is HomeItem.GameTile -> launchGame(item.game)
-            HomeItem.LibraryTile -> openLibrary(if (tab == Tab.Media) LibTab.Apps(LibFilter.Media) else lastLibTab?.takeIf { it in libTabs() } ?: libTabs().first())
+            // The Library tile goes back to the tab and game you left it on.
+            HomeItem.LibraryTile -> openLibrary(if (tab == Tab.Media) LibTab.Apps(LibFilter.Media) else lastLibTab?.takeIf { it in libTabs() } ?: libTabs().first(), keepPlace = true)
             null -> {}
         }
     }
@@ -1080,9 +1082,11 @@ class Nav(private val fx: Effects) {
         toast = if (minutes > 0) "Sleeping in $minutes minutes" else "Sleep timer off"
     }
 
-    fun openLibrary(t: LibTab) {
+    fun openLibrary(t: LibTab, keepPlace: Boolean = false) {
         fx.sound(Sfx.Select)
-        libTab = t; libIndex = 0; screen = Screen.Library; overlay = null; libVisited = true
+        if (screen == Screen.Library) tabPlace[libTab] = libIndex
+        libTab = t; screen = Screen.Library; overlay = null; libVisited = true
+        libIndex = if (keepPlace) (tabPlace[t] ?: 0).coerceIn(0, (libraryItems(t).size - 1).coerceAtLeast(0)) else 0
     }
 
     fun openLibrary(f: LibFilter) = openLibrary(LibTab.Apps(f))

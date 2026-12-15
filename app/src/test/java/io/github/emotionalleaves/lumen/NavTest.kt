@@ -507,6 +507,13 @@ class NavTest {
         assertEquals(LibTab.Games("gba", "GBA"), nav.libTab); assertEquals(0, nav.libIndex)
         keys(Pad.R1) // back to SNES
         assertEquals(7, nav.libIndex)
+        // Leave for Home and come back through the Library tile: same tab, same game.
+        nav.libIndex = 9
+        keys(Pad.Back)
+        assertEquals(io.github.emotionalleaves.lumen.ui.Screen.Home, nav.screen)
+        nav.homeIndex = nav.homeItems().indexOf(io.github.emotionalleaves.lumen.ui.HomeItem.LibraryTile)
+        keys(Pad.Confirm)
+        assertEquals(LibTab.Games("snes", "SNES"), nav.libTab); assertEquals(9, nav.libIndex)
     }
 
     @Test fun libraryHasATabPerSystem() {

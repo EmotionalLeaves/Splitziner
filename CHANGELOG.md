@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.92.1
+- The Library tile on Home now takes you back to the tab and game you left the Library on, not the top of the list.
+
 ## v3.92.0
 - Each Library tab now remembers where you were: flick to another system with L1/R1 and back, and you land on the same game instead of the top of the list.
 
