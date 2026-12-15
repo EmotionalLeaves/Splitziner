@@ -162,7 +162,9 @@ private fun TopBar(nav: Nav, dims: Dims) {
         Spacer(Modifier.width(dims.gap))
         if (battery != null) {
             Icon(Icons.Rounded.Battery5Bar, null, tint = InkSoft, modifier = Modifier.size(dims.h * 0.05f))
-            Text("$battery%" + (batteryLeft?.let { "  ·  " + io.github.emotionalleaves.lumen.data.BatteryEstimate.short(it) } ?: ""), color = InkSoft, fontSize = dims.sp(0.036f))
+            // Amber when it's getting low, so it's noticed before the game is cut off.
+            val low = battery <= 15 || (batteryLeft != null && batteryLeft < 0.5)
+            Text("$battery%" + (batteryLeft?.let { "  ·  " + io.github.emotionalleaves.lumen.data.BatteryEstimate.short(it) } ?: ""), color = if (low) Color(0xFFFFB347) else InkSoft, fontSize = dims.sp(0.036f))
             Spacer(Modifier.width(dims.gap))
         }
         Text(time, color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.Medium)

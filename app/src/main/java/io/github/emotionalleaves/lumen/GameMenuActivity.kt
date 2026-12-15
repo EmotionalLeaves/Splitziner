@@ -187,6 +187,12 @@ class GameMenuActivity : ComponentActivity() {
         }
         val title = NowPlaying.title(this) ?: "Game"
         val gameNote = gameKey?.let { Prefs(this).notes()[it] }
+        // Battery, with time left: the in-game menu is where you'd want to know before the game gets cut off.
+        val (pct, charging, hours) = io.github.emotionalleaves.lumen.ui.batteryNow(this)
+        val batteryLine = pct?.let { p ->
+            "Battery $p%" + when { charging -> "  ·  charging"; hours != null -> "  ·  " + io.github.emotionalleaves.lumen.data.BatteryEstimate.label(hours).replaceFirstChar { it.lowercase() }; else -> "" }
+        }
+        val batteryLow = pct != null && !charging && (pct <= 15 || (hours != null && hours < 0.5))
         setContent {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val dims = remember(maxWidth, maxHeight) { Dims(maxHeight, maxWidth) }
@@ -204,6 +210,7 @@ class GameMenuActivity : ComponentActivity() {
                     ) {
                         Text(title, color = Ink, fontSize = dims.sp(0.048f), fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(note ?: "Game paused. ${if (root) "L3 + R3" else "Home"} brings this back.", color = InkFaint, fontSize = dims.sp(0.03f))
+                        if (batteryLine != null) Text(batteryLine + if (batteryLow) "  ·  save soon" else "", color = if (batteryLow) Color(0xFFFFB347) else InkFaint, fontSize = dims.sp(0.028f))
                         if (gameNote != null) {
                             Spacer(Modifier.height(dims.gap * 0.6f))
                             Text("✎  $gameNote", color = Ink, fontSize = dims.sp(0.032f),

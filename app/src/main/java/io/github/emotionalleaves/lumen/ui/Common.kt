@@ -91,20 +91,27 @@ fun rememberClock(): Clock {
     LaunchedEffect(Unit) {
         while (true) {
             now = Date()
-            val (pct, charging) = readBattery(context)
+            val (pct, _, hours) = batteryNow(context)
             battery = pct
-            // Battery readings are kept between visits, so time spent in a game counts toward the estimate.
-            if (pct != null) {
-                val sp = context.getSharedPreferences("lumen_battery", Context.MODE_PRIVATE)
-                val samples = io.github.emotionalleaves.lumen.data.BatteryEstimate.record(
-                    io.github.emotionalleaves.lumen.data.BatteryEstimate.decode(sp.getString("samples", null)), System.currentTimeMillis(), pct, charging)
-                sp.edit().putString("samples", io.github.emotionalleaves.lumen.data.BatteryEstimate.encode(samples)).apply()
-                left = io.github.emotionalleaves.lumen.data.BatteryEstimate.hoursLeft(samples)
-            }
+            left = hours
             delay(15_000)
         }
     }
     return Clock(DateFormat.getTimeInstance(DateFormat.SHORT).format(now), battery, left)
+}
+
+/**
+ * The battery right now: percent, charging, and hours left at the recent rate. Each call also stores a reading;
+ * they're kept between visits (and taken by the in-game menu too), so time spent playing counts toward the estimate.
+ */
+fun batteryNow(context: Context): Triple<Int?, Boolean, Double?> {
+    val (pct, charging) = readBattery(context)
+    if (pct == null) return Triple(null, charging, null)
+    val sp = context.getSharedPreferences("lumen_battery", Context.MODE_PRIVATE)
+    val samples = io.github.emotionalleaves.lumen.data.BatteryEstimate.record(
+        io.github.emotionalleaves.lumen.data.BatteryEstimate.decode(sp.getString("samples", null)), System.currentTimeMillis(), pct, charging)
+    sp.edit().putString("samples", io.github.emotionalleaves.lumen.data.BatteryEstimate.encode(samples)).apply()
+    return Triple(pct, charging, io.github.emotionalleaves.lumen.data.BatteryEstimate.hoursLeft(samples))
 }
 
 private fun readBattery(context: Context): Pair<Int?, Boolean> {

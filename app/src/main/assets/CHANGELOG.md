@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.85.1
+- The in-game Lumen menu now shows the battery and roughly how long it will last, so you can check mid-game. When it's low (15% or under, or less than half an hour left) it turns amber and says "save soon".
+- Home's battery reading turns amber when it's low too.
+
 ## v3.85.0
 - The top of Home now shows roughly how long the battery will last, like "62% · 2h 40m". The Quick menu shows it too. It's worked out from how fast the battery has really been going down, game time included, so it starts once the battery has dropped a few percent.
 
