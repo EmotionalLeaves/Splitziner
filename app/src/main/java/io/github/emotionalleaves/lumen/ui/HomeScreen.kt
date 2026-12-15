@@ -393,7 +393,8 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                         }
                     }
                     "Surprise me" -> "Random game"
-                    "Missing ${nav.systemName(item.game)} games" -> "The best-known ones"
+                    // Short enough for the card: your share of the system's best-known games, when known.
+                    "Missing ${nav.systemName(item.game)} games" -> nav.coverage[item.game.platform]?.takeIf { it.second > 0 }?.let { (have, of) -> "$have of $of owned" } ?: "See the list"
                     nav.seriesCard(item.game) -> nav.seriesOf(item.game)?.let { s -> val gs = nav.seriesGames(s); val systems = gs.map { it.platform }.distinct().size; "${gs.size} games" + if (systems > 1) " on $systems systems" else "" } ?: ""
                     else -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
                 }

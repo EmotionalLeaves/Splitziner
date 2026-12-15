@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.93.1
+- The "Missing games" card on Home now shows how many of the system's best-known games you own (for example "1 of 50 owned"), which fits on the card instead of being cut off.
+
 ## v3.93.0
 - When a game is your only one for its system, the card under it on Home now offers "Missing Genesis games" (or that system) instead of a list of just one game, opening the best-known ones you don't have yet.
 
