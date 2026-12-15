@@ -379,8 +379,7 @@ class ScreensTest {
         shot("21-game-files")
         // The remaining screens, for the layout check.
         for ((name, open) in listOf<Pair<String, () -> Unit>>(
-            "22-wifi" to { act.nav.openScreen(Screen.Wifi) },
-            "23-bluetooth" to { act.nav.openScreen(Screen.Bluetooth) },
+            // (Wi-Fi and Bluetooth open Android's own settings without root, which would cover everything after.)
             "24-bios" to { act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Bios) },
             "25-backup" to { act.nav.openTool(io.github.emotionalleaves.lumen.ui.Tool.Backup) },
         )) {
