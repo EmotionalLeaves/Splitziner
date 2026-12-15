@@ -259,8 +259,10 @@ fun hours(ms: Long): String {
 
 @Composable
 fun ProfileScreen(nav: Nav, dims: Dims) {
-    val top = nav.playTime.entries.sortedByDescending { it.value }.take(3).map { it.key to it.value }
-    val weekTop = io.github.emotionalleaves.lumen.data.PlayLog.topThisWeek(nav.playLog, java.time.LocalDate.now(), 3)
+    // Only games and apps still on the device: a deleted game would show up as a bare file name.
+    val known = androidx.compose.runtime.remember(nav.games, nav.apps) { (nav.games.map { it.key } + nav.apps.map { it.key }).toSet() }
+    val top = nav.playTime.entries.filter { it.key in known }.sortedByDescending { it.value }.take(3).map { it.key to it.value }
+    val weekTop = io.github.emotionalleaves.lumen.data.PlayLog.topThisWeek(nav.playLog, java.time.LocalDate.now(), 50).filter { it.first in known }.take(3)
     val shown = weekTop.ifEmpty { top }
     Box(Modifier.fillMaxSize()) {
         HeroBackground(0xFF3A5BD9.toInt(), null, dims, art = false)

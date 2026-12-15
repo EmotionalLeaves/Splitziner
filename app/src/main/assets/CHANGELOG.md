@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.88.1
+- Profile's "Most played" list no longer shows games you've since deleted (they appeared as a bare file name).
+
 ## v3.88.0
 - While a RetroArch game is running, the Quick menu (with root) has "Save and close" too: Lumen saves your place in the game, closes it and comes back.
 - Coming back from a game now checks for a new save straight away, so its Continue card is ready on Home.
