@@ -481,6 +481,18 @@ class NavTest {
         assertNull(nav.sleepAt)
     }
 
+    @Test fun failedStartOffersBiosCheckWhenBiosIsTheLikelyCause() {
+        val game = g("Crash Bandicoot", "psx")
+        nav.games = listOf(game)
+        nav.launchFailed(game, "RetroArch", "Some systems also need BIOS files in RetroArch's system folder.")
+        assertTrue("Check BIOS files" in nav.launchFailedOptions())
+        nav.menuIndex = nav.launchFailedOptions().indexOf("Check BIOS files")
+        keys(Pad.Confirm)
+        assertEquals(io.github.emotionalleaves.lumen.ui.Screen.Bios, nav.screen)
+        nav.launchFailed(game, "DuckStation", "It may need its first-run setup.")
+        assertFalse("Check BIOS files" in nav.launchFailedOptions())
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

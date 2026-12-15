@@ -1420,15 +1420,16 @@ class Nav(private val fx: Effects) {
                 else -> {}
             }
             is Overlay.LaunchFailed -> {
-                val opts = launchFailedOptions()
+                val opts = launchFailedOptions(o)
                 when (p) {
                     Pad.Up, Pad.Left -> if (menuIndex > 0) { menuIndex--; fx.sound(Sfx.Move) }
                     Pad.Down, Pad.Right -> if (menuIndex < opts.lastIndex) { menuIndex++; fx.sound(Sfx.Move) }
                     Pad.Confirm -> {
                         overlay = null
-                        when (menuIndex) {
-                            0 -> launchGame(o.game)
-                            1 -> { cyclePlayer(o.game, 1); launchGame(o.game) }
+                        when (opts.getOrNull(menuIndex)) {
+                            "Try again" -> launchGame(o.game)
+                            "Try another emulator" -> { cyclePlayer(o.game, 1); launchGame(o.game) }
+                            "Check BIOS files" -> openTool(Tool.Bios)
                             else -> { fx.sound(Sfx.Select); fx.setUpEmulators(o.game) }
                         }
                     }
@@ -1737,7 +1738,9 @@ class Nav(private val fx: Effects) {
 
     fun showWhatsNew(items: List<Pair<String, String>>) { if (items.isNotEmpty()) openOverlay(Overlay.WhatsNew(items)) }
 
-    fun launchFailedOptions() = listOf("Try again", "Try another emulator", "Set up emulators again")
+    /** What to do after a failed start; "Check BIOS files" too when the reason given mentions BIOS. */
+    fun launchFailedOptions(o: Overlay.LaunchFailed? = overlay as? Overlay.LaunchFailed) =
+        listOf("Try again", "Try another emulator", "Set up emulators again") + if (o != null && o.hint.contains("BIOS")) listOf("Check BIOS files") else emptyList()
 
     /** Called by the activity when Play finds no emulator: offer to set one up instead of a dead end. */
     fun offerEmulator(game: Game) { openOverlay(Overlay.GetEmulator(game)) }

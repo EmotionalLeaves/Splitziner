@@ -272,7 +272,7 @@ fun LumenApp(nav: Nav) {
                 Text("${o.game.title} didn't start", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text("${o.player} closed right away. ${o.hint}", color = InkSoft, fontSize = dims.sp(0.034f))
                 Spacer(Modifier.height(dims.gap))
-                nav.launchFailedOptions().forEachIndexed { i, label -> MenuRow(null, label, nav.menuIndex == i, dims) { nav.menuIndex = i; nav.tap(Pad.Confirm) } }
+                nav.launchFailedOptions(o).forEachIndexed { i, label -> MenuRow(null, label, nav.menuIndex == i, dims) { nav.menuIndex = i; nav.tap(Pad.Confirm) } }
             }
             is Overlay.Keys -> Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
