@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.94.4
+- The Quick menu's sleep-timer card now fits on one line ("Sleep in 42m").
+
 ## v3.94.3
 - While the sleep timer is on, the Quick menu shows a "Sleep in 42 min" card; press it to turn the timer off.
 

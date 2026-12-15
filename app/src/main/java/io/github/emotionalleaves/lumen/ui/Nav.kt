@@ -1061,7 +1061,6 @@ class Nav(private val fx: Effects) {
         else -> emptyList()
     }
 
-    /** The hub card for the focused game's series ("All Pokémon games"), when you have more than one of them. */
     /**
      * The system card: "More GBA games", or, when this is your only game for the system, "Missing GBA games"
      * (a list of one isn't worth opening; the best-known ones you don't have are).
@@ -1075,6 +1074,7 @@ class Nav(private val fx: Effects) {
     fun emulatorButtonRows(): List<Pair<String, Boolean>> =
         apps.filter { it.kind == Kind.Emulator }.distinctBy { it.label }.sortedBy { it.label.lowercase() }.map { it.label to lumenSetsButtons(it.pkg) }
 
+    /** The hub card for the focused game's series ("All Pokémon games"), when you have more than one of them. */
     fun seriesCard(g: Game): String? = seriesOf(g)?.takeIf { s -> seriesGames(s).size > 1 }?.let { "All $it games" }
 
     private fun activateHub(item: HomeItem?, i: Int) {

@@ -424,7 +424,7 @@ private fun QuickMenu(nav: Nav, dims: Dims) {
                             )
                         }
                     } else Text(
-                        when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; QuickCard.SleepTimer -> "Sleep in ${nav.sleepAt?.let { ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) } ?: 0} min"; else -> c.label },
+                        when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; QuickCard.SleepTimer -> "Sleep in ${nav.sleepAt?.let { ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) } ?: 0}m"; else -> c.label },
                         color = if (f) Night else Ink, fontSize = dims.sp(0.034f), fontWeight = FontWeight.Medium, maxLines = 2,
                     )
                 }
