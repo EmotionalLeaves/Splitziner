@@ -98,6 +98,8 @@ class FakeFx : Effects {
     override fun sortLooseGames() {}
     override fun deleteGame(game: io.github.emotionalleaves.lumen.games.Game) { deleted += game.path }
     var savedNotes: Map<String, String>? = null
+    val sleepTimers = mutableListOf<Int>()
+    override fun sleepTimer(minutes: Int) { sleepTimers += minutes }
     var savedFinished: Set<String>? = null
     override fun finishedChanged(keys: Set<String>) { savedFinished = keys }
     override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
@@ -437,6 +439,15 @@ class NavTest {
         assertFalse(io.github.emotionalleaves.lumen.ui.QuickCard.SaveAndClose in nav.quickCards())
         nav.nowPlayingRetroArch = true; nav.rootAvailable = false
         assertFalse(io.github.emotionalleaves.lumen.ui.QuickCard.SaveAndClose in nav.quickCards())
+    }
+
+    @Test fun sleepTimerStepsThroughLengthsAndOff() {
+        nav.rootAvailable = true
+        nav.overlay = Overlay.Power; nav.powerIndex = io.github.emotionalleaves.lumen.ui.PowerAction.entries.size
+        val got = mutableListOf<Int?>()
+        repeat(5) { keys(Pad.Confirm); got += nav.sleepAt?.let { ((it - System.currentTimeMillis() + 30_000) / 60_000L).toInt() } }
+        assertEquals(listOf(15, 30, 60, 90, null), got)
+        assertEquals(listOf(15, 30, 60, 90, 0), fx.sleepTimers)
     }
 
     @Test fun libraryHasATabPerSystem() {

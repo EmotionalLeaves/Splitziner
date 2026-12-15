@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -471,6 +472,11 @@ private fun PowerPanel(nav: Nav, dims: Dims) {
         val icon = when (a) { PowerAction.Sleep -> Icons.Rounded.Bedtime; PowerAction.Restart -> Icons.Rounded.RestartAlt; PowerAction.PowerOff -> Icons.Rounded.PowerSettingsNew }
         MenuRow(icon, a.label, i == nav.powerIndex, dims) { nav.powerIndex = i; nav.tap(Pad.Confirm) }
     }
+    // Sleep timer: falls asleep later on its own, even mid-game (handy at bedtime).
+    val i = PowerAction.entries.size
+    val left = nav.sleepAt?.takeIf { it > System.currentTimeMillis() }?.let { ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) }
+    MenuRow(Icons.Rounded.Timer, "Sleep timer", i == nav.powerIndex, dims,
+        value = left?.let { "in $it min" } ?: "Off", sub = "Press to step through 15, 30, 60, 90 minutes and off") { nav.powerIndex = i; nav.tap(Pad.Confirm) }
 }
 
 @Composable

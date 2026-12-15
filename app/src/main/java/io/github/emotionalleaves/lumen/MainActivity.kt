@@ -1542,6 +1542,10 @@ class MainActivity : ComponentActivity(), Effects {
         }
     }
 
+    override fun sleepTimer(minutes: Int) {
+        lifecycleScope.launch(Dispatchers.IO) { Root.sleepTimer(minutes) }
+    }
+
     override fun power(a: PowerAction) {
         lifecycleScope.launch(Dispatchers.IO) {
             val r = when (a) {

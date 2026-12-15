@@ -55,6 +55,17 @@ object Root {
     // ---- Power ---------------------------------------------------------------------------------
 
     fun sleep() = run("input keyevent 223")
+
+    private const val SLEEP_PID = "/data/local/tmp/lumen-sleep.pid"
+
+    /**
+     * Puts the device to sleep after [minutes] (0 cancels), from a root shell of its own, so it still happens
+     * while a game is in front or Lumen is closed. A new timer replaces the old one.
+     */
+    fun sleepTimer(minutes: Int) = run(buildString {
+        append("[ -f $SLEEP_PID ] && kill ${'$'}(cat $SLEEP_PID) 2>/dev/null; rm -f $SLEEP_PID; ")
+        if (minutes > 0) append("setsid sh -c 'sleep ${minutes * 60}; rm -f $SLEEP_PID; input keyevent 223' >/dev/null 2>&1 < /dev/null & echo ${'$'}! > $SLEEP_PID")
+    })
     fun reboot() = run("svc power reboot || reboot")
     fun powerOff() = run("svc power shutdown || reboot -p")
 

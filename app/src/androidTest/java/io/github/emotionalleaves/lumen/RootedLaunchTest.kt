@@ -232,6 +232,17 @@ class RootedLaunchTest {
             assertTrue("the Quick menu didn't offer Save and close", quickHasIt)
             assertTrue("Quick menu Save and close didn't close the game", gone2)
             assertTrue("Quick menu Save and close didn't write a new save state", after2 != before2)
+            // Sleep timer: a waiting root shell appears, and cancelling removes it (not left to fire: it'd end the test).
+            Root.sleepTimer(30)
+            Thread.sleep(800)
+            val pid = Root.run("cat /data/local/tmp/lumen-sleep.pid 2>/dev/null; true").out.trim()
+            val alive = pid.isNotEmpty() && Root.run("kill -0 $pid 2>/dev/null && echo yes; true").out.contains("yes")
+            Root.sleepTimer(0)
+            Thread.sleep(500)
+            val stillThere = pid.isNotEmpty() && Root.run("kill -0 $pid 2>/dev/null && echo yes; true").out.contains("yes")
+            log("sleep timer: pid=$pid waiting=$alive after cancel=$stillThere")
+            assertTrue("the sleep timer didn't start", alive)
+            org.junit.Assert.assertFalse("cancelling the sleep timer didn't stop it", stillThere)
             assertTrue("Home didn't load the game's screenshot for its background", thumb)
         } finally {
             Root.su = "su"

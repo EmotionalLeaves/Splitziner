@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.89.0
+- The Power menu has a sleep timer (with root). Press it to step through 15, 30, 60 and 90 minutes, then off. The device goes to sleep on its own when time's up, even in the middle of a game, which is handy at bedtime.
+
 ## v3.88.1
 - Profile's "Most played" list no longer shows games you've since deleted (they appeared as a bare file name).
 

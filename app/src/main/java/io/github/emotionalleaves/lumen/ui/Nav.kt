@@ -55,6 +55,9 @@ sealed interface SettingItem {
 
 enum class KbPurpose { WifiPassword, ProfileName, GameNote }
 
+/** Sleep timer lengths in minutes, in the order the Power menu steps through them. */
+val SLEEP_TIMER_CHOICES = listOf(15, 30, 60, 90)
+
 /** Longest game note: a line or two, enough for "where I left off" without becoming a diary. */
 const val NOTE_MAX = 120
 enum class Sfx { Move, Select, Back, Open }
@@ -248,6 +251,8 @@ interface Effects {
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
+    /** Puts the device to sleep after this many minutes; 0 cancels (root). */
+    fun sleepTimer(minutes: Int) {}
     /** Saves the running RetroArch game's state, then closes it (root). */
     fun saveAndCloseLast() {}
     /** Saves your notes on games ("stuck at the third gym"). */
@@ -357,6 +362,8 @@ class Nav(private val fx: Effects) {
     /** Per system: how many of its best-known games you have, and out of how many (Game files). */
     var coverage by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap())
     var nowPlaying by mutableStateOf<String?>(null)
+    /** When the sleep timer will put the device to sleep (Power menu), or null. */
+    var sleepAt by mutableStateOf<Long?>(null)
     /** Whether the game being played runs in RetroArch (which Lumen can tell to save). */
     var nowPlayingRetroArch by mutableStateOf(false)
     var sortMode by mutableStateOf(SortMode.Name)
@@ -1309,9 +1316,19 @@ class Nav(private val fx: Effects) {
                 val all = PowerAction.entries
                 when (p) {
                     Pad.Up, Pad.Left -> if (powerIndex > 0) { powerIndex--; fx.sound(Sfx.Move) }
-                    Pad.Down, Pad.Right -> if (powerIndex < all.lastIndex) { powerIndex++; fx.sound(Sfx.Move) }
+                    Pad.Down, Pad.Right -> if (powerIndex < all.size) { powerIndex++; fx.sound(Sfx.Move) } // the last row is the sleep timer
                     Pad.Confirm -> {
                         if (!rootAvailable) { toast = "Power controls need root"; return }
+                        if (powerIndex == all.size) {
+                            // Off → 15 → 30 → 60 → 90 minutes → off.
+                            val now = System.currentTimeMillis()
+                            val left = sleepAt?.let { ((it - now) / 60_000L).toInt() } ?: 0
+                            val next = SLEEP_TIMER_CHOICES.firstOrNull { it > left + 1 } ?: 0
+                            sleepAt = if (next > 0) now + next * 60_000L else null
+                            fx.sleepTimer(next); fx.sound(Sfx.Select)
+                            toast = if (next > 0) "Sleeping in $next minutes" else "Sleep timer off"
+                            return
+                        }
                         val a = all[powerIndex]
                         if (a == PowerAction.Sleep) { overlay = null; fx.sound(Sfx.Select); fx.power(a) } else openOverlay(Overlay.Confirm(a))
                     }
