@@ -98,6 +98,7 @@ fun ToolRow(nav: Nav, i: Int, focused: Boolean, dims: Dims, icon: ImageVector, i
 
 @Composable
 fun BiosScreen(nav: Nav, dims: Dims) {
+    androidx.compose.runtime.LaunchedEffect(nav.bios) { nav.focusBiosRow() }
     val missing = nav.bios.count { it.found == null && it.req.required }
     val rows = mutableListOf<@Composable (Boolean) -> Unit>()
     rows += { f -> ToolRow(nav, 0, f, dims, Icons.Rounded.Search, Ink, "Find missing BIOS on this device", "Searches everywhere, including emulators' own folders with root, and puts them in place", if (nav.biosBusy) "Looking…" else "Find") }

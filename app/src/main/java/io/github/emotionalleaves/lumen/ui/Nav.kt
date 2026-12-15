@@ -399,6 +399,8 @@ class Nav(private val fx: Effects) {
     var backupBusy by mutableStateOf(false)
     var bios by mutableStateOf<List<io.github.emotionalleaves.lumen.games.BiosStatus>>(emptyList())
     var biosBusy by mutableStateOf(false)
+    /** A system whose BIOS row should be focused once the BIOS check has loaded (opened from a failed start). */
+    var biosFocus by mutableStateOf<String?>(null)
     var vitals by mutableStateOf<List<io.github.emotionalleaves.lumen.data.Vitals>>(emptyList())
     var setupStatus by mutableStateOf<String?>(null)
     var lastLaunch by mutableStateOf("Nothing launched yet")
@@ -1169,6 +1171,13 @@ class Nav(private val fx: Effects) {
         }
     }
 
+    /** Puts the focus on [biosFocus]'s row in the BIOS check, if its list has it (called again when the list loads). */
+    fun focusBiosRow() {
+        val p = biosFocus ?: return
+        val i = bios.indexOfFirst { it.req.platform == p }
+        if (i >= 0 && screen == Screen.Bios) { listIndex = i + 1; biosFocus = null }
+    }
+
     fun openTool(t: Tool) = when (t) {
         Tool.Steam -> { fx.sound(Sfx.Select); fx.openSteam() }
         Tool.GeForceNow -> { fx.sound(Sfx.Select); fx.openCloud("com.nvidia.geforcenow") }
@@ -1429,7 +1438,7 @@ class Nav(private val fx: Effects) {
                         when (opts.getOrNull(menuIndex)) {
                             "Try again" -> launchGame(o.game)
                             "Try another emulator" -> { cyclePlayer(o.game, 1); launchGame(o.game) }
-                            "Check BIOS files" -> openTool(Tool.Bios)
+                            "Check BIOS files" -> { openTool(Tool.Bios); biosFocus = o.game.platform; focusBiosRow() }
                             else -> { fx.sound(Sfx.Select); fx.setUpEmulators(o.game) }
                         }
                     }

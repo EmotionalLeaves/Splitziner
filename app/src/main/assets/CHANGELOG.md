@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.91.6
+- Opening the BIOS check from a game that didn't start now puts the focus on that game's system, so you see straight away whether its BIOS is missing or already in place.
+
 ## v3.91.5
 - When a game fails to start and the likely reason is a missing BIOS file, the message now offers "Check BIOS files", which opens the BIOS check so you can find and place it.
 

@@ -489,6 +489,11 @@ class NavTest {
         nav.menuIndex = nav.launchFailedOptions().indexOf("Check BIOS files")
         keys(Pad.Confirm)
         assertEquals(io.github.emotionalleaves.lumen.ui.Screen.Bios, nav.screen)
+        // The list arrives after the screen opens: the game's system gets the focus then.
+        nav.bios = listOf(io.github.emotionalleaves.lumen.games.BiosStatus(io.github.emotionalleaves.lumen.games.BiosReq("gba", "GBA BIOS", listOf("gba_bios.bin"), false), null),
+            io.github.emotionalleaves.lumen.games.BiosStatus(io.github.emotionalleaves.lumen.games.BiosReq("psx", "PlayStation BIOS", listOf("scph5501.bin")), null))
+        nav.focusBiosRow()
+        assertEquals(2, nav.listIndex)
         nav.launchFailed(game, "DuckStation", "It may need its first-run setup.")
         assertFalse("Check BIOS files" in nav.launchFailedOptions())
     }
