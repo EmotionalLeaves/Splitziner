@@ -259,6 +259,9 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
         SettingRow.Unhide -> Triple("Bring back hidden apps", if (nav.hidden.isEmpty()) "None hidden" else "${nav.hidden.size} hidden", "")
         SettingRow.Updates -> Triple("Check for updates", nav.update?.let { "v${it.version} ready" } ?: "", "")
         SettingRow.Test -> Triple("Controller test", "Open", "Shows exactly what each button sends")
+        SettingRow.EmuButtons -> nav.emulatorButtonRows().let { rows ->
+            Triple("Buttons in each emulator", if (rows.isEmpty()) "None installed" else "${rows.count { it.second }} of ${rows.size} set", "Which emulators Lumen keeps in step with Retro and Xbox mode")
+        }
         SettingRow.About -> Triple("Lumen", "v${BuildConfig.VERSION_NAME}", if (nav.rootAvailable) "Root access: granted" else "Root access: not granted")
     }
 }

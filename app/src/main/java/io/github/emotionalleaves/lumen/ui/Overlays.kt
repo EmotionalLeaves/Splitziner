@@ -177,6 +177,22 @@ fun LumenApp(nav: Nav) {
                 Spacer(Modifier.height(dims.gap * 0.5f))
                 Text("Ranked by how many Wikipedia languages have an article on the game  ·  ${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
             }
+            is Overlay.EmuButtons -> CenterPanel(dims) {
+                Text("Buttons in each emulator", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
+                Text("Lumen sets these to match the Retroid's Retro or Xbox mode, so A is A in every game.", color = InkSoft, fontSize = dims.sp(0.03f))
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                if (o.rows.isEmpty()) Text("No emulators installed yet.", color = InkSoft, fontSize = dims.sp(0.032f))
+                else Column(Modifier.heightIn(max = dims.h * 0.55f).verticalScroll(panelScroll(nav, dims))) {
+                    o.rows.forEach { (name, set) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                            Text(name, color = Ink, fontSize = dims.sp(0.032f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(if (set) "Set by Lumen" else "Its own settings", color = if (set) Color(0xFF5BD18B) else InkFaint, fontSize = dims.sp(0.03f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Text("${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
+            }
             is Overlay.Report -> CenterPanel(dims) {
                 Text("Last game launch", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(dims.gap * 0.5f))

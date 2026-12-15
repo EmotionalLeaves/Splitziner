@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.94.0
+- Settings → Controllers has a new "Buttons in each emulator" row. It lists your emulators and shows which ones Lumen keeps in step with the Retroid's Retro and Xbox modes (RetroArch, PPSSPP, Dolphin, the Citra family and melonDS), and which use their own button settings.
+
 ## v3.93.4
 - Search keeps up with your typing on big libraries: each extra letter only re-checks the games that already matched. In a 6,000-game test, a keystroke went from about 76 ms of work to about 6 ms.
 

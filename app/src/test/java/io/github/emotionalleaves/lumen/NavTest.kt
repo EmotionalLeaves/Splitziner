@@ -574,6 +574,15 @@ class NavTest {
         assertTrue("grouping too slow: $ms ms", ms < 3000)
     }
 
+    @Test fun emulatorButtonStatus() {
+        assertTrue(io.github.emotionalleaves.lumen.ui.lumenSetsButtons("com.retroarch.aarch64"))
+        assertTrue(io.github.emotionalleaves.lumen.ui.lumenSetsButtons("org.ppsspp.ppsspp"))
+        assertTrue(io.github.emotionalleaves.lumen.ui.lumenSetsButtons("org.dolphinemu.dolphinemu"))
+        assertTrue(io.github.emotionalleaves.lumen.ui.lumenSetsButtons("io.github.lime3ds.android"))
+        assertTrue(io.github.emotionalleaves.lumen.ui.lumenSetsButtons("me.magnum.melonds"))
+        org.junit.Assert.assertFalse(io.github.emotionalleaves.lumen.ui.lumenSetsButtons("dev.eden.eden_emulator"))
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

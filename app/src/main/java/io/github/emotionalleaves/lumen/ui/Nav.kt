@@ -38,7 +38,7 @@ enum class SortMode(val label: String) { Name("Name"), Recent("Recently played")
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Games("Games and emulators", listOf(SettingRow.Games, SettingRow.SetupEmus, SettingRow.Reinstall, SettingRow.LastLaunch, SettingRow.AddFolder, SettingRow.BoxArt, SettingRow.ArtNow, SettingRow.EsDe)),
     Home("Home screen", listOf(SettingRow.SetHome, SettingRow.Intro, SettingRow.Unhide)),
-    Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.Haptics, SettingRow.GameMenu, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
+    Controllers("Controllers", listOf(SettingRow.Layout, SettingRow.EmuButtons, SettingRow.Haptics, SettingRow.GameMenu, SettingRow.Capture, SettingRow.Combo, SettingRow.Test)),
     Sound("Sound", listOf(SettingRow.Volume, SettingRow.Sounds, SettingRow.HomeMusic)),
     Screen("Screen", listOf(SettingRow.Brightness, SettingRow.LcdFilters, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
@@ -54,6 +54,13 @@ sealed interface SettingItem {
 }
 
 enum class KbPurpose { WifiPassword, ProfileName, GameNote }
+
+/** Whether Lumen sets this emulator's face buttons to match the Retroid's Retro or Xbox style (see StandaloneControls). */
+fun lumenSetsButtons(pkg: String): Boolean = pkg.startsWith("com.retroarch") ||
+    pkg in io.github.emotionalleaves.lumen.games.StandaloneControls.PPSSPP_PACKAGES ||
+    io.github.emotionalleaves.lumen.games.StandaloneControls.isDolphin(pkg) ||
+    io.github.emotionalleaves.lumen.games.StandaloneControls.isCitraFamily(pkg) ||
+    io.github.emotionalleaves.lumen.games.StandaloneControls.isMelonDs(pkg)
 
 /** How long Search and Settings remember where you were after you leave them. */
 const val RETURN_WINDOW_MS = 5 * 60_000L
@@ -198,7 +205,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, LcdFilters, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { EmuButtons, HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, LcdFilters, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -214,6 +221,8 @@ sealed interface Overlay {
     data class GameInfo(val game: Game) : Overlay
     /** Well-known games of a system that aren't in the library: (title, popularity). */
     data class Missing(val system: String, val games: List<Pair<String, Int>>) : Overlay
+    /** Each installed emulator and whether Lumen sets its buttons for the Retro and Xbox layouts. */
+    data class EmuButtons(val rows: List<Pair<String, Boolean>>) : Overlay
     data object ReinstallConfirm : Overlay
     data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
@@ -1055,6 +1064,10 @@ class Nav(private val fx: Effects) {
         return if (alone) "Missing ${systemName(g)} games" else "More ${systemName(g)} games"
     }
 
+    /** Installed emulators (by name), each with whether Lumen sets its buttons for the controller style. */
+    fun emulatorButtonRows(): List<Pair<String, Boolean>> =
+        apps.filter { it.kind == Kind.Emulator }.distinctBy { it.label }.sortedBy { it.label.lowercase() }.map { it.label to lumenSetsButtons(it.pkg) }
+
     fun seriesCard(g: Game): String? = seriesOf(g)?.takeIf { s -> seriesGames(s).size > 1 }?.let { "All $it games" }
 
     private fun activateHub(item: HomeItem?, i: Int) {
@@ -1337,6 +1350,7 @@ class Nav(private val fx: Effects) {
             }
             SettingRow.Updates -> { if (pressed) { fx.sound(Sfx.Select); toast = "Checking for updates…"; fx.checkUpdates() }; null }
             SettingRow.Test -> { if (pressed) openScreen(Screen.ControllerTest); null }
+            SettingRow.EmuButtons -> { if (pressed) openOverlay(Overlay.EmuButtons(emulatorButtonRows())); null }
             SettingRow.About -> null
         }
         if (new != null && new != s) {
@@ -1363,6 +1377,7 @@ class Nav(private val fx: Effects) {
             is Overlay.WhatsNew -> panelLine = 0
             is Overlay.Report -> panelLine = 0
             is Overlay.Missing -> panelLine = 0
+            is Overlay.EmuButtons -> panelLine = 0
             is Overlay.LaunchFailed -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
@@ -1433,7 +1448,7 @@ class Nav(private val fx: Effects) {
                 }
             }
             // Reading panels: up and down scroll a long text, any other button closes it.
-            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing -> when (p) {
+            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing, is Overlay.EmuButtons -> when (p) {
                 Pad.Up -> if (panelLine > 0) { panelLine--; fx.sound(Sfx.Move) }
                 Pad.Down -> if (panelLine < panelLines) { panelLine++; fx.sound(Sfx.Move) }
                 else -> { overlay = null; fx.sound(Sfx.Back) }

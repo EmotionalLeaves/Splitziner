@@ -390,6 +390,12 @@ class ScreensTest {
         inst.runOnMainSync { act.nav.openScreen(Screen.Home); act.nav.launchFailed(act.nav.games.firstOrNull { it.platform == "psx" } ?: act.nav.games.first(), "RetroArch", "Some systems also need BIOS files in RetroArch's system folder (PlayStation, Sega CD, PC Engine CD).\n\nWhat it said: Failed to load content") }
         Thread.sleep(800)
         shot("26-launch-failed")
+        inst.runOnMainSync { act.nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.EmuButtons(act.nav.emulatorButtonRows()); act.nav.panelLine = 0 }
+        Thread.sleep(700)
+        log("emulator buttons: ${act.nav.emulatorButtonRows()}")
+        shot("26b-emulator-buttons")
+        inst.runOnMainSync { act.nav.overlay = null; act.nav.launchFailed(act.nav.games.firstOrNull { it.platform == "psx" } ?: act.nav.games.first(), "RetroArch", "Some systems also need BIOS files in RetroArch's system folder.") }
+        Thread.sleep(500)
         // "Check BIOS files" opens the BIOS check on that game's system.
         inst.runOnMainSync { act.nav.menuIndex = act.nav.launchFailedOptions().indexOf("Check BIOS files") }
         key(KeyEvent.KEYCODE_BUTTON_A)
