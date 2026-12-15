@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.88.0
+- While a RetroArch game is running, the Quick menu (with root) has "Save and close" too: Lumen saves your place in the game, closes it and comes back.
+- Coming back from a game now checks for a new save straight away, so its Continue card is ready on Home.
+
 ## v3.87.0
 - The in-game Lumen menu has a new "Save and close" for RetroArch games (with root): it saves your place, closes the game and takes you back to Lumen, ready to pick up with Continue.
 

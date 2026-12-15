@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -332,6 +333,7 @@ private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Resume -> Icons.Rounded.PlayArrow
     QuickCard.GameSettings -> Icons.Rounded.Tune
     QuickCard.CloseGame -> Icons.Rounded.Close
+    QuickCard.SaveAndClose -> Icons.Rounded.Save
     QuickCard.Captures -> Icons.Rounded.PhotoLibrary
     QuickCard.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
     QuickCard.LumenApps -> Icons.Rounded.Apps

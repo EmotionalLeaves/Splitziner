@@ -430,6 +430,15 @@ class NavTest {
         assertNull(nav.overlay)
     }
 
+    @Test fun saveAndCloseCardOnlyForRetroArchWithRoot() {
+        nav.nowPlaying = "Golden Sun"; nav.rootAvailable = true; nav.nowPlayingRetroArch = true
+        assertTrue(io.github.emotionalleaves.lumen.ui.QuickCard.SaveAndClose in nav.quickCards())
+        nav.nowPlayingRetroArch = false
+        assertFalse(io.github.emotionalleaves.lumen.ui.QuickCard.SaveAndClose in nav.quickCards())
+        nav.nowPlayingRetroArch = true; nav.rootAvailable = false
+        assertFalse(io.github.emotionalleaves.lumen.ui.QuickCard.SaveAndClose in nav.quickCards())
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

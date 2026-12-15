@@ -175,7 +175,7 @@ sealed interface LibItem {
 enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Finished, Captures, Hide, Delete }
 
 enum class QuickCard(val label: String) {
-    Resume("Return to game"), GameSettings("Game settings"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
+    Resume("Return to game"), GameSettings("Game settings"), SaveAndClose("Save and close"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
     Volume("Volume"), Brightness("Brightness"), LumenApps("Lumen apps"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
@@ -248,6 +248,8 @@ interface Effects {
     /** Installs and configures emulators for every system with games; plays [then] afterwards if given. */
     fun setUpEmulators(then: Game?)
     fun favoritesChanged(keys: Set<String>)
+    /** Saves the running RetroArch game's state, then closes it (root). */
+    fun saveAndCloseLast() {}
     /** Saves your notes on games ("stuck at the third gym"). */
     fun notesChanged(notes: Map<String, String>) {}
     fun finishedChanged(keys: Set<String>) {}
@@ -355,6 +357,8 @@ class Nav(private val fx: Effects) {
     /** Per system: how many of its best-known games you have, and out of how many (Game files). */
     var coverage by mutableStateOf<Map<String, Pair<Int, Int>>>(emptyMap())
     var nowPlaying by mutableStateOf<String?>(null)
+    /** Whether the game being played runs in RetroArch (which Lumen can tell to save). */
+    var nowPlayingRetroArch by mutableStateOf(false)
     var sortMode by mutableStateOf(SortMode.Name)
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Your own note on a game, by game key: where you left off, a code, what to do next. */
@@ -739,11 +743,11 @@ class Nav(private val fx: Effects) {
     fun totalPlayTime() = playTime.values.sum()
 
     fun quickCards(): List<QuickCard> = buildList {
-        if (nowPlaying != null) { add(QuickCard.Resume); add(QuickCard.GameSettings); if (rootAvailable) add(QuickCard.CloseGame) }
+        if (nowPlaying != null) { add(QuickCard.Resume); add(QuickCard.GameSettings); if (rootAvailable && nowPlayingRetroArch) add(QuickCard.SaveAndClose); if (rootAvailable) add(QuickCard.CloseGame) }
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
         if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
-        val special = setOf(QuickCard.GameSettings, QuickCard.LumenApps, QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        val special = setOf(QuickCard.GameSettings, QuickCard.LumenApps, QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.SaveAndClose, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
         addAll(QuickCard.entries.filter { it !in special })
         // Sound and screen right after Power, adjusted with up and down like a console's control center.
         add(indexOf(QuickCard.Power) + 1, QuickCard.Volume)
@@ -1499,6 +1503,7 @@ class Nav(private val fx: Effects) {
             QuickCard.Resume -> { overlay = null; fx.resumeLast() }
             QuickCard.GameSettings -> { overlay = null; fx.openGameMenu() }
             QuickCard.CloseGame -> { overlay = null; toast = "Closed ${nowPlaying}"; fx.closeLast(); nowPlaying = null }
+            QuickCard.SaveAndClose -> { overlay = null; toast = "Saving ${nowPlaying}, then closing it…"; fx.saveAndCloseLast(); nowPlaying = null }
             QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
             QuickCard.Cleanup -> { overlay = null; openCleanup() }
             QuickCard.Captures -> openScreen(Screen.Captures)

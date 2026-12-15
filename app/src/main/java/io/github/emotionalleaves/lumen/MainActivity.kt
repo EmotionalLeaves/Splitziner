@@ -277,6 +277,9 @@ class MainActivity : ComponentActivity(), Effects {
         nav.settleAfterLaunch()
         refreshEsDe()
         nav.isDefaultHome = isDefaultHome()
+        // The game you're coming back from may have a new save ("Save and close", a quick save): look again,
+        // so its Continue card is right there.
+        session?.first?.let { key -> nav.games.firstOrNull { it.key == key } }?.let { if (nav.rootAvailable) findSaveState(it) }
         endSession()
         nav.launching = null
         gpuBefore?.let { g -> gpuBefore = null; lifecycleScope.launch(Dispatchers.IO) { Root.restoreGpu(g) } }
@@ -367,6 +370,7 @@ class MainActivity : ComponentActivity(), Effects {
     private fun startSession(key: String, title: String, intent: Intent) {
         session = Triple(key, System.currentTimeMillis(), intent)
         nav.nowPlaying = title
+        nav.nowPlayingRetroArch = (intent.component?.packageName ?: intent.`package`).orEmpty().startsWith("com.retroarch")
     }
 
     /** Back in Lumen: count the time since the launch as play time (up to 12 hours, at least a minute). */
@@ -884,6 +888,24 @@ class MainActivity : ComponentActivity(), Effects {
         val pkg = session?.third?.let { it.component?.packageName ?: it.`package` } ?: return
         session = null; sessionGame = null
         lifecycleScope.launch(Dispatchers.IO) { Root.forceStop(pkg) }
+    }
+
+    override fun saveAndCloseLast() {
+        val pkg = session?.third?.let { it.component?.packageName ?: it.`package` } ?: return
+        val key = session?.first
+        resumeLast() // RetroArch takes the save key only while it's in front
+        val app = applicationContext
+        Thread {
+            Thread.sleep(1500)
+            if (!RetroArchKeys.press(app, "SAVE_STATE")) RetroArchCommand.send("SAVE_STATE")
+            Thread.sleep(2500)
+            Root.forceStop(pkg)
+            runOnUiThread {
+                NowPlaying.clear(this); session = null; sessionGame = null
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                key?.let { k -> nav.games.firstOrNull { it.key == k } }?.let { findSaveState(it) }
+            }
+        }.start()
     }
 
     override fun resumeLast() {
