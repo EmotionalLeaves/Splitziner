@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.90.2
+- On the Power menu's sleep timer, left and right now make it shorter or longer (pressing it still steps through the lengths). The line under it is shorter so it fits on one line.
+
 ## v3.90.1
 - The Power menu's sleep timer now also says the exact time the device will sleep, like "Sleeps at 11:45 PM".
 

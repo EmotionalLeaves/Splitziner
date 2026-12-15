@@ -477,8 +477,8 @@ private fun PowerPanel(nav: Nav, dims: Dims) {
     val left = nav.sleepAt?.takeIf { it > System.currentTimeMillis() }?.let { ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) }
     MenuRow(Icons.Rounded.Timer, "Sleep timer", i == nav.powerIndex, dims,
         value = left?.let { "in $it min" } ?: "Off",
-        sub = nav.sleepAt?.takeIf { left != null }?.let { at -> "Sleeps at " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at)) + "  ·  press for longer, or off" }
-            ?: "Press to step through 15, 30, 60, 90 minutes and off") { nav.powerIndex = i; nav.tap(Pad.Confirm) }
+        sub = nav.sleepAt?.takeIf { left != null }?.let { at -> "Sleeps at " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(at)) }
+            ?: "◀ ▶ sets 15, 30, 60 or 90 minutes") { nav.powerIndex = i; nav.tap(Pad.Confirm) }
 }
 
 @Composable

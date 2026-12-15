@@ -450,6 +450,20 @@ class NavTest {
         assertEquals(listOf(15, 30, 60, 90, 0), fx.sleepTimers)
     }
 
+    @Test fun sleepTimerLeftAndRightShortenAndLengthen() {
+        val now = 1_000_000L
+        assertEquals(15, io.github.emotionalleaves.lumen.ui.sleepTimerStep(null, now, 1, wrap = false))
+        assertEquals(0, io.github.emotionalleaves.lumen.ui.sleepTimerStep(null, now, -1, wrap = false))
+        assertEquals(60, io.github.emotionalleaves.lumen.ui.sleepTimerStep(now + 20 * 60_000L, now, 1, wrap = false)) // 20 min left counts as the 30 step
+        nav.rootAvailable = true
+        nav.overlay = Overlay.Power; nav.powerIndex = io.github.emotionalleaves.lumen.ui.PowerAction.entries.size
+        keys(Pad.Right, Pad.Right)
+        assertEquals(listOf(15, 30), fx.sleepTimers)
+        keys(Pad.Left, Pad.Left, Pad.Left)
+        assertEquals(listOf(15, 30, 15, 0), fx.sleepTimers) // the third Left changes nothing (already off)
+        assertNull(nav.sleepAt)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")

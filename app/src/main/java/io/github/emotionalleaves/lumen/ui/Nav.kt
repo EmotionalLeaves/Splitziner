@@ -58,6 +58,18 @@ enum class KbPurpose { WifiPassword, ProfileName, GameNote }
 /** Sleep timer lengths in minutes, in the order the Power menu steps through them. */
 val SLEEP_TIMER_CHOICES = listOf(15, 30, 60, 90)
 
+/**
+ * The next sleep timer length (0 = off) one step [dir] from the current one: the timer's place is the
+ * smallest choice that covers the minutes left. With [wrap], stepping past 90 goes back to off.
+ */
+fun sleepTimerStep(sleepAt: Long?, now: Long, dir: Int, wrap: Boolean): Int {
+    val left = sleepAt?.takeIf { it > now }?.let { ((it - now + 59_999) / 60_000L).toInt() } ?: 0
+    val all = listOf(0) + SLEEP_TIMER_CHOICES
+    val at = if (left == 0) 0 else all.indexOfFirst { it >= left }.takeIf { it >= 0 } ?: all.lastIndex
+    val next = at + dir
+    return when { next in all.indices -> all[next]; wrap -> all[0]; else -> all[at] }
+}
+
 /** Longest game note: a line or two, enough for "where I left off" without becoming a diary. */
 const val NOTE_MAX = 120
 enum class Sfx { Move, Select, Back, Open }
@@ -1050,6 +1062,16 @@ class Nav(private val fx: Effects) {
     private val lastLibTab: LibTab? get() = if (libVisited && libTab !is LibTab.Apps) libTab else null
     private var libVisited = false
 
+    private fun setSleepTimer(minutes: Int) {
+        val now = System.currentTimeMillis()
+        val current = sleepAt?.takeIf { it > now }
+        if (minutes == 0 && current == null) return
+        if (minutes > 0 && current != null && ((current - now + 59_999) / 60_000L).toInt() == minutes) return
+        sleepAt = if (minutes > 0) now + minutes * 60_000L else null
+        fx.sleepTimer(minutes); fx.sound(Sfx.Select)
+        toast = if (minutes > 0) "Sleeping in $minutes minutes" else "Sleep timer off"
+    }
+
     fun openLibrary(t: LibTab) {
         fx.sound(Sfx.Select)
         libTab = t; libIndex = 0; screen = Screen.Library; overlay = null; libVisited = true
@@ -1315,20 +1337,14 @@ class Nav(private val fx: Effects) {
             Overlay.Power -> {
                 val all = PowerAction.entries
                 when (p) {
-                    Pad.Up, Pad.Left -> if (powerIndex > 0) { powerIndex--; fx.sound(Sfx.Move) }
-                    Pad.Down, Pad.Right -> if (powerIndex < all.size) { powerIndex++; fx.sound(Sfx.Move) } // the last row is the sleep timer
+                    // On the sleep timer row (the last one), left and right make it shorter or longer.
+                    Pad.Left, Pad.Right -> if (powerIndex == all.size && rootAvailable) setSleepTimer(sleepTimerStep(sleepAt, System.currentTimeMillis(), if (p == Pad.Right) 1 else -1, wrap = false))
+                        else if (p == Pad.Left) { if (powerIndex > 0) { powerIndex--; fx.sound(Sfx.Move) } } else if (powerIndex < all.size) { powerIndex++; fx.sound(Sfx.Move) }
+                    Pad.Up -> if (powerIndex > 0) { powerIndex--; fx.sound(Sfx.Move) }
+                    Pad.Down -> if (powerIndex < all.size) { powerIndex++; fx.sound(Sfx.Move) } // the last row is the sleep timer
                     Pad.Confirm -> {
                         if (!rootAvailable) { toast = "Power controls need root"; return }
-                        if (powerIndex == all.size) {
-                            // Off → 15 → 30 → 60 → 90 minutes → off.
-                            val now = System.currentTimeMillis()
-                            val left = sleepAt?.let { ((it - now) / 60_000L).toInt() } ?: 0
-                            val next = SLEEP_TIMER_CHOICES.firstOrNull { it > left + 1 } ?: 0
-                            sleepAt = if (next > 0) now + next * 60_000L else null
-                            fx.sleepTimer(next); fx.sound(Sfx.Select)
-                            toast = if (next > 0) "Sleeping in $next minutes" else "Sleep timer off"
-                            return
-                        }
+                        if (powerIndex == all.size) { setSleepTimer(sleepTimerStep(sleepAt, System.currentTimeMillis(), 1, wrap = true)); return }
                         val a = all[powerIndex]
                         if (a == PowerAction.Sleep) { overlay = null; fx.sound(Sfx.Select); fx.power(a) } else openOverlay(Overlay.Confirm(a))
                     }
