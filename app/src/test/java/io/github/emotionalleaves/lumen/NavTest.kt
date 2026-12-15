@@ -546,8 +546,12 @@ class NavTest {
         fun ms(block: () -> Unit): Long { val t = System.nanoTime(); block(); return (System.nanoTime() - t) / 1_000_000 }
         val first = ms { nav.libTabs(); nav.homeItems(); nav.libraryItems(LibTab.Games(null, "All games")) }
         val again = ms { repeat(60) { nav.libTabs(); nav.homeItems(); nav.libraryItems(LibTab.Games(null, "All games")); nav.badgeFor(nav.games[5]) } }
+        nav.keyboard.reset("mario 1"); nav.searchResults()
         nav.keyboard.reset("mario 12")
-        val search = ms { nav.searchResults() }
+        val search = ms { nav.searchResults() } // one more letter, as when typing
+        val full = nav.searchResults().filterIsInstance<io.github.emotionalleaves.lumen.ui.SearchHit.Lib>().size
+        nav.keyboard.reset("x"); nav.searchResults(); nav.keyboard.reset("mario 12") // a fresh query gives the same results
+        assertEquals(full, nav.searchResults().filterIsInstance<io.github.emotionalleaves.lumen.ui.SearchHit.Lib>().size)
         val tabs = ms { repeat(60) { nav.libTabs() } }; val home = ms { repeat(60) { nav.homeItems() } }
         val lib = ms { repeat(60) { nav.libraryItems(LibTab.Games(null, "All games")) } }; val badge = ms { repeat(60) { nav.badgeFor(nav.games[5]) } }
         println("big library: first $first ms, 60 frames $again ms, search $search ms; tabs $tabs home $home lib $lib badge $badge")

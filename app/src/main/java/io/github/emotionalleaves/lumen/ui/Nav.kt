@@ -715,6 +715,8 @@ class Nav(private val fx: Effects) {
 
     /** The last answer, reused while nothing it depends on has changed (the screen asks more than once per key). */
     private var searchCache: Pair<List<Any?>, List<SearchHit>>? = null
+    /** The last query (cleaned), the game list it ran on, and the games it matched. */
+    private var lastGameMatches: Triple<String, List<Game>, List<Game>>? = null
 
     fun searchResults(): List<SearchHit> {
         val key = listOf(keyboard.text, visibleGames(), apps, hidden, lastUsed, settings, nowPlaying, update, rootAvailable, platformNames, isDefaultHome, fileAccess, finished)
@@ -733,7 +735,13 @@ class Nav(private val fx: Effects) {
         val scored = ArrayList<Pair<Int, SearchHit>>()
         fun add(score: Int, hit: SearchHit, bias: Int = 0) { if (score > 0) scored += (score + bias) to hit }
         val query = SearchMatch.Query(q)
-        visibleGames().forEach { g -> add(SearchMatch.score(query, prepared(g)), SearchHit.Lib(LibItem.G(g)), 30) }
+        // Typing one more letter can only narrow the matches (see SearchMatch), so only the games that matched
+        // the shorter query need scoring again: the difference between a keystroke lagging or not on big libraries.
+        val vg = visibleGames()
+        val pool = lastGameMatches?.takeIf { (prevQ, list, matched) -> list === vg && prevQ.isNotEmpty() && query.q.startsWith(prevQ) }?.third ?: vg
+        val matched = ArrayList<Game>()
+        pool.forEach { g -> val sc = SearchMatch.score(query, prepared(g)); if (sc > 0) { matched += g; add(sc, SearchHit.Lib(LibItem.G(g)), 30) } }
+        lastGameMatches = Triple(query.q, vg, matched)
         visible().forEach { a -> add(SearchMatch.score(q, a.label, a.kind.label), SearchHit.Lib(LibItem.A(a)), 20) }
         Tool.entries.forEach { t -> add(SearchMatch.score(q, t.label, t.blurb), SearchHit.Lib(LibItem.T(t)), 10) }
         visibleGames().groupBy { it.platform }.forEach { (p, gs) ->
