@@ -560,6 +560,20 @@ class NavTest {
         assertTrue("search too slow: $search ms", search < 2500)
     }
 
+    @Test fun groupingAFullRomsetIsQuick() {
+        val regions = listOf("USA", "Europe", "Japan", "USA, Europe", "World")
+        val games = (0 until 20000).map { i ->
+            val title = "Game ${i / 5}"; val r = regions[i % 5]
+            io.github.emotionalleaves.lumen.games.Game("/r/snes/$title ($r).sfc", "snes", title, r, "$title ($r).sfc", 0L)
+        }
+        val t = System.nanoTime()
+        val out = io.github.emotionalleaves.lumen.games.GameScanner.groupVersions(games, emptyMap())
+        val ms = (System.nanoTime() - t) / 1_000_000
+        println("groupVersions: 20000 files -> ${out.size} games in $ms ms")
+        assertEquals(4000, out.size)
+        assertTrue("grouping too slow: $ms ms", ms < 3000)
+    }
+
     @Test fun libraryHasATabPerSystem() {
         nav.games = listOf(g("Alpha", "snes"), g("Beta", "gba"), g("Gamma", "snes"))
         nav.platformNames = mapOf("snes" to "SNES", "gba" to "GBA")
