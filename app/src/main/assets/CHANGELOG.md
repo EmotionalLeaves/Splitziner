@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.85.0
+- The top of Home now shows roughly how long the battery will last, like "62% · 2h 40m". The Quick menu shows it too. It's worked out from how fast the battery has really been going down, game time included, so it starts once the battery has dropped a few percent.
+
 ## v3.84.3
 - Fixed: starting a game with Continue (or Surprise me, or a retry after a failed start) didn't move it to the front of Home until Lumen restarted. Every way of starting a game now puts it first right away.
 

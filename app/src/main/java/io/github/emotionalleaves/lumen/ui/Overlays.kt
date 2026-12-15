@@ -352,7 +352,7 @@ private fun quickIcon(c: QuickCard): ImageVector = when (c) {
 @Composable
 private fun QuickMenu(nav: Nav, dims: Dims) {
     val cards = nav.quickCards()
-    val (time, battery) = rememberClock()
+    val (time, battery, batteryLeft) = rememberClock()
     val state = rememberLazyListState()
     LaunchedEffect(nav.quickIndex) { state.animateScrollToItem((nav.quickIndex - 2).coerceAtLeast(0)) }
     val active = nav.overlay == Overlay.Quick
@@ -369,7 +369,7 @@ private fun QuickMenu(nav: Nav, dims: Dims) {
             val status = buildList {
                 add(if (nav.rootAvailable) "Root on" else "No root")
                 nav.governor?.let { add("CPU: $it") }
-                battery?.let { add("$it%") }
+                battery?.let { add("$it%" + (batteryLeft?.let { l -> "  (" + io.github.emotionalleaves.lumen.data.BatteryEstimate.label(l).lowercase() + ")" } ?: "")) }
                 add(time)
             }.joinToString("   ·   ")
             Text(status, color = InkSoft, fontSize = dims.sp(0.034f))

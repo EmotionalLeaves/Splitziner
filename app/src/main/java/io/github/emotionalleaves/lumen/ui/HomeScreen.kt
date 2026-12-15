@@ -110,7 +110,7 @@ fun HomeScreen(nav: Nav, dims: Dims) {
 
 @Composable
 private fun TopBar(nav: Nav, dims: Dims) {
-    val (time, battery) = rememberClock()
+    val (time, battery, batteryLeft) = rememberClock()
     Row(
         Modifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = dims.h * 0.05f),
         verticalAlignment = Alignment.CenterVertically,
@@ -162,7 +162,7 @@ private fun TopBar(nav: Nav, dims: Dims) {
         Spacer(Modifier.width(dims.gap))
         if (battery != null) {
             Icon(Icons.Rounded.Battery5Bar, null, tint = InkSoft, modifier = Modifier.size(dims.h * 0.05f))
-            Text("$battery%", color = InkSoft, fontSize = dims.sp(0.036f))
+            Text("$battery%" + (batteryLeft?.let { "  ·  " + io.github.emotionalleaves.lumen.data.BatteryEstimate.short(it) } ?: ""), color = InkSoft, fontSize = dims.sp(0.036f))
             Spacer(Modifier.width(dims.gap))
         }
         Text(time, color = Ink, fontSize = dims.sp(0.042f), fontWeight = FontWeight.Medium)

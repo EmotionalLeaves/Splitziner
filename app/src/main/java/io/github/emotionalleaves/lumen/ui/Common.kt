@@ -79,26 +79,41 @@ class Dims(val h: Dp, val w: Dp) {
     fun sp(fraction: Float): TextUnit = (h.value * fraction).sp
 }
 
+/** The time, the battery percent, and how long the battery should last ("About 3 h left"), when known. */
+data class Clock(val time: String, val battery: Int?, val hoursLeft: Double?)
+
 @Composable
-fun rememberClock(): Pair<String, Int?> {
+fun rememberClock(): Clock {
     val context = LocalContext.current
     var now by remember { mutableStateOf(Date()) }
     var battery by remember { mutableStateOf<Int?>(null) }
+    var left by remember { mutableStateOf<Double?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             now = Date()
-            battery = readBattery(context)
+            val (pct, charging) = readBattery(context)
+            battery = pct
+            // Battery readings are kept between visits, so time spent in a game counts toward the estimate.
+            if (pct != null) {
+                val sp = context.getSharedPreferences("lumen_battery", Context.MODE_PRIVATE)
+                val samples = io.github.emotionalleaves.lumen.data.BatteryEstimate.record(
+                    io.github.emotionalleaves.lumen.data.BatteryEstimate.decode(sp.getString("samples", null)), System.currentTimeMillis(), pct, charging)
+                sp.edit().putString("samples", io.github.emotionalleaves.lumen.data.BatteryEstimate.encode(samples)).apply()
+                left = io.github.emotionalleaves.lumen.data.BatteryEstimate.hoursLeft(samples)
+            }
             delay(15_000)
         }
     }
-    return DateFormat.getTimeInstance(DateFormat.SHORT).format(now) to battery
+    return Clock(DateFormat.getTimeInstance(DateFormat.SHORT).format(now), battery, left)
 }
 
-private fun readBattery(context: Context): Int? {
-    val i: Intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+private fun readBattery(context: Context): Pair<Int?, Boolean> {
+    val i: Intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null to false
     val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
     val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-    return if (level >= 0 && scale > 0) level * 100 / scale else null
+    val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+    return (if (level >= 0 && scale > 0) level * 100 / scale else null) to charging
 }
 
 /**
