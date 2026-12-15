@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -160,6 +161,12 @@ private fun TopBar(nav: Nav, dims: Dims) {
             contentAlignment = Alignment.Center,
         ) { Text(nav.settings.profileName.take(1).uppercase(), color = Ink, fontWeight = FontWeight.Bold, fontSize = dims.sp(0.036f)) }
         Spacer(Modifier.width(dims.gap))
+        // While the sleep timer runs: a moon and the minutes left (the clock above ticks every 15 s, so this updates).
+        nav.sleepAt?.let { at -> ((at - System.currentTimeMillis()) / 60_000L).takeIf { at > System.currentTimeMillis() }?.coerceAtLeast(1) }?.let { mins ->
+            Icon(Icons.Rounded.Bedtime, "Sleep timer", tint = InkSoft, modifier = Modifier.size(dims.h * 0.045f))
+            Text("${mins}m", color = InkSoft, fontSize = dims.sp(0.036f))
+            Spacer(Modifier.width(dims.gap))
+        }
         if (battery != null) {
             Icon(Icons.Rounded.Battery5Bar, null, tint = InkSoft, modifier = Modifier.size(dims.h * 0.05f))
             // Amber when it's getting low, so it's noticed before the game is cut off.

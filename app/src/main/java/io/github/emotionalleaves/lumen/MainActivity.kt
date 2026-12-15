@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
         nav.favorites = prefs.favorites()
         nav.notes = prefs.notes()
+        nav.sleepAt = getSharedPreferences("lumen", MODE_PRIVATE).getLong("sleep_at", 0L).takeIf { it > System.currentTimeMillis() }
         nav.finished = prefs.finished()
         nav.discChoice = prefs.discChoice()
         nav.versionChoice = prefs.versionChoice()
@@ -1543,6 +1544,8 @@ class MainActivity : ComponentActivity(), Effects {
     }
 
     override fun sleepTimer(minutes: Int) {
+        // Remembered so Lumen (after a restart) and the in-game menu can show the time left.
+        getSharedPreferences("lumen", MODE_PRIVATE).edit().putLong("sleep_at", if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L).apply()
         lifecycleScope.launch(Dispatchers.IO) { Root.sleepTimer(minutes) }
     }
 

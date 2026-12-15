@@ -147,6 +147,10 @@ class ScreensTest {
         inst.runOnMainSync { (act.nav.focusedHome() as? io.github.emotionalleaves.lumen.ui.HomeItem.GameTile)?.let { act.nav.notes = mapOf(it.game.key to "Beat the third gym, then go to Lilycove") } }
         Thread.sleep(600)
         shot("01a2-home-note")
+        inst.runOnMainSync { act.nav.sleepAt = System.currentTimeMillis() + 23 * 60_000L + 30_000L }
+        Thread.sleep(500)
+        shot("01a2b-home-sleep-timer")
+        inst.runOnMainSync { act.nav.sleepAt = null }
         inst.runOnMainSync { act.nav.notes = emptyMap() }
         // Profile with a finished game and a three-day streak: the stat row must fit five tiles.
         inst.runOnMainSync {

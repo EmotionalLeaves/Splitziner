@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.89.2
+- While the sleep timer is on, Home's top bar shows a moon and the minutes left, and the in-game menu says when the device will sleep (in amber for the last five minutes).
+
 ## v3.89.1
 - Fixed: turning the sleep timer off (or changing it) could leave the old timer waiting, so the device might still go to sleep at the first time you chose. Includes everything from v3.89.0.
 
