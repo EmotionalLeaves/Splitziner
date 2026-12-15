@@ -205,7 +205,7 @@ sealed interface LibItem {
 enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Finished, Captures, Hide, Delete }
 
 enum class QuickCard(val label: String) {
-    Resume("Return to game"), GameSettings("Game settings"), SaveAndClose("Save and close"), CloseGame("Close game"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
+    Resume("Return to game"), GameSettings("Game settings"), SaveAndClose("Save and close"), CloseGame("Close game"), SleepTimer("Sleep timer"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
     Volume("Volume"), Brightness("Brightness"), LumenApps("Lumen apps"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
@@ -806,10 +806,12 @@ class Nav(private val fx: Effects) {
 
     fun quickCards(): List<QuickCard> = buildList {
         if (nowPlaying != null) { add(QuickCard.Resume); add(QuickCard.GameSettings); if (rootAvailable && nowPlayingRetroArch) add(QuickCard.SaveAndClose); if (rootAvailable) add(QuickCard.CloseGame) }
+        // While the sleep timer runs, a card shows the time left; pressing it turns the timer off.
+        if (sleepAt?.let { it > System.currentTimeMillis() } == true) add(QuickCard.SleepTimer)
         if (update != null) add(QuickCard.Update)
         if (!isDefaultHome) add(QuickCard.SetHome)
         if (!fileAccess && !rootAvailable) add(QuickCard.FindGames)
-        val special = setOf(QuickCard.GameSettings, QuickCard.LumenApps, QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.SaveAndClose, QuickCard.CloseGame, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
+        val special = setOf(QuickCard.GameSettings, QuickCard.LumenApps, QuickCard.Volume, QuickCard.Brightness, QuickCard.Captures, QuickCard.Resume, QuickCard.SaveAndClose, QuickCard.CloseGame, QuickCard.SleepTimer, QuickCard.Update, QuickCard.SetHome, QuickCard.FindGames, QuickCard.Handheld, QuickCard.Cleanup)
         addAll(QuickCard.entries.filter { it !in special })
         // Sound and screen right after Power, adjusted with up and down like a console's control center.
         add(indexOf(QuickCard.Power) + 1, QuickCard.Volume)
@@ -1623,6 +1625,7 @@ class Nav(private val fx: Effects) {
             QuickCard.Resume -> { overlay = null; fx.resumeLast() }
             QuickCard.GameSettings -> { overlay = null; fx.openGameMenu() }
             QuickCard.CloseGame -> { overlay = null; toast = "Closed ${nowPlaying}"; fx.closeLast(); nowPlaying = null }
+            QuickCard.SleepTimer -> { overlay = null; setSleepTimer(0) }
             QuickCard.SaveAndClose -> { overlay = null; toast = "Saving ${nowPlaying}, then closing it…"; fx.saveAndCloseLast(); nowPlaying = null }
             QuickCard.FindGames -> { overlay = null; fx.openAllFilesAccess() }
             QuickCard.Cleanup -> { overlay = null; openCleanup() }

@@ -223,6 +223,11 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_START)
         assertEquals(Overlay.Quick, act.nav.overlay)
         shot("06-quick-menu")
+        inst.runOnMainSync { act.nav.sleepAt = System.currentTimeMillis() + 42 * 60_000L + 20_000L }
+        Thread.sleep(500)
+        shot("06b-quick-menu-sleep-timer")
+        inst.runOnMainSync { act.nav.sleepAt = null }
+        Thread.sleep(300)
         key(KeyEvent.KEYCODE_BUTTON_A)
         shot("07-power")
         inst.runOnMainSync { act.nav.sleepAt = System.currentTimeMillis() + 30 * 60_000L + 20_000L; act.nav.powerIndex = io.github.emotionalleaves.lumen.ui.PowerAction.entries.size }

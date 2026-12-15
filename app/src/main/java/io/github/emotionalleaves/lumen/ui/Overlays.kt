@@ -352,6 +352,7 @@ private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.GameSettings -> Icons.Rounded.Tune
     QuickCard.CloseGame -> Icons.Rounded.Close
     QuickCard.SaveAndClose -> Icons.Rounded.Save
+    QuickCard.SleepTimer -> Icons.Rounded.Bedtime
     QuickCard.Captures -> Icons.Rounded.PhotoLibrary
     QuickCard.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
     QuickCard.LumenApps -> Icons.Rounded.Apps
@@ -423,7 +424,7 @@ private fun QuickMenu(nav: Nav, dims: Dims) {
                             )
                         }
                     } else Text(
-                        when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; else -> c.label },
+                        when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; QuickCard.SleepTimer -> "Sleep in ${nav.sleepAt?.let { ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) } ?: 0} min"; else -> c.label },
                         color = if (f) Night else Ink, fontSize = dims.sp(0.034f), fontWeight = FontWeight.Medium, maxLines = 2,
                     )
                 }

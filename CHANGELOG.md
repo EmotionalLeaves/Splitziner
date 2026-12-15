@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.94.3
+- While the sleep timer is on, the Quick menu shows a "Sleep in 42 min" card; press it to turn the timer off.
+
 ## v3.94.2
 - L2/R2 letter jumps in the Library are quicker on big lists: each game's letter is worked out once instead of on every press (in a 6,000-game test, five jumps went from about 70 ms to about 12 ms).
 

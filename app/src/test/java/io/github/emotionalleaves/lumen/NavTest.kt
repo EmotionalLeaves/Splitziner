@@ -479,6 +479,9 @@ class NavTest {
         keys(Pad.Left, Pad.Left, Pad.Left)
         assertEquals(listOf(15, 30, 15, 0), fx.sleepTimers) // the third Left changes nothing (already off)
         assertNull(nav.sleepAt)
+        assertFalse(io.github.emotionalleaves.lumen.ui.QuickCard.SleepTimer in nav.quickCards())
+        keys(Pad.Right) // 15 min again
+        assertTrue(io.github.emotionalleaves.lumen.ui.QuickCard.SleepTimer in nav.quickCards())
     }
 
     @Test fun failedStartOffersBiosCheckWhenBiosIsTheLikelyCause() {
