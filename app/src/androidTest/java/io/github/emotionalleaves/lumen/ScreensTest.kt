@@ -154,7 +154,7 @@ class ScreensTest {
         inst.runOnMainSync { act.nav.notes = emptyMap() }
         // Profile with a finished game and a three-day streak: the stat row must fit five tiles.
         inst.runOnMainSync {
-            act.nav.finished = setOf(act.nav.games.first().key)
+            act.nav.finished = setOf(act.nav.games.first().key); act.nav.finishedAt = mapOf(act.nav.games.first().key to System.currentTimeMillis())
             act.nav.playDays = (0L..2L).map { java.time.LocalDate.now().minusDays(it) }.toSet()
             val today = java.time.LocalDate.now(); val k = act.nav.games.first().key
             act.nav.playLog = mapOf("$today|$k" to 2 * 3600_000L, "${today.minusDays(2)}|game:/x" to 3600_000L + 20 * 60_000L, "${today.minusDays(9)}|$k" to 3600_000L)

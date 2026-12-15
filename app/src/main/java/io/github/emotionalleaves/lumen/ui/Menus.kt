@@ -288,7 +288,13 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
                     if (streak >= 2) Stat("$streak", if (best > streak) "streak · best $best" else "day streak", dims, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(dims.gap))
-                io.github.emotionalleaves.lumen.data.PlayLog.recap(io.github.emotionalleaves.lumen.data.PlayLog.week(nav.playLog, java.time.LocalDate.now(), compare = true), ::hours)?.let {
+                // This month's finished games (dated ones) after the week's play: the small wins, in one line.
+                val monthStart = java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val finishedThisMonth = nav.visibleGames().count { g -> g.key in nav.finished && (nav.finishedAt[g.key] ?: 0L) >= monthStart }
+                listOfNotNull(
+                    io.github.emotionalleaves.lumen.data.PlayLog.recap(io.github.emotionalleaves.lumen.data.PlayLog.week(nav.playLog, java.time.LocalDate.now(), compare = true), ::hours),
+                    finishedThisMonth.takeIf { it > 0 }?.let { "$it game${if (it == 1) "" else "s"} finished this month" },
+                ).takeIf { it.isNotEmpty() }?.joinToString("  ·  ")?.let {
                     Text(it, color = InkSoft, fontSize = dims.sp(0.032f))
                     Spacer(Modifier.height(dims.gap * 0.4f))
                 }

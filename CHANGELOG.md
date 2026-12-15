@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.91.1
+- Profile's summary line now also counts the games you've finished this month, next to your week's play time.
+
 ## v3.91.0
 - Lumen now remembers the day you mark a game as finished. Game info shows the date, and the Finished tab lists your most recent ones first. Games finished earlier keep their place at the end.
 
