@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.92.3
+- The Play time card under a game on Home now reads "Played today" (or yesterday, and so on) for a game you've only just tried, instead of a lone "today".
+
 ## v3.92.2
 - Leave Search or Settings and come back within five minutes, and you pick up where you were: the same search words, the same Settings section.
 

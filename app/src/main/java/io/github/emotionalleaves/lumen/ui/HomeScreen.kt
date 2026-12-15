@@ -382,10 +382,16 @@ private fun Hub(nav: Nav, item: HomeItem?, dims: Dims) {
                 is HomeItem.GameTile -> when (label) {
                     "Continue" -> nav.saveStates[item.game.key]?.let { "Saved " + android.text.format.DateUtils.getRelativeTimeSpanString(it).toString().lowercase() } ?: ""
                     "Emulator" -> nav.chosenPlayer(item.game)?.second ?: "None installed"
-                    "Play time" -> listOfNotNull(
-                        nav.playTime[item.game.key]?.let { hours(it) },
-                        nav.lastUsed[item.game.key]?.let { android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS).toString().lowercase() },
-                    ).joinToString("  ·  ").ifEmpty { "Not played yet" }
+                    // "2 h · yesterday", or "Played today" when the time played is still under a minute.
+                    "Play time" -> {
+                        val total = nav.playTime[item.game.key]?.takeIf { it >= 60_000 }?.let { hours(it) }
+                        val last = nav.lastUsed[item.game.key]?.let { android.text.format.DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), android.text.format.DateUtils.DAY_IN_MILLIS).toString().lowercase() }
+                        when {
+                            total != null -> listOfNotNull(total, last).joinToString("  ·  ")
+                            last != null -> "Played $last"
+                            else -> "Not played yet"
+                        }
+                    }
                     "Surprise me" -> "Random game"
                     nav.seriesCard(item.game) -> nav.seriesOf(item.game)?.let { s -> val gs = nav.seriesGames(s); val systems = gs.map { it.platform }.distinct().size; "${gs.size} games" + if (systems > 1) " on $systems systems" else "" } ?: ""
                     else -> nav.visibleGames().count { it.platform == item.game.platform }.let { if (it == 1) "1 game" else "$it games" }
