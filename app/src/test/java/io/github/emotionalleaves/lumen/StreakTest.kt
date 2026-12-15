@@ -21,3 +21,15 @@ class StreakTest {
         assertEquals(setOf(LocalDate.of(2026, 12, 13)), PlayLog.days(mapOf("2026-12-13|game:/a" to 5L, "bad|x" to 1L)))
     }
 }
+
+class WeekRecapTest {
+    @Test fun recapsThisWeekAgainstLast() {
+        val today = LocalDate.of(2026, 12, 14)
+        val log = mapOf("2026-12-14|game:/a" to 2 * 3600_000L, "2026-12-10|game:/b" to 3600_000L, "2026-12-05|game:/a" to 3600_000L, "2026-11-30|game:/c" to 9 * 3600_000L)
+        val w = PlayLog.week(log, today, compare = true)
+        assertEquals(PlayLog.Week(3 * 3600_000L, 2, 3600_000L), w)
+        assertEquals("3h across 2 games this week, up from 1h", PlayLog.recap(w) { "${it / 3600_000}h" })
+        assertEquals(null, PlayLog.recap(PlayLog.Week(0, 0, 0)) { "" })
+        assertEquals("1h across 1 game this week, down from 3h", PlayLog.recap(PlayLog.Week(3600_000L, 1, 3 * 3600_000L)) { "${it / 3600_000}h" })
+    }
+}

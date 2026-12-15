@@ -341,6 +341,17 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BACK)
         Thread.sleep(600)
         assertTrue(menu.isFinishing || menu.isDestroyed)
+        // A nearly flat battery: the menu warns in amber to save soon, and Home's reading turns amber too.
+        sh("dumpsys battery unplug"); sh("dumpsys battery set level 9")
+        Thread.sleep(800)
+        val lowMenu = inst.startActivitySync(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Thread.sleep(1200)
+        shot("20c-in-game-menu-low-battery")
+        key(KeyEvent.KEYCODE_BACK)
+        Thread.sleep(600)
+        assertTrue(lowMenu.isFinishing || lowMenu.isDestroyed)
+        sh("dumpsys battery reset")
+        Thread.sleep(500)
         NowPlaying.clear(ctx)
 
         // Game files: space per system, measured from the test games.

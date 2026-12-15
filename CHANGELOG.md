@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.86.0
+- Profile now sums up your week above the chart, for example "5h 20m across 4 games this week, up from 3h", comparing with the week before.
+
 ## v3.85.1
 - The in-game Lumen menu now shows the battery and roughly how long it will last, so you can check mid-game. When it's low (15% or under, or less than half an hour left) it turns amber and says "save soon".
 - Home's battery reading turns amber when it's low too.

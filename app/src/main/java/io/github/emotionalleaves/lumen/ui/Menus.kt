@@ -286,6 +286,10 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
                     if (streak >= 2) Stat("$streak", if (best > streak) "streak · best $best" else "day streak", dims, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(dims.gap))
+                io.github.emotionalleaves.lumen.data.PlayLog.recap(io.github.emotionalleaves.lumen.data.PlayLog.week(nav.playLog, java.time.LocalDate.now(), compare = true), ::hours)?.let {
+                    Text(it, color = InkSoft, fontSize = dims.sp(0.032f))
+                    Spacer(Modifier.height(dims.gap * 0.4f))
+                }
                 WeekChart(nav, dims)
                 Spacer(Modifier.height(dims.gap * 0.8f))
                 Text(if (weekTop.isNotEmpty()) "Most played this week" else "Most played", color = InkSoft, fontSize = dims.sp(0.036f))

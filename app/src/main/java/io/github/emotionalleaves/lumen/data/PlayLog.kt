@@ -38,6 +38,29 @@ object PlayLog {
     fun bestStreak(days: Set<LocalDate>): Int =
         days.maxOfOrNull { start -> if (start.minusDays(1) in days) 0 else generateSequence(start) { it.plusDays(1) }.takeWhile { it in days }.count() } ?: 0
 
+    /** Play time and number of games in the 7 days ending [today], and play time in the 7 days before. */
+    data class Week(val ms: Long, val games: Int, val lastWeekMs: Long)
+
+    fun week(log: Map<String, Long>, today: LocalDate, compare: Boolean): Week {
+        fun day(k: String) = runCatching { LocalDate.parse(k.substringBefore('|')) }.getOrNull()
+        val since = today.minusDays(6); val before = today.minusDays(13)
+        val thisWeek = log.filterKeys { k -> day(k)?.let { it >= since && it <= today } == true }
+        val lastWeek = log.filterKeys { k -> day(k)?.let { it >= before && it < since } == true }
+        return Week(thisWeek.values.sum(), thisWeek.keys.map { it.substringAfter('|') }.distinct().size, if (compare) lastWeek.values.sum() else 0L)
+    }
+
+    /** "5 h 20 min across 4 games this week, up from 3 h" — null before anything is played this week. */
+    fun recap(w: Week, duration: (Long) -> String): String? {
+        if (w.ms < 60_000) return null
+        val base = "${duration(w.ms)} across ${w.games} game${if (w.games == 1) "" else "s"} this week"
+        return when {
+            w.lastWeekMs < 60_000 -> base
+            w.ms > w.lastWeekMs * 1.1 -> "$base, up from ${duration(w.lastWeekMs)}"
+            w.ms < w.lastWeekMs * 0.9 -> "$base, down from ${duration(w.lastWeekMs)}"
+            else -> "$base, about the same as last week"
+        }
+    }
+
     /** Games played most in the last 7 days. */
     fun topThisWeek(log: Map<String, Long>, today: LocalDate, n: Int = 5): List<Pair<String, Long>> {
         val since = today.minusDays(6)
