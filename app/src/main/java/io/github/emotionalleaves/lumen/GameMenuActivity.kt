@@ -140,6 +140,8 @@ enum class InGame(val label: String, val raOnly: Boolean = false, val rootOnly: 
     Screenshot("Screenshot", rootOnly = true),
     /** Credits rolling? Mark it finished right here, the moment it happens. */
     Finished("Mark as finished"),
+    /** Done for now: save your place, close the game, back to Lumen; Continue picks it up again. */
+    SaveAndClose("Save and close", raOnly = true, rootOnly = true),
     Close("Close game", rootOnly = true),
     Home("Go to Lumen"),
 }
@@ -330,6 +332,21 @@ class GameMenuActivity : ComponentActivity() {
                     Thread.sleep(600)
                     val name = Root.captureName(NowPlaying.title(this), java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")), "png")
                     Root.run("mkdir -p ${Root.CAPTURES}; screencap -p '${Root.CAPTURES}/$name'")
+                }.start()
+            }
+            InGame.SaveAndClose -> {
+                val pkg = NowPlaying.pkg(this)
+                val app = applicationContext
+                NowPlaying.clear(this)
+                finish()
+                runCatching { android.widget.Toast.makeText(app, "Saving, then closing…", android.widget.Toast.LENGTH_SHORT).show() }
+                Thread {
+                    // RetroArch needs its window back to take the save key, and a moment to write the state.
+                    Thread.sleep(600)
+                    if (!RetroArchKeys.press(app, "SAVE_STATE")) RetroArchCommand.send("SAVE_STATE")
+                    Thread.sleep(2500)
+                    pkg?.let { Root.forceStop(it) }
+                    app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).addCategory(Intent.CATEGORY_HOME))
                 }.start()
             }
             InGame.Close -> {

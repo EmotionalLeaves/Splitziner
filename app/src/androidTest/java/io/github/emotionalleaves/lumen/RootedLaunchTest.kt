@@ -200,6 +200,22 @@ class RootedLaunchTest {
             inst.runOnMainSync { playedAt = act.nav.lastUsed[game.key] ?: 0L }
             log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}, marked played ${(System.currentTimeMillis() - playedAt) / 1000}s ago")
             assertTrue("starting the game didn't mark it as just played", System.currentTimeMillis() - playedAt < 10 * 60_000)
+            // "Save and close" (row 14) over the running game: a fresh save state, then RetroArch is gone.
+            ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+            Thread.sleep(3000)
+            val statesBefore = Root.run("ls -l --time-style=+%s /data/media/0/RetroArch/states/mGBA/ 2>/dev/null; true").out
+            NowPlaying.set(ctx, game.title, pkg, true, game.key, game.platform)
+            ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Thread.sleep(2000)
+            repeat(14) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
+            shot("46-rooted-save-and-close")
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
+            var gone = false
+            for (i in 0 until 15) { Thread.sleep(1000); gone = Root.run("pidof $pkg; true").out.isBlank(); if (gone) break }
+            val statesAfter = Root.run("ls -l --time-style=+%s /data/media/0/RetroArch/states/mGBA/ 2>/dev/null; true").out
+            log("save and close: closed=$gone; states before: ${statesBefore.replace("\n", " | ")}; after: ${statesAfter.replace("\n", " | ")}")
+            assertTrue("Save and close didn't close the game", gone)
+            assertTrue("Save and close didn't write a new save state", statesAfter != statesBefore)
             assertTrue("Home didn't load the game's screenshot for its background", thumb)
         } finally {
             Root.su = "su"

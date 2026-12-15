@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.87.0
+- The in-game Lumen menu has a new "Save and close" for RetroArch games (with root): it saves your place, closes the game and takes you back to Lumen, ready to pick up with Continue.
+
 ## v3.86.0
 - Profile now sums up your week above the chart, for example "5h 20m across 4 games this week, up from 3h", comparing with the week before.
 
