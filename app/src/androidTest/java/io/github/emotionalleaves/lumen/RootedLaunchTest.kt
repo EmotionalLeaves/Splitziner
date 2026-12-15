@@ -194,7 +194,10 @@ class RootedLaunchTest {
                 if (thumb) break
             }
             shot("45-home-capture")
-            log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}")
+            var onHome = false
+            inst.runOnMainSync { onHome = act.nav.homeItems().firstOrNull().let { it is io.github.emotionalleaves.lumen.ui.HomeItem.GameTile && it.game.key == game.key } }
+            log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}, game first on Home: $onHome")
+            assertTrue("the game just played isn't first on Home", onHome)
             assertTrue("Home didn't load the game's screenshot for its background", thumb)
         } finally {
             Root.su = "su"

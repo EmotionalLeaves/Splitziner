@@ -490,6 +490,7 @@ class MainActivity : ComponentActivity(), Effects {
     /** Steam/Epic/GOG games run in GameNative: Lumen hands it the game (GameNative downloads it first if needed). */
     private fun launchPcGame(game: Game) {
         prefs.markUsed(game.key)
+        nav.lastUsed = nav.lastUsed + (game.key to System.currentTimeMillis())
         if ("app.gamenative" !in installed()) { openSteam(); return }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(game.path)).setPackage("app.gamenative").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         nav.launchNote = if (game.region != null) "GameNative will download it first" else "Starting in GameNative"
@@ -1169,6 +1170,8 @@ class MainActivity : ComponentActivity(), Effects {
         // A launch the person started (not one of Lumen's own retries) begins a fresh round of tries.
         if (!nextTry.containsKey(game.key)) attempts.remove(game.key)
         prefs.markUsed(game.key)
+        // Every way of starting a game (Play, Continue, Surprise me, a retry) moves it to the front of Home.
+        nav.lastUsed = nav.lastUsed + (game.key to System.currentTimeMillis())
         val platform = library.platforms[game.platform]
         lifecycleScope.launch {
             // Each step is timed, so a slow start can be pinned down (shown in Settings → Games → Last launch).

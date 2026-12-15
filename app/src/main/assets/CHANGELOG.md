@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.84.3
+- Fixed: starting a game with Continue (or Surprise me, or a retry after a failed start) didn't move it to the front of Home until Lumen restarted. Every way of starting a game now puts it first right away.
+
 ## v3.84.2
 - Fixed: a screenshot could stay blank in Captures (and behind its game on Home) if Lumen first looked at it while it was still being saved, or if it was saved with root permissions Lumen couldn't read. Lumen now tries again and reads it with root if needed.
 
