@@ -430,6 +430,20 @@ class NavTest {
         assertEquals(nav.gameActions(b).indexOf(GameAction.Lists), nav.menuIndex)
     }
 
+    @Test fun searchFindsYourLists() {
+        val a = g("Mario Kart", "n64"); val b = g("Bomberman", "snes")
+        nav.games = listOf(a, b)
+        nav.lists = mapOf("Couch co-op" to setOf(a.key, b.key), "Gone" to setOf("game:/missing"))
+        nav.keyboard.reset("couch")
+        val hit = nav.searchResults().first()
+        assertEquals(io.github.emotionalleaves.lumen.ui.SearchHit.MyList("Couch co-op", 2), hit)
+        nav.keyboard.reset("gone")
+        assertFalse(nav.searchResults().any { it is io.github.emotionalleaves.lumen.ui.SearchHit.MyList })
+        // On Home, a game in a list gets a hub card that opens the list on that game.
+        val cards = nav.hubCards(io.github.emotionalleaves.lumen.ui.HomeItem.GameTile(b))
+        assertTrue("Couch co-op list" in cards)
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)

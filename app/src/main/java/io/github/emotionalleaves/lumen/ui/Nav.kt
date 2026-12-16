@@ -136,6 +136,8 @@ sealed interface SearchHit {
     data class Setting(val row: SettingRow, val cat: SettingsCat, val label: String, val detail: String) : SearchHit
     data class System(val platform: String, val name: String, val count: Int) : SearchHit
     data class Series(val name: String, val count: Int) : SearchHit
+    /** One of your own lists. */
+    data class MyList(val name: String, val count: Int) : SearchHit
     data class Action(val card: QuickCard) : SearchHit
     /** "Surprise me": jump to a random game you haven't played lately. */
     data object Surprise : SearchHit
@@ -781,7 +783,7 @@ class Nav(private val fx: Effects) {
     private var lastGameMatches: Triple<String, List<Game>, List<Game>>? = null
 
     fun searchResults(): List<SearchHit> {
-        val key = listOf(keyboard.text, visibleGames(), apps, hidden, lastUsed, settings, nowPlaying, update, rootAvailable, platformNames, isDefaultHome, fileAccess, finished)
+        val key = listOf(keyboard.text, visibleGames(), apps, hidden, lastUsed, settings, nowPlaying, update, rootAvailable, platformNames, isDefaultHome, fileAccess, finished, lists)
         searchCache?.let { (k, v) -> if (k.size == key.size && k.indices.all { k[it] === key[it] || (it == 0 && k[0] == key[0]) }) return v }
         return computeSearch().also { searchCache = key to it }
     }
@@ -813,6 +815,8 @@ class Nav(private val fx: Effects) {
         visibleGames().groupBy { seriesOf(it) }.forEach { (s, gs) ->
             if (s != null && gs.size >= 2) add(SearchMatch.score(q, s, "series games collection"), SearchHit.Series(s, gs.size), 26)
         }
+        // Your own lists rank just above series: you named them, so typing the name means you want that list.
+        listNames().forEach { n -> listSize(n).takeIf { it > 0 }?.let { c -> add(SearchMatch.score(q, n, "list my lists shelf"), SearchHit.MyList(n, c), 27) } }
         SettingsCat.entries.forEach { cat ->
             cat.rows.filter { it != SettingRow.Handheld || handheldSettings }.forEach { row ->
                 val (label, _, detail) = runCatching { describe(this, row) }.getOrDefault(Triple(row.name, "", ""))
@@ -830,6 +834,7 @@ class Nav(private val fx: Effects) {
             is SearchHit.Lib -> activateLib(h.item)
             is SearchHit.System -> { fx.sound(Sfx.Select); openLibrary(LibTab.Games(h.platform, h.name)) }
             is SearchHit.Series -> openLibrary(LibTab.Series(h.name))
+            is SearchHit.MyList -> { fx.sound(Sfx.Select); openLibrary(LibTab.MyList(h.name)) }
             is SearchHit.Setting -> {
                 fx.sound(Sfx.Select)
                 openScreen(Screen.Settings)
@@ -1104,7 +1109,7 @@ class Nav(private val fx: Effects) {
     /** The cards under Play: quick ways into things about the focused game or app. */
     fun hubCards(item: HomeItem?): List<String> = when (item) {
         is HomeItem.GameTile -> (if (rootAvailable && item.game.key in saveStates) listOf("Continue") else emptyList()) +
-            listOfNotNull(seriesCard(item.game), systemCard(item.game), "Surprise me", "Emulator", "Play time")
+            listOfNotNull(seriesCard(item.game), listCard(item.game), systemCard(item.game), "Surprise me", "Emulator", "Play time")
         is HomeItem.AppTile -> buildList { add("App info"); if (rootAvailable) add("Performance"); add(if (isOnHome(item.app)) "Remove from Home" else "Add to Home") }
         else -> emptyList()
     }
@@ -1132,6 +1137,9 @@ class Nav(private val fx: Effects) {
     /** How many of your games a list holds (games since removed from the device aren't counted). */
     fun listSize(name: String): Int = lists[name].orEmpty().let { keys -> visibleGames().count { it.key in keys } }
 
+    /** The hub card for the first of your lists the game is in ("Couch co-op list"), or null. */
+    fun listCard(g: Game): String? = listsOf(g).firstOrNull()?.let { "$it list" }
+
     fun seriesCard(g: Game): String? = seriesOf(g)?.takeIf { s -> seriesGames(s).size > 1 }?.let { "All $it games" }
 
     private fun activateHub(item: HomeItem?, i: Int) {
@@ -1142,6 +1150,7 @@ class Nav(private val fx: Effects) {
                 "Play time" -> openScreen(Screen.Profile)
                 "Surprise me" -> surprise()
                 "Missing ${systemName(item.game)} games" -> { fx.sound(Sfx.Select); fx.findMissing(item.game.platform, systemName(item.game)) }
+                listCard(item.game) -> listsOf(item.game).firstOrNull()?.let { n -> fx.sound(Sfx.Select); openLibrary(LibTab.MyList(n)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == item.game.key }.coerceAtLeast(0) }
                 seriesCard(item.game) -> seriesOf(item.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == item.game.key }.coerceAtLeast(0) }
                 else -> openLibrary(LibTab.Games(item.game.platform, systemName(item.game)))
             }

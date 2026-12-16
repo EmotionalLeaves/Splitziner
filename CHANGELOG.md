@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.97.0
+- Search finds your lists: type "couch" to jump to Couch co-op.
+- On Home, a game that's in one of your lists gets a card under Play that opens the list on that game.
+
 ## v3.96.1
 - Lists panel: each list shows how many games it holds, without the left/right arrows that suggested it could be changed sideways.
 - Search finds a renamed game by its old file name too ("v211" still finds Pokemon Unbound).

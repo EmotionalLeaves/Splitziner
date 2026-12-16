@@ -363,6 +363,18 @@ class ScreensTest {
         Thread.sleep(700)
         log("search: $resultCount results, focus at ${act.nav.searchIndex}")
         shot("16c-search-scrolled")
+        // Your own list as a search result.
+        var listHit = false
+        inst.runOnMainSync {
+            act.nav.lists = mapOf("Couch co-op" to act.nav.games.take(2).map { it.key }.toSet())
+            act.nav.searchInResults = false; act.nav.keyboard.reset("couch")
+            listHit = act.nav.searchResults().firstOrNull() is io.github.emotionalleaves.lumen.ui.SearchHit.MyList
+        }
+        Thread.sleep(600)
+        log("search list hit: $listHit")
+        assertTrue(listHit)
+        shot("16d-search-list")
+        inst.runOnMainSync { act.nav.lists = emptyMap(); act.nav.keyboard.reset("s") }
         inst.runOnMainSync { act.nav.searchInResults = false } // back on the keyboard, where Back leaves Search
         key(KeyEvent.KEYCODE_BACK)
         key(KeyEvent.KEYCODE_DPAD_UP)
