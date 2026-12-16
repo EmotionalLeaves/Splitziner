@@ -384,6 +384,17 @@ class NavTest {
         assertNull(nav.games.first { it.key == hack.key }.fileTitle)
     }
 
+    @Test fun aRenamedGameIsFoundByEitherName() {
+        val hack = g("unbound v211", "gba"); val other = g("Golden Sun", "gba")
+        nav.games = listOf(hack, other)
+        nav.names = mapOf(hack.key to "Pokemon Unbound")
+        fun found(q: String): List<String> { nav.keyboard.reset(q); return nav.searchResults().filterIsInstance<io.github.emotionalleaves.lumen.ui.SearchHit.Lib>().mapNotNull { (it.item as? io.github.emotionalleaves.lumen.ui.LibItem.G)?.game?.title } }
+        assertTrue("Pokemon Unbound" in found("unbound"))
+        assertTrue("Pokemon Unbound" in found("pokemon unb"))
+        assertTrue("Pokemon Unbound" in found("v211"))
+        assertFalse("Pokemon Unbound" in found("golden"))
+    }
+
     @Test fun namesLoadedAfterTheScanStillApply() {
         val hack = g("unbound v211", "gba")
         nav.games = listOf(hack)

@@ -770,7 +770,8 @@ class Nav(private val fx: Effects) {
     private fun prepared(g: Game): SearchMatch.Prepared {
         val list = visibleGames(); val names = platformNames
         val cache = preparedGames?.takeIf { it.first === list && it.second === names }?.third
-            ?: list.associate { it.key to SearchMatch.Prepared(it.title, systemName(it)) }.also { preparedGames = Triple(list, names, it) }
+            // A renamed game is still found by the file's own name.
+            ?: list.associate { it.key to SearchMatch.Prepared(it.title, listOfNotNull(systemName(it), it.fileTitle).joinToString(" ")) }.also { preparedGames = Triple(list, names, it) }
         return cache[g.key] ?: SearchMatch.Prepared(g.title, systemName(g))
     }
 
@@ -1127,6 +1128,9 @@ class Nav(private val fx: Effects) {
 
     /** The lists a game is in, A to Z. */
     fun listsOf(g: Game): List<String> = listNames().filter { g.key in lists[it].orEmpty() }
+
+    /** How many of your games a list holds (games since removed from the device aren't counted). */
+    fun listSize(name: String): Int = lists[name].orEmpty().let { keys -> visibleGames().count { it.key in keys } }
 
     fun seriesCard(g: Game): String? = seriesOf(g)?.takeIf { s -> seriesGames(s).size > 1 }?.let { "All $it games" }
 

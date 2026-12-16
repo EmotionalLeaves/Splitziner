@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.96.1
+- Lists panel: each list shows how many games it holds, without the left/right arrows that suggested it could be changed sideways.
+- Search finds a renamed game by its old file name too ("v211" still finds Pokemon Unbound).
+
 ## v3.96.0
 - Make your own lists of games, like "Couch co-op" or "Comfort games": game menu → Add to a list. Each list becomes a Library tab, mixing any systems, and can be sorted like the rest.
 - Put a game in or take it out of a list from the same panel; a list with no games left goes away by itself.

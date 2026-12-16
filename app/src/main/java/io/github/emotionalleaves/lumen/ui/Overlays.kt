@@ -295,7 +295,7 @@ fun LumenApp(nav: Nav) {
                 Column(Modifier.heightIn(max = dims.h * 0.6f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     nav.listNames().forEachIndexed { i, n ->
                         val inIt = o.game.key in nav.lists[n].orEmpty()
-                        MenuRow(if (inIt) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, n, nav.menuIndex == i, dims, value = "${nav.lists[n].orEmpty().size}") { nav.menuIndex = i; nav.tap(Pad.Confirm) }
+                        MenuRow(if (inIt) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, n, nav.menuIndex == i, dims, sub = nav.listSize(n).let { c -> if (c == 1) "1 game" else "$c games" }) { nav.menuIndex = i; nav.tap(Pad.Confirm) }
                     }
                     MenuRow(Icons.Rounded.Add, "New list", nav.menuIndex == nav.listNames().size, dims) { nav.menuIndex = nav.listNames().size; nav.tap(Pad.Confirm) }
                 }
