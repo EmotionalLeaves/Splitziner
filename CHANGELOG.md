@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v4.0.1
+- Your 2026: the "added" tile no longer cuts off, and the note under it fits on one line.
+
 ## v4.0.0
 - Lumen 4 is about making it yours. The highlights since 3.94:
 - Your own lists (game menu → Add to a list): each is a Library tab, in Search and on Home; X in the panel renames, merges or deletes.

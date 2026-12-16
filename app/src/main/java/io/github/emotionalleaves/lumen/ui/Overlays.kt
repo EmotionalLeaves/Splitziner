@@ -190,7 +190,7 @@ fun LumenApp(nav: Nav) {
                     if (r.daysPlayed == 0 && r.ms == 0L && r.finished == 0) Text("Nothing yet this year. Play something and it starts here.", color = InkSoft, fontSize = dims.sp(0.032f))
                     else {
                         Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
-                            listOf("${r.daysPlayed}" to "days played", "${r.bestStreak}" to "best streak", "${r.finished}" to "finished", "${r.added}" to "games added").forEach { (v, l) ->
+                            listOf("${r.daysPlayed}" to "days played", "${r.bestStreak}" to "best streak", "${r.finished}" to "finished", "${r.added}" to "added").forEach { (v, l) ->
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(dims.corner)).background(Glass).padding(dims.gap * 0.7f)) {
                                     Text(v, color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
                                     Text(l, color = InkSoft, fontSize = dims.sp(0.026f), maxLines = 1)
@@ -206,7 +206,7 @@ fun LumenApp(nav: Nav) {
                     }
                 }
                 Spacer(Modifier.height(dims.gap * 0.5f))
-                Text("Hours count from mid-December 2026, when Lumen started keeping them by month  ·  any button closes", color = InkFaint, fontSize = dims.sp(0.024f))
+                Text("Hours are counted from mid-December 2026  ·  any button closes", color = InkFaint, fontSize = dims.sp(0.024f))
             }
             is Overlay.Milestones -> CenterPanel(dims) {
                 Text("Milestones", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
