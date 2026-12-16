@@ -311,7 +311,9 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_B)
         key(KeyEvent.KEYCODE_DPAD_DOWN, 6)
         shot("11c-settings-middle")
-        key(KeyEvent.KEYCODE_DPAD_DOWN, 8)
+        key(KeyEvent.KEYCODE_DPAD_DOWN)
+        shot("11e-settings-storage")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         shot("12-settings-end")
         key(KeyEvent.KEYCODE_BUTTON_B)
 

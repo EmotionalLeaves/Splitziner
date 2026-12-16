@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity(), Effects {
 
         loadSaved()
         restoreDataIfFresh()
+        lifecycleScope.launch { nav.dataSavedAt = withContext(Dispatchers.IO) { runCatching { java.io.File(io.github.emotionalleaves.lumen.data.LumenData.PATH).lastModified() }.getOrDefault(0L) } }
         // The popularity table for the "Most popular" sort ships in the app (works offline).
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { assets.open("popularity.dat").use { io.github.emotionalleaves.lumen.games.Popularity.load(it) } }
@@ -279,15 +280,25 @@ class MainActivity : ComponentActivity(), Effects {
      * Writes the copy of Lumen's data to shared storage. Never on a fresh install (it would overwrite
      * the very file a reinstall restores from).
      */
-    private fun writeDataFile() {
+    private fun writeDataFile(): Boolean {
         val all = prefs.all()
-        if (!io.github.emotionalleaves.lumen.data.LumenData.hasHistory(all)) return
+        if (!io.github.emotionalleaves.lumen.data.LumenData.hasHistory(all)) return false
         val text = io.github.emotionalleaves.lumen.data.LumenData.export(all, System.currentTimeMillis())
         val f = java.io.File(io.github.emotionalleaves.lumen.data.LumenData.PATH)
         val ok = runCatching { f.parentFile?.mkdirs(); java.io.File(f.path + ".tmp").apply { writeText(text) }.renameTo(f) }.getOrDefault(false)
         if (!ok && Root.available()) {
             val tmp = java.io.File(cacheDir, "lumen-data.json").apply { writeText(text) }
             Root.run("mkdir -p '${f.parent}' && cp '${tmp.path}' '${f.path}' && chmod 666 '${f.path}'", 20)
+        }
+        val now = System.currentTimeMillis()
+        runOnUiThread { nav.dataSavedAt = now }
+        return true
+    }
+
+    override fun saveLumenData() {
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { writeDataFile() }.getOrDefault(false) }
+            nav.toast = if (ok) "Saved to Lumen/lumen-data.json" else "Nothing to save yet: play something first"
         }
     }
 

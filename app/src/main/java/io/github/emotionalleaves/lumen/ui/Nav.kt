@@ -43,7 +43,7 @@ enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Screen("Screen", listOf(SettingRow.Brightness, SettingRow.LcdFilters, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
     Power("Power and performance", listOf(SettingRow.Battery, SettingRow.ChargeLimit, SettingRow.GameBoost, SettingRow.Quiet, SettingRow.HomePerf)),
-    Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.Cleanup)),
+    Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.LumenData, SettingRow.Cleanup)),
     System("System", listOf(SettingRow.WhatsNew, SettingRow.Updates, SettingRow.RootAccess, SettingRow.Handheld, SettingRow.AndroidSettings, SettingRow.About)),
 }
 
@@ -254,7 +254,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { EmuButtons, HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, LcdFilters, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { LumenData, EmuButtons, HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, LcdFilters, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -336,6 +336,8 @@ interface Effects {
     fun namesChanged(names: Map<String, String>) {}
     /** Saves your lists of games. */
     fun listsChanged(lists: Map<String, Set<String>>) {}
+    /** Writes the copy of Lumen's data on shared storage now. */
+    fun saveLumenData() {}
     fun finishedChanged(keys: Set<String>) {}
     fun finishedAtChanged(at: Map<String, Long>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
@@ -457,6 +459,8 @@ class Nav(private val fx: Effects) {
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Your own note on a game, by game key: where you left off, a code, what to do next. */
     var notes by mutableStateOf<Map<String, String>>(emptyMap())
+    /** When the copy of Lumen's data on shared storage was last written (0 = not yet). */
+    var dataSavedAt by mutableStateOf(0L)
     /** Your own lists of games, by name. */
     var lists by mutableStateOf<Map<String, Set<String>>>(emptyMap())
     /** Games you've beaten or are done with (you mark them in the game menu). */
@@ -766,7 +770,7 @@ class Nav(private val fx: Effects) {
         SettingRow.LastLaunch to "report log crash error why", SettingRow.Updates to "update version new",
         SettingRow.Games to "rescan find roms scan", SettingRow.AddFolder to "roms folder sd card", SettingRow.BoxArt to "covers pictures images", SettingRow.LcdFilters to "shader filter lcd grid game boy gba screen", SettingRow.ArtNow to "download pictures covers art predownload offline",
         SettingRow.GameMenu to "l3 r3 in game menu save state", SettingRow.Capture to "screenshot record video",
-        SettingRow.Cleanup to "storage space uninstall apps", SettingRow.AutoBackup to "saves backup",
+        SettingRow.Cleanup to "storage space uninstall apps", SettingRow.LumenData to "backup reinstall restore play time notes lists data export", SettingRow.AutoBackup to "saves backup",
     )
 
     private val actionWords = mapOf(
@@ -1437,6 +1441,7 @@ class Nav(private val fx: Effects) {
             }
             SettingRow.Updates -> { if (pressed) { fx.sound(Sfx.Select); toast = "Checking for updates…"; fx.checkUpdates() }; null }
             SettingRow.Test -> { if (pressed) openScreen(Screen.ControllerTest); null }
+            SettingRow.LumenData -> { if (pressed) { fx.sound(Sfx.Select); fx.saveLumenData() }; null }
             SettingRow.EmuButtons -> { if (pressed) openOverlay(Overlay.EmuButtons(emulatorButtonRows())); null }
             SettingRow.About -> null
         }

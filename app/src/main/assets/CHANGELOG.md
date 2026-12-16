@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.98.1
+- Settings → Storage → Your Lumen data shows when the copy of your play time, notes, lists and settings was last saved. Press it to save right now (handy before reinstalling).
+
 ## v3.98.0
 - Lumen now keeps a copy of its own data (play time, favorites, notes, lists, renamed games, finished games and settings) in Lumen/lumen-data.json on your storage, updated whenever you leave Lumen.
 - If Lumen is ever reinstalled or wiped, it finds that file on first start and puts everything back ("Welcome back").

@@ -103,6 +103,8 @@ class FakeFx : Effects {
     var savedFinished: Set<String>? = null
     override fun finishedChanged(keys: Set<String>) { savedFinished = keys }
     override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
+    var dataSaves = 0
+    override fun saveLumenData() { dataSaves++ }
     var savedLists: Map<String, Set<String>>? = null
     override fun listsChanged(lists: Map<String, Set<String>>) { savedLists = lists }
     var savedNames: Map<String, String>? = null
@@ -467,6 +469,16 @@ class NavTest {
         assertTrue(nav.lists.isEmpty())
         assertEquals(2, nav.games.size)
         assertEquals(mapOf("A" to setOf("k")), io.github.emotionalleaves.lumen.ui.renameList(mapOf("A" to setOf("k")), "missing", "B"))
+    }
+
+    @Test fun lumenDataRowIsFoundAndSaves() {
+        nav.games = listOf(g("Golden Sun", "gba"))
+        nav.keyboard.reset("play time notes")
+        val hit = nav.searchResults().filterIsInstance<io.github.emotionalleaves.lumen.ui.SearchHit.Setting>().firstOrNull { it.row == io.github.emotionalleaves.lumen.ui.SettingRow.LumenData }
+        assertTrue(hit != null)
+        assertEquals("Your Lumen data", hit!!.label)
+        nav.changeSetting(io.github.emotionalleaves.lumen.ui.SettingRow.LumenData, 0, pressed = true)
+        assertEquals(1, fx.dataSaves)
     }
 
     @Test fun anEmptiedListGoesAway() {
