@@ -481,6 +481,17 @@ class NavTest {
         assertEquals(1, fx.dataSaves)
     }
 
+    @Test fun playTimeAddsUpBySystem() {
+        val a = g("Golden Sun", "gba"); val b = g("Metroid Fusion", "gba"); val c = g("Chrono Trigger", "snes"); val d = g("Tetris", "gb")
+        nav.games = listOf(a, b, c, d)
+        nav.playTime = mapOf(a.key to 3_600_000L, b.key to 1_800_000L, c.key to 2_000_000L, d.key to 30_000L, "game:/gone.gba" to 9_000_000L)
+        val st = nav.systemTime()
+        assertEquals(2, st.size) // Game Boy's 30 seconds don't count, nor a game that's gone
+        assertEquals(5_400_000L, st[0].second)
+        assertEquals(nav.systemName(a), st[0].first)
+        assertEquals(nav.systemName(c), st[1].first)
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)

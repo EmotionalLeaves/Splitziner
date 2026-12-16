@@ -196,6 +196,9 @@ class ScreensTest {
             act.nav.playDays = (0L..2L).map { java.time.LocalDate.now().minusDays(it) }.toSet()
             val today = java.time.LocalDate.now(); val k = act.nav.games.first().key
             act.nav.playLog = mapOf("$today|$k" to 2 * 3600_000L, "${today.minusDays(2)}|game:/x" to 3600_000L + 20 * 60_000L, "${today.minusDays(9)}|$k" to 3600_000L)
+            // Time on two systems, for the line of time by system.
+            val gs = act.nav.games.distinctBy { it.platform }.take(2)
+            act.nav.playTime = act.nav.playTime + gs.mapIndexed { i, g -> g.key to (5 - i * 3) * 3600_000L }
             act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Profile
         }
         Thread.sleep(800)

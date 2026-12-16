@@ -300,6 +300,11 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
                     Text(it, color = InkSoft, fontSize = dims.sp(0.032f))
                     Spacer(Modifier.height(dims.gap * 0.4f))
                 }
+                // Where your time goes, by system ("GBA 12 h · SNES 3 h"), once more than one system has some.
+                nav.systemTime().takeIf { it.size >= 2 }?.let { st ->
+                    Text(st.joinToString("  ·  ") { (s, ms) -> "$s ${hours(ms)}" }, color = InkFaint, fontSize = dims.sp(0.03f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(dims.gap * 0.4f))
+                }
                 WeekChart(nav, dims)
                 Spacer(Modifier.height(dims.gap * 0.8f))
                 Text(if (weekTop.isNotEmpty()) "Most played this week" else "Most played", color = InkSoft, fontSize = dims.sp(0.036f))

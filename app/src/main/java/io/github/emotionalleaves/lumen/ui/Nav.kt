@@ -873,6 +873,11 @@ class Nav(private val fx: Effects) {
 
     fun totalPlayTime() = playTime.values.sum()
 
+    /** Your most played systems by total time, most first (only games still here, at least a minute each). */
+    fun systemTime(limit: Int = 4): List<Pair<String, Long>> =
+        visibleGames().groupBy { systemName(it) }.mapValues { (_, gs) -> gs.sumOf { playTime[it.key] ?: 0L } }
+            .filterValues { it >= 60_000L }.entries.sortedByDescending { it.value }.take(limit).map { it.key to it.value }
+
     fun quickCards(): List<QuickCard> = buildList {
         if (nowPlaying != null) { add(QuickCard.Resume); add(QuickCard.GameSettings); if (rootAvailable && nowPlayingRetroArch) add(QuickCard.SaveAndClose); if (rootAvailable) add(QuickCard.CloseGame) }
         // While the sleep timer runs, a card shows the time left; pressing it turns the timer off.

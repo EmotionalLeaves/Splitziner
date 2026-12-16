@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.0
+- Profile shows where your time goes, system by system ("GBA 12 h · SNES 3 h"), once you've played on more than one.
+- Settings → Storage → Your Lumen data: shorter description.
+
 ## v3.98.1
 - Settings → Storage → Your Lumen data shows when the copy of your play time, notes, lists and settings was last saved. Press it to save right now (handy before reinstalling).
 
