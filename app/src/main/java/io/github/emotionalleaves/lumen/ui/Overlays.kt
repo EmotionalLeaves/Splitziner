@@ -647,6 +647,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 GameAction.Finished -> MenuRow(Icons.Rounded.EmojiEvents, if (game.key in nav.finished) "Not finished yet" else "Mark as finished", f, dims, sub = if (game.key in nav.finished) "Takes it off your Finished shelf" else "Beat it? Put it on your Finished shelf", onClick = click)
                 GameAction.Captures -> nav.capturesOf(game).size.let { n -> MenuRow(Icons.Rounded.PhotoLibrary, "Screenshots and clips", f, dims, sub = "$n from this game", onClick = click) }
                 GameAction.Info -> MenuRow(Icons.Rounded.Info, "Game info", f, dims, sub = "File, folder, size and play history", onClick = click)
+                GameAction.ForgetRecent -> MenuRow(Icons.Rounded.History, "Take off Recent", f, dims, sub = "Out of your recently played; play time and notes stay", onClick = click)
                 GameAction.Hide -> MenuRow(Icons.Rounded.VisibilityOff, "Hide this game", f, dims, onClick = click)
                 GameAction.Delete -> MenuRow(Icons.Rounded.Delete, "Delete game", f, dims, onClick = click)
             }

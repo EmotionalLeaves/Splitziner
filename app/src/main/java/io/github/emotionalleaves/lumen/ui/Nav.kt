@@ -248,7 +248,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Lists, Info, Missing, Note, Rename, Finished, Captures, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Lists, Info, Missing, Note, Rename, Finished, Captures, ForgetRecent, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), SaveAndClose("Save and close"), CloseGame("Close game"), SleepTimer("Sleep timer"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -340,6 +340,8 @@ interface Effects {
     fun listsChanged(lists: Map<String, Set<String>>) {}
     /** Writes the copy of Lumen's data on shared storage now. */
     fun saveLumenData() {}
+    /** Takes a game or app off the recently played list. */
+    fun forgetRecent(key: String) {}
     fun finishedChanged(keys: Set<String>) {}
     fun finishedAtChanged(at: Map<String, Long>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
@@ -983,6 +985,7 @@ class Nav(private val fx: Effects) {
         else if (it == GameAction.Version) game.versions.size > 1
         else if (it == GameAction.Series) seriesOf(game)?.let { s -> seriesGames(s).size > 1 } == true
         else if (it == GameAction.Captures) capturesOf(game).isNotEmpty()
+        else if (it == GameAction.ForgetRecent) game.key in lastUsed
         else it != GameAction.Delete || fileAccess
     }
 
@@ -1175,8 +1178,8 @@ class Nav(private val fx: Effects) {
     var noteThenResume = false
 
     /** Opens the note keyboard for a game (by key). False if the game isn't in the Library. */
-    fun writeNoteFor(key: String, thenResume: Boolean): Boolean {
-        val g = games.firstOrNull { it.key == key } ?: return false
+    fun writeNoteFor(key: String, thenResume: Boolean, fallback: Game? = null): Boolean {
+        val g = games.firstOrNull { it.key == key } ?: fallback?.takeIf { it.key == key } ?: return false
         noteThenResume = thenResume
         openOverlay(Overlay.Keys(KbPurpose.GameNote, game = g))
         return true
@@ -1741,6 +1744,12 @@ class Nav(private val fx: Effects) {
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
                         GameAction.Note -> openOverlay(Overlay.Keys(KbPurpose.GameNote, game = o.game))
                         GameAction.Rename -> openOverlay(Overlay.Keys(KbPurpose.GameName, game = o.game))
+                        GameAction.ForgetRecent -> {
+                            // Off the Recent row and tab (and out of Home's first spots); play time and notes stay.
+                            lastUsed = lastUsed - o.game.key; fx.forgetRecent(o.game.key); fx.sound(Sfx.Select)
+                            overlay = null; toast = "${o.game.title} is off your Recent games"
+                            clampFocus()
+                        }
                         GameAction.Lists -> openOverlay(if (lists.isEmpty()) Overlay.Keys(KbPurpose.ListName, game = o.game) else Overlay.Lists(o.game))
                         GameAction.Captures -> {
                             val name = io.github.emotionalleaves.lumen.root.Root.captureTitle(o.game.title).replace('-', ' ')

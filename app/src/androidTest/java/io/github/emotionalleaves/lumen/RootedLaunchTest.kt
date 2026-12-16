@@ -168,6 +168,23 @@ class RootedLaunchTest {
             assertTrue("Mark as finished from the in-game menu didn't save", game.key in done)
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B)
             Thread.sleep(800)
+            // Write a note from the game: Lumen's keyboard opens for that game, and Back goes straight back to the game.
+            ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Thread.sleep(2000)
+            repeat(13) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
+            Thread.sleep(400)
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
+            Thread.sleep(2500)
+            var noteKb = false
+            inst.runOnMainSync { noteKb = (act.nav.overlay as? io.github.emotionalleaves.lumen.ui.Overlay.Keys)?.purpose == io.github.emotionalleaves.lumen.ui.KbPurpose.GameNote }
+            shot("44b-rooted-note-keyboard")
+            log("note keyboard from the game: $noteKb toast=${act.nav.toast} top=${foreground()}")
+            assertTrue("Write a note didn't open Lumen's keyboard", noteKb)
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B)
+            var backInGame = false
+            for (i in 0 until 10) { Thread.sleep(500); if (foreground().contains(pkg)) { backInGame = true; break } }
+            log("back in the game after the note: $backInGame (${foreground()})")
+            assertTrue("Back from the note didn't return to the game", backInGame)
             // Screenshot from the in-game menu (row 12): the file is named after the game.
             ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             Thread.sleep(2000)

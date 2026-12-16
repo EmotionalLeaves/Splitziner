@@ -103,6 +103,8 @@ class FakeFx : Effects {
     var savedFinished: Set<String>? = null
     override fun finishedChanged(keys: Set<String>) { savedFinished = keys }
     override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
+    var forgotten = mutableListOf<String>()
+    override fun forgetRecent(key: String) { forgotten += key }
     var dataSaves = 0
     override fun saveLumenData() { dataSaves++ }
     var savedLists: Map<String, Set<String>>? = null
@@ -532,6 +534,18 @@ class NavTest {
         assertEquals(2, fx.resumed)
         nav.writeNoteFor(game.key, thenResume = false); nav.keyboard.reset("x"); keys(Pad.Menu)
         assertEquals(2, fx.resumed)
+    }
+
+    @Test fun aGameCanBeTakenOffRecent() {
+        val a = g("Golden Sun", "gba"); val b = g("Metroid Fusion", "gba")
+        nav.games = listOf(a, b)
+        assertFalse(GameAction.ForgetRecent in nav.gameActions(a))
+        nav.lastUsed = mapOf(a.key to 2L, b.key to 1L)
+        nav.overlay = Overlay.GameMenu(a); nav.menuIndex = nav.gameActions(a).indexOf(GameAction.ForgetRecent)
+        keys(Pad.Confirm)
+        assertEquals(mapOf(b.key to 1L), nav.lastUsed)
+        assertEquals(listOf(a.key), fx.forgotten)
+        assertNull(nav.overlay)
     }
 
     @Test fun anEmptiedListGoesAway() {

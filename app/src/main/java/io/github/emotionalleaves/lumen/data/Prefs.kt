@@ -90,6 +90,7 @@ class Prefs(context: Context) {
 
     fun lastUsed(): Map<String, Long> = readMap("lastUsed") { it.toString().toLongOrNull() ?: 0L }
     fun markUsed(key: String, at: Long = System.currentTimeMillis()) = writeMap("lastUsed", lastUsed() + (key to at))
+    fun forgetUsed(key: String) = writeMap("lastUsed", lastUsed() - key)
 
     fun pinned(): Set<String> = sp.getStringSet("pinned", emptySet())!!.toSet()
     fun setPinned(key: String, on: Boolean) =

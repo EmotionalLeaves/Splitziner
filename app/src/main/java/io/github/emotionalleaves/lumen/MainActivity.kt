@@ -209,7 +209,10 @@ class MainActivity : ComponentActivity(), Effects {
     private fun noteFromGame(intent: Intent?) {
         val key = intent?.getStringExtra(EXTRA_NOTE_FOR) ?: return
         intent.removeExtra(EXTRA_NOTE_FOR)
-        if (!nav.writeNoteFor(key, thenResume = true)) nav.toast = "Couldn't find that game in your Library"
+        // A game ES-DE or a folder outside the Library started is still known by what the in-game menu saw.
+        val path = key.removePrefix("game:")
+        val fallback = io.github.emotionalleaves.lumen.games.Game(path, NowPlaying.platform(this) ?: "", NowPlaying.title(this) ?: path.substringAfterLast('/'), null, path.substringAfterLast('/'), 0L)
+        if (!nav.writeNoteFor(key, thenResume = true, fallback = fallback)) nav.toast = "Couldn't find that game"
     }
 
     // ---- Home music: soft and looping while Lumen is in front, quiet whenever anything else is ----
@@ -553,6 +556,7 @@ class MainActivity : ComponentActivity(), Effects {
     override fun notesChanged(notes: Map<String, String>) = prefs.setNotes(notes)
     override fun namesChanged(names: Map<String, String>) = prefs.setNames(names)
     override fun listsChanged(lists: Map<String, Set<String>>) = prefs.setLists(lists)
+    override fun forgetRecent(key: String) = prefs.forgetUsed(key)
     override fun finishedChanged(keys: Set<String>) = prefs.setFinished(keys)
     override fun finishedAtChanged(at: Map<String, Long>) = prefs.setFinishedAt(at)
     override fun discChoiceChanged(choice: Map<String, Int>) = prefs.setDiscChoice(choice)

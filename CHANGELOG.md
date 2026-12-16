@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.5
+- Game menu → Take off Recent: removes a game from your recently played (the Recent tab and Home's first spots). Its play time and notes stay.
+- In-game Write a note also works for games started outside the Library (from ES-DE, for example).
+
 ## v3.99.4
 - In-game menu → Write a note: Lumen's keyboard opens for that game's note, and Done (or Back) takes you straight back into the game. Handy for "beat gym 3, go to Lilycove" before you stop.
 
