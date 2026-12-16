@@ -1171,6 +1171,17 @@ class Nav(private val fx: Effects) {
     fun listsOf(g: Game): List<String> = listNames().filter { g.key in lists[it].orEmpty() }
 
     /** How many of your games a list holds (games since removed from the device aren't counted). */
+    /** Set while a note was asked for from the in-game menu: finishing it goes straight back to the game. */
+    var noteThenResume = false
+
+    /** Opens the note keyboard for a game (by key). False if the game isn't in the Library. */
+    fun writeNoteFor(key: String, thenResume: Boolean): Boolean {
+        val g = games.firstOrNull { it.key == key } ?: return false
+        noteThenResume = thenResume
+        openOverlay(Overlay.Keys(KbPurpose.GameNote, game = g))
+        return true
+    }
+
     fun listSize(name: String): Int = lists[name].orEmpty().let { keys -> visibleGames().count { it.key in keys } }
 
     /** The hub card for the first of your lists the game is in ("Couch co-op list"), or null. */
@@ -1508,6 +1519,7 @@ class Nav(private val fx: Effects) {
                 else -> null
             }
             if (o is Overlay.Lists) menuIndex = gameActions(o.game).indexOf(GameAction.Lists).coerceAtLeast(0)
+            if (o is Overlay.Keys && o.purpose == KbPurpose.GameNote && noteThenResume) { noteThenResume = false; fx.resumeLast() }
             if (o is Overlay.GameInfo) menuIndex = gameActions(o.game).indexOf(GameAction.Info).coerceAtLeast(0)
             return
         }
@@ -1652,6 +1664,7 @@ class Nav(private val fx: Effects) {
                             notes = if (text.isEmpty()) notes - g.key else notes + (g.key to text)
                             fx.notesChanged(notes)
                             toast = if (text.isEmpty()) "Note removed" else "Note saved. It shows on Home when you pick this game."
+                            if (noteThenResume) { noteThenResume = false; toast = if (text.isEmpty()) "Note removed" else "Note saved"; fx.resumeLast() }
                         }
                         KbPurpose.ListName -> o.game?.let { g ->
                             val name = keyboard.text.trim().take(LIST_NAME_MAX)
@@ -1685,7 +1698,7 @@ class Nav(private val fx: Effects) {
                         }
                     }
                 }
-                Keyboard.Result.Cancel -> { overlay = null; fx.sound(Sfx.Back) }
+                Keyboard.Result.Cancel -> { overlay = null; fx.sound(Sfx.Back); if (o.purpose == KbPurpose.GameNote && noteThenResume) { noteThenResume = false; fx.resumeLast() } }
                 Keyboard.Result.Changed -> fx.sound(Sfx.Move)
                 else -> fx.sound(Sfx.Move)
             }

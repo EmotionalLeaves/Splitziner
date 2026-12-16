@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.4
+- In-game menu → Write a note: Lumen's keyboard opens for that game's note, and Done (or Back) takes you straight back into the game. Handy for "beat gym 3, go to Lilycove" before you stop.
+
 ## v3.99.3
 - New Library tab, Just added: games you've put on the device in the last month, newest first (games found on Lumen's first scan don't count).
 

@@ -152,6 +152,8 @@ enum class InGame(val label: String, val raOnly: Boolean = false, val rootOnly: 
     Volume("Volume"),
     Brightness("Brightness", rootOnly = true),
     Screenshot("Screenshot", rootOnly = true),
+    /** Jot down where you are ("beat gym 3, go to Lilycove") without leaving the game for long: Lumen's keyboard, then straight back. */
+    Note("Write a note"),
     /** Credits rolling? Mark it finished right here, the moment it happens. */
     Finished("Mark as finished"),
     /** Done for now: save your place, close the game, back to Lumen; Continue picks it up again. */
@@ -198,7 +200,7 @@ class GameMenuActivity : ComponentActivity() {
         gameKey = NowPlaying.gameKey(this); platform = NowPlaying.platform(this)
         stick = io.github.emotionalleaves.lumen.input.StickSetting.decode(gameKey?.let { Prefs(this).stickFor(it) })
         isFinished = gameKey?.let { it in Prefs(this).finished() } == true
-        items = InGame.entries.filter { (!it.raOnly || ra) && (!it.rootOnly || root) && (it != InGame.Finished || gameKey != null) }
+        items = InGame.entries.filter { (!it.raOnly || ra) && (!it.rootOnly || root) && (it != InGame.Finished || gameKey != null) && (it != InGame.Note || gameKey != null) }
             // Stick settings for games Lumen can tune them for: RetroArch and PPSSPP.
             .filter {
                 val pkg = NowPlaying.pkg(this) ?: ""
@@ -261,6 +263,7 @@ class GameMenuActivity : ComponentActivity() {
                             val value = when (item) {
                                 InGame.Perf -> perf.label
                                 InGame.Finished -> if (isFinished) "Finished ✓" else null
+                                InGame.Note -> if (gameNote != null) "Edit" else null
                                 InGame.Controls -> if (showControls) "Hide" else "Show"
                                 InGame.StickSensitivity -> io.github.emotionalleaves.lumen.input.Stick.label(stick.sensitivity, io.github.emotionalleaves.lumen.input.Stick.auto(platform).first)
                                 InGame.StickDeadZone -> io.github.emotionalleaves.lumen.input.Stick.label(stick.deadZone, io.github.emotionalleaves.lumen.input.Stick.auto(platform).second)
@@ -275,7 +278,7 @@ class GameMenuActivity : ComponentActivity() {
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.label, color = if (f) Night else Ink, fontSize = dims.sp(0.038f), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                                    if (value != null) Text(if (f && item != InGame.Finished && item != InGame.Controls) "‹  $value  ›" else value, color = if (f) Night else InkSoft, fontSize = dims.sp(0.034f))
+                                    if (value != null) Text(if (f && item != InGame.Finished && item != InGame.Controls && item != InGame.Note) "‹  $value  ›" else value, color = if (f) Night else InkSoft, fontSize = dims.sp(0.034f))
                                 }
                                 val level = when (item) { InGame.Volume -> volume; InGame.Brightness -> brightness; else -> null }
                                 if (level != null) {
@@ -401,6 +404,11 @@ class GameMenuActivity : ComponentActivity() {
                 goHome()
             }
             InGame.Home -> goHome()
+            InGame.Note -> gameKey?.let { key ->
+                // Lumen's own keyboard (made for the pad), which goes back to the game when you're done.
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra(MainActivity.EXTRA_NOTE_FOR, key))
+                finish()
+            }
             InGame.Controls -> showControls = !showControls
             InGame.Finished -> gameKey?.let { key ->
                 val prefs = Prefs(this)

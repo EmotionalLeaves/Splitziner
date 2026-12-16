@@ -157,10 +157,10 @@ class RootedLaunchTest {
             // and "Mark as finished" must be there and work.
             ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             Thread.sleep(2000)
-            repeat(13) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
+            repeat(14) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
             Thread.sleep(600)
             shot("43-rooted-menu-lower")
-            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A) // row 13 (from 0): Resume, 6 RetroArch rows, Performance, 2 stick rows, Volume, Brightness, Screenshot, then this
+            inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A) // row 14 (from 0): Resume, 6 RetroArch rows, Performance, 2 stick rows, Volume, Brightness, Screenshot, Write a note, then this
             Thread.sleep(800)
             shot("44-rooted-menu-finished")
             val done = io.github.emotionalleaves.lumen.data.Prefs(ctx).finished()
@@ -201,14 +201,14 @@ class RootedLaunchTest {
             inst.runOnMainSync { playedAt = act.nav.lastUsed[game.key] ?: 0L }
             log("home capture background loaded: $thumb, captures of game: ${act.nav.capturesOf(game).size}, marked played ${(System.currentTimeMillis() - playedAt) / 1000}s ago")
             assertTrue("starting the game didn't mark it as just played", System.currentTimeMillis() - playedAt < 10 * 60_000)
-            // "Save and close" (row 14) over the running game: a fresh save state, then RetroArch is gone.
+            // "Save and close" (row 15) over the running game: a fresh save state, then RetroArch is gone.
             ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
             Thread.sleep(3000)
             val statesBefore = Root.run("for f in /data/media/0/RetroArch/states/*/*.state* /data/media/0/Android/data/$pkg/files/states/*/*.state*; do [ -f \"${'$'}f\" ] && stat -c '%Y %n' \"${'$'}f\"; done; true").out
             NowPlaying.set(ctx, game.title, pkg, true, game.key, game.platform)
             ctx.startActivity(Intent(ctx, GameMenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             Thread.sleep(2000)
-            repeat(14) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
+            repeat(15) { inst.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); Thread.sleep(150) }
             shot("46-rooted-save-and-close")
             inst.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
             var gone = false

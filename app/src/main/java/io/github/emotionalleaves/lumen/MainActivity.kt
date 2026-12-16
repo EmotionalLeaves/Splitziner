@@ -202,6 +202,14 @@ class MainActivity : ComponentActivity(), Effects {
         super.onNewIntent(intent)
         // Pressing Home (or the return-home combo) while Lumen is up goes back to the start of the row.
         if (intent.hasCategory(Intent.CATEGORY_HOME)) nav.goHome()
+        noteFromGame(intent)
+    }
+
+    /** From the in-game menu's "Write a note": open the note keyboard for that game; Done goes back to the game. */
+    private fun noteFromGame(intent: Intent?) {
+        val key = intent?.getStringExtra(EXTRA_NOTE_FOR) ?: return
+        intent.removeExtra(EXTRA_NOTE_FOR)
+        if (!nav.writeNoteFor(key, thenResume = true)) nav.toast = "Couldn't find that game in your Library"
     }
 
     // ---- Home music: soft and looping while Lumen is in front, quiet whenever anything else is ----
@@ -1773,6 +1781,7 @@ class MainActivity : ComponentActivity(), Effects {
     override fun appPerfChanged(app: AppEntry, mode: PerfMode) = prefs.setPerf(app.key, mode)
 
     companion object {
+        const val EXTRA_NOTE_FOR = "io.github.emotionalleaves.lumen.NOTE_FOR"
         private val DPAD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
     }
 }

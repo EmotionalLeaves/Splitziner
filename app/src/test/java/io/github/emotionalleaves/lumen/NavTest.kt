@@ -518,6 +518,22 @@ class NavTest {
         assertEquals(listOf(new2, new1), nav.libraryItems().map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
     }
 
+    @Test fun aNoteFromTheGameGoesBackToTheGame() {
+        val game = g("Pokemon Emerald", "gba")
+        nav.games = listOf(game)
+        assertFalse(nav.writeNoteFor("game:/nope", thenResume = true))
+        assertTrue(nav.writeNoteFor(game.key, thenResume = true))
+        assertEquals(io.github.emotionalleaves.lumen.ui.KbPurpose.GameNote, (nav.overlay as Overlay.Keys).purpose)
+        nav.keyboard.reset("Lilycove next"); keys(Pad.Menu)
+        assertEquals("Lilycove next", nav.notes[game.key])
+        assertEquals(1, fx.resumed)
+        // Cancelling goes back too; a note written on Lumen's own screens doesn't.
+        nav.writeNoteFor(game.key, thenResume = true); keys(Pad.Back)
+        assertEquals(2, fx.resumed)
+        nav.writeNoteFor(game.key, thenResume = false); nav.keyboard.reset("x"); keys(Pad.Menu)
+        assertEquals(2, fx.resumed)
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)
