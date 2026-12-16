@@ -126,6 +126,8 @@ sealed interface LibTab {
     data class MyList(val name: String) : LibTab { override val label get() = name }
     /** Games you've played, most recent first: the quickest way back to something. */
     data object Recent : LibTab { override val label = "Recent" }
+    /** Games added in the last month (not the ones found on Lumen's first scan), newest first. */
+    data object Added : LibTab { override val label = "Just added" }
     data object Tools : LibTab { override val label = "Lumen apps" }
     data class Apps(val filter: LibFilter, override val label: String = filter.label) : LibTab
 }
@@ -379,6 +381,8 @@ interface Effects {
  */
 /** How long a newly found game keeps its "New" badge. */
 const val NEW_FOR_MS = 3L * 24 * 3600 * 1000
+/** How long a game stays on the "Just added" shelf: long enough to get round to it. */
+const val ADDED_FOR_MS = 30L * 24 * 3600 * 1000
 
 class Nav(private val fx: Effects) {
     var apps by mutableStateOf<List<AppEntry>>(emptyList())
@@ -686,7 +690,7 @@ class Nav(private val fx: Effects) {
 
     /** The Library's tabs; asked for on every frame, so rebuilt only when what they depend on changes. */
     fun libTabs(): List<LibTab> {
-        val key = listOf(visibleGames(), favorites, finished, lastUsed, apps, libTab as? LibTab.Series, platformNames, lists)
+        val key = listOf(visibleGames(), favorites, finished, lastUsed, apps, libTab as? LibTab.Series, platformNames, lists, firstSeen)
         libTabsCache?.let { (k, v) -> if (k.indices.all { k[it] === key[it] || (it == 5 && k[it] == key[it]) }) return v }
         return computeLibTabs().also { libTabsCache = key to it }
     }
@@ -699,7 +703,8 @@ class Nav(private val fx: Effects) {
         val fav = (if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()) +
             (if (vg.any { it.key in finished }) listOf(LibTab.Finished) else emptyList()) +
             lists.keys.sortedBy { it.lowercase() }.filter { n -> vg.any { it.key in lists[n].orEmpty() } }.map { LibTab.MyList(it) }
-        val recent = if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()
+        val recent = (if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()) +
+            (if (justAdded(vg).isNotEmpty()) listOf(LibTab.Added) else emptyList())
         val series = (seriesTabsCache?.takeIf { it.first === vg }?.second
             ?: io.github.emotionalleaves.lumen.games.Series.tabs(vg.map { seriesOf(it) }).map { LibTab.Series(it.first) }.also { seriesTabsCache = vg to it })
             .let { s -> val cur = libTab; if (cur is LibTab.Series && cur !in s && vg.any { seriesOf(it) == cur.name }) s + cur else s }
@@ -728,7 +733,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, finishedAt, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null, lists)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, finishedAt, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null, lists, firstSeen)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
@@ -742,6 +747,7 @@ class Nav(private val fx: Effects) {
         is LibTab.Series -> sortGames(seriesGames(t.name)).map { LibItem.G(it) }
         is LibTab.MyList -> lists[t.name].orEmpty().let { keys -> sortGames(visibleGames().filter { it.key in keys }).map { LibItem.G(it) } }
         LibTab.Recent -> visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.map { LibItem.G(it) }
+        LibTab.Added -> justAdded(visibleGames()).map { LibItem.G(it) }
         LibTab.Tools -> Tool.entries.map { LibItem.T(it) }
     }
 
@@ -872,6 +878,11 @@ class Nav(private val fx: Effects) {
     }
 
     fun totalPlayTime() = playTime.values.sum()
+
+    /** Games found after Lumen's first scan, in the last [ADDED_FOR_MS], newest first. */
+    fun justAdded(games: List<Game>, now: Long = System.currentTimeMillis()): List<Game> =
+        games.filter { g -> (firstSeen[g.key] ?: 0L).let { it > 0 && now - it < ADDED_FOR_MS } && !notDownloaded(g) }
+            .sortedWith(compareByDescending<Game> { firstSeen[it.key] ?: 0L }.thenBy { it.title.lowercase() })
 
     /** Your most played systems by total time, most first (only games still here, at least a minute each). */
     fun systemTime(limit: Int = 4): List<Pair<String, Long>> =

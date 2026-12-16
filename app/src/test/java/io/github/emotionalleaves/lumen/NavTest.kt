@@ -506,6 +506,18 @@ class NavTest {
         assertEquals("3 h  ·  on 2 days", info["Play time"])
     }
 
+    @Test fun justAddedShelfHoldsNewGamesOnly() {
+        val old = g("Golden Sun", "gba"); val new1 = g("Metroid Fusion", "gba"); val new2 = g("Chrono Trigger", "snes"); val stale = g("Tetris", "gb")
+        nav.games = listOf(old, new1, new2, stale)
+        val now = System.currentTimeMillis()
+        assertFalse(io.github.emotionalleaves.lumen.ui.LibTab.Added in nav.libTabs())
+        // Found on the first scan (0), two days ago, an hour ago, and two months ago.
+        nav.firstSeen = mapOf(old.key to 0L, new1.key to now - 2 * 86_400_000L, new2.key to now - 3_600_000L, stale.key to now - 60 * 86_400_000L)
+        assertTrue(io.github.emotionalleaves.lumen.ui.LibTab.Added in nav.libTabs())
+        nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.Added)
+        assertEquals(listOf(new2, new1), nav.libraryItems().map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game })
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)

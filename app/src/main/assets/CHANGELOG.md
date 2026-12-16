@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.3
+- New Library tab, Just added: games you've put on the device in the last month, newest first (games found on Lumen's first scan don't count).
+
 ## v3.99.2
 - Game info now shows the lists a game is in, its old name if you renamed it, and on how many days you've played it ("3 h · on 9 days").
 
