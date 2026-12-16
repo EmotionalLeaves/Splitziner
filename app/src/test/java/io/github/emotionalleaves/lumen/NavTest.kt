@@ -444,6 +444,31 @@ class NavTest {
         assertTrue("Couch co-op list" in cards)
     }
 
+    @Test fun listsCanBeRenamedMergedAndDeleted() {
+        val a = g("Mario Kart", "n64"); val b = g("Bomberman", "snes")
+        nav.games = listOf(a, b)
+        nav.lists = mapOf("Couch" to setOf(a.key), "Party" to setOf(b.key))
+        nav.openLibrary(LibTab.MyList("Couch"))
+        nav.overlay = Overlay.Lists(a); nav.menuIndex = nav.listNames().indexOf("Couch")
+        keys(Pad.Options)
+        assertEquals(io.github.emotionalleaves.lumen.ui.KbPurpose.ListRename, (nav.overlay as Overlay.Keys).purpose)
+        assertEquals("Couch", nav.keyboard.text)
+        nav.keyboard.reset("Couch co-op"); keys(Pad.Menu)
+        assertEquals(setOf("Couch co-op", "Party"), nav.lists.keys)
+        assertEquals(LibTab.MyList("Couch co-op"), nav.libTab)
+        assertTrue(nav.overlay is Overlay.Lists)
+        // Typing another list's name merges them.
+        nav.menuIndex = nav.listNames().indexOf("Couch co-op"); keys(Pad.Options)
+        nav.keyboard.reset("party"); keys(Pad.Menu)
+        assertEquals(mapOf("Party" to setOf(a.key, b.key)), nav.lists)
+        // A blank name deletes the list; the games stay.
+        nav.menuIndex = 0; keys(Pad.Options)
+        nav.keyboard.reset(""); keys(Pad.Menu)
+        assertTrue(nav.lists.isEmpty())
+        assertEquals(2, nav.games.size)
+        assertEquals(mapOf("A" to setOf("k")), io.github.emotionalleaves.lumen.ui.renameList(mapOf("A" to setOf("k")), "missing", "B"))
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)

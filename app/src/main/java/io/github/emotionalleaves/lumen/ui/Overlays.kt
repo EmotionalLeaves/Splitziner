@@ -299,7 +299,7 @@ fun LumenApp(nav: Nav) {
                     }
                     MenuRow(Icons.Rounded.Add, "New list", nav.menuIndex == nav.listNames().size, dims) { nav.menuIndex = nav.listNames().size; nav.tap(Pad.Confirm) }
                 }
-                Text("${confirmGlyph(nav.settings.nintendoLayout)} puts it in or takes it out  ·  each list is a Library tab", color = InkFaint, fontSize = dims.sp(0.026f))
+                Text("${confirmGlyph(nav.settings.nintendoLayout)} puts it in or takes it out  ·  ${xGlyph()} renames or deletes a list", color = InkFaint, fontSize = dims.sp(0.026f))
             }
             is Overlay.LaunchFailed -> CenterPanel(dims) {
                 Text("${o.game.title} didn't start", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
@@ -310,7 +310,7 @@ fun LumenApp(nav: Nav) {
             is Overlay.Keys -> Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        when (o.purpose) { KbPurpose.WifiPassword -> "Password for ${o.wifi?.ssid}"; KbPurpose.GameNote -> "Note for ${o.game?.title}"; KbPurpose.GameName -> "New name for ${o.game?.fileTitle ?: o.game?.title}"; KbPurpose.ListName -> "Name a new list for ${o.game?.title}"; else -> "Your name" },
+                        when (o.purpose) { KbPurpose.WifiPassword -> "Password for ${o.wifi?.ssid}"; KbPurpose.GameNote -> "Note for ${o.game?.title}"; KbPurpose.GameName -> "New name for ${o.game?.fileTitle ?: o.game?.title}"; KbPurpose.ListName -> "Name a new list for ${o.game?.title}"; KbPurpose.ListRename -> "Rename ${o.list} (clear it to delete the list)"; else -> "Your name" },
                         color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold,
                     )
                     Text("${xGlyph()} deletes  ·  Start or Done finishes  ·  ${backGlyph(nav.settings.nintendoLayout)} cancels", color = InkSoft, fontSize = dims.sp(0.032f))

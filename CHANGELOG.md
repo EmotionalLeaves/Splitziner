@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.97.1
+- In the Lists panel, press X on a list to rename it. Clear the name to delete the list (its games stay in your Library); type another list's name to merge the two.
+
 ## v3.97.0
 - Search finds your lists: type "couch" to jump to Couch co-op.
 - On Home, a game that's in one of your lists gets a card under Play that opens the list on that game.

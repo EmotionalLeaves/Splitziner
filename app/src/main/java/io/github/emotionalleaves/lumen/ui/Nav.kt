@@ -53,7 +53,7 @@ sealed interface SettingItem {
     data class Emu(val platform: String) : SettingItem
 }
 
-enum class KbPurpose { WifiPassword, ProfileName, GameNote, GameName, ListName }
+enum class KbPurpose { WifiPassword, ProfileName, GameNote, GameName, ListName, ListRename }
 
 /** Whether Lumen sets this emulator's face buttons to match the Retroid's Retro or Xbox style (see StandaloneControls). */
 fun lumenSetsButtons(pkg: String): Boolean = pkg.startsWith("com.retroarch") ||
@@ -192,6 +192,18 @@ fun toggleInList(lists: Map<String, Set<String>>, name: String, key: String): Ma
     return if (now.isEmpty()) lists - n else lists + (n to now)
 }
 
+/**
+ * Renames a list. A blank name deletes it (the games stay in your Library); the name of another list
+ * merges the two, so nothing is ever lost to a typo.
+ */
+fun renameList(lists: Map<String, Set<String>>, old: String, new: String): Map<String, Set<String>> {
+    val games = lists[old] ?: return lists
+    val n = new.trim()
+    if (n.isEmpty()) return lists - old
+    val target = lists.keys.firstOrNull { it != old && it.equals(n, ignoreCase = true) }
+    return if (target != null) (lists - old) + (target to (lists[target].orEmpty() + games)) else (lists - old) + (n to games)
+}
+
 /** What to say when a scan turns up games that weren't there before ("New: Golden Sun"), or null for none. */
 fun newGamesText(fresh: List<Game>): String? = when (fresh.size) {
     0 -> null
@@ -267,7 +279,7 @@ sealed interface Overlay {
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
     data class Report(val text: String) : Overlay
     data class LaunchFailed(val game: Game, val player: String, val hint: String) : Overlay
-    data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null, val game: Game? = null) : Overlay
+    data class Keys(val purpose: KbPurpose, val wifi: io.github.emotionalleaves.lumen.data.WifiNetwork? = null, val game: Game? = null, val list: String? = null) : Overlay
     data class Confirm(val action: PowerAction) : Overlay
 }
 
@@ -1454,7 +1466,7 @@ class Nav(private val fx: Effects) {
             is Overlay.Missing -> panelLine = 0
             is Overlay.EmuButtons -> panelLine = 0
             is Overlay.LaunchFailed, is Overlay.Lists -> menuIndex = 0
-            is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); KbPurpose.GameName -> o.game?.title.orEmpty(); else -> "" })
+            is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); KbPurpose.GameName -> o.game?.title.orEmpty(); KbPurpose.ListRename -> o.list.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
         }
         overlay = o
@@ -1583,6 +1595,7 @@ class Nav(private val fx: Effects) {
                         menuIndex = menuIndex.coerceAtMost(listNames().size)
                         if (!on && libTab == LibTab.MyList(n) && screen == Screen.Library) clampFocus()
                     } ?: openOverlay(Overlay.Keys(KbPurpose.ListName, game = o.game))
+                    Pad.Options -> names.getOrNull(menuIndex)?.let { n -> fx.sound(Sfx.Select); openOverlay(Overlay.Keys(KbPurpose.ListRename, game = o.game, list = n)) }
                     else -> {}
                 }
             }
@@ -1622,6 +1635,17 @@ class Nav(private val fx: Effects) {
                                 if (existing == null || g.key !in lists[existing].orEmpty()) { lists = toggleInList(lists, name, g.key); fx.listsChanged(lists) }
                                 toast = "Added to ${existing ?: name}. It's a tab in the Library now."
                             }
+                        }
+                        KbPurpose.ListRename -> o.list?.let { old ->
+                            val new = keyboard.text.trim().take(LIST_NAME_MAX)
+                            if (new != old) {
+                                val wasTab = libTab == LibTab.MyList(old)
+                                lists = renameList(lists, old, new); fx.listsChanged(lists)
+                                val now = lists.keys.firstOrNull { it.equals(new, ignoreCase = true) }
+                                toast = when { new.isEmpty() -> "Deleted the list $old (its games are still in your Library)"; now != new -> "Merged $old into $now"; else -> "Renamed to $new" }
+                                if (wasTab) libTab = now?.let { LibTab.MyList(it) } ?: libTabs().first()
+                            }
+                            o.game?.let { g -> overlay = Overlay.Lists(g); menuIndex = listNames().indexOf(lists.keys.firstOrNull { it.equals(new, ignoreCase = true) }).coerceAtLeast(0) }
                         }
                         KbPurpose.GameName -> o.game?.let { g ->
                             val text = keyboard.text.trim().take(NAME_MAX)
