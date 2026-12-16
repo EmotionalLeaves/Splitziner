@@ -43,7 +43,7 @@ enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
     Screen("Screen", listOf(SettingRow.Brightness, SettingRow.LcdFilters, SettingRow.Snappy, SettingRow.AndroidTheme, SettingRow.Bars)),
     Network("Network", listOf(SettingRow.Wifi, SettingRow.Bluetooth)),
     Power("Power and performance", listOf(SettingRow.Battery, SettingRow.ChargeLimit, SettingRow.GameBoost, SettingRow.Quiet, SettingRow.HomePerf)),
-    Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.LumenData, SettingRow.Cleanup)),
+    Storage("Storage", listOf(SettingRow.StorageInfo, SettingRow.GameSpace, SettingRow.LumenData, SettingRow.Cleanup)),
     System("System", listOf(SettingRow.WhatsNew, SettingRow.Updates, SettingRow.RootAccess, SettingRow.Handheld, SettingRow.AndroidSettings, SettingRow.About)),
 }
 
@@ -256,7 +256,7 @@ enum class QuickCard(val label: String) {
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
-enum class SettingRow { LumenData, EmuButtons, HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, LcdFilters, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
+enum class SettingRow { GameSpace, LumenData, EmuButtons, HomeMusic, Reinstall, AutoBackup, GameMenu, ChargeLimit, WhatsNew, Capture, Quiet, Haptics, Snappy, GameBoost, SetupEmus, LastLaunch, AddFolder, Volume, Brightness, AndroidTheme, Wifi, Bluetooth, Battery, StorageInfo, AndroidSettings, Games, BoxArt, ArtNow, LcdFilters, RootAccess, Cleanup, Layout, Sounds, Intro, Bars, Combo, HomePerf, EsDe, SetHome, Handheld, Unhide, Updates, Test, About }
 
 enum class AppAction { Open, TogglePin, Perf, Info, Hide }
 
@@ -274,6 +274,8 @@ sealed interface Overlay {
     data class Missing(val system: String, val games: List<Pair<String, Int>>) : Overlay
     /** Each installed emulator and whether Lumen sets its buttons for the Retro and Xbox layouts. */
     data class EmuButtons(val rows: List<Pair<String, Boolean>>) : Overlay
+    /** Space used by each system's games, biggest first. */
+    data class Space(val rows: List<io.github.emotionalleaves.lumen.games.GameSpace.Row>) : Overlay
     /** Your lists, with a tick on the ones this game is in, and "New list". */
     data class Lists(val game: Game) : Overlay
     data object ReinstallConfirm : Overlay
@@ -465,6 +467,8 @@ class Nav(private val fx: Effects) {
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Your own note on a game, by game key: where you left off, a code, what to do next. */
     var notes by mutableStateOf<Map<String, String>>(emptyMap())
+    /** Space used by each system's games, measured after each scan. */
+    var gameSpace by mutableStateOf<List<io.github.emotionalleaves.lumen.games.GameSpace.Row>>(emptyList())
     /** When the copy of Lumen's data on shared storage was last written (0 = not yet). */
     var dataSavedAt by mutableStateOf(0L)
     /** Your own lists of games, by name. */
@@ -778,7 +782,7 @@ class Nav(private val fx: Effects) {
         SettingRow.LastLaunch to "report log crash error why", SettingRow.Updates to "update version new",
         SettingRow.Games to "rescan find roms scan", SettingRow.AddFolder to "roms folder sd card", SettingRow.BoxArt to "covers pictures images", SettingRow.LcdFilters to "shader filter lcd grid game boy gba screen", SettingRow.ArtNow to "download pictures covers art predownload offline",
         SettingRow.GameMenu to "l3 r3 in game menu save state", SettingRow.Capture to "screenshot record video",
-        SettingRow.Cleanup to "storage space uninstall apps", SettingRow.LumenData to "backup reinstall restore play time notes lists data export", SettingRow.AutoBackup to "saves backup",
+        SettingRow.Cleanup to "storage space uninstall apps", SettingRow.GameSpace to "storage space size roms games by system gb full", SettingRow.LumenData to "backup reinstall restore play time notes lists data export", SettingRow.AutoBackup to "saves backup",
     )
 
     private val actionWords = mapOf(
@@ -1475,6 +1479,7 @@ class Nav(private val fx: Effects) {
             }
             SettingRow.Updates -> { if (pressed) { fx.sound(Sfx.Select); toast = "Checking for updates…"; fx.checkUpdates() }; null }
             SettingRow.Test -> { if (pressed) openScreen(Screen.ControllerTest); null }
+            SettingRow.GameSpace -> { if (pressed) { if (gameSpace.isEmpty()) toast = if (gamesScanning) "Still looking at your games…" else "No game files to measure" else { fx.sound(Sfx.Select); openOverlay(Overlay.Space(gameSpace)) } }; null }
             SettingRow.LumenData -> { if (pressed) { fx.sound(Sfx.Select); fx.saveLumenData() }; null }
             SettingRow.EmuButtons -> { if (pressed) openOverlay(Overlay.EmuButtons(emulatorButtonRows())); null }
             SettingRow.About -> null
@@ -1504,6 +1509,7 @@ class Nav(private val fx: Effects) {
             is Overlay.Report -> panelLine = 0
             is Overlay.Missing -> panelLine = 0
             is Overlay.EmuButtons -> panelLine = 0
+            is Overlay.Space -> panelLine = 0
             is Overlay.LaunchFailed, is Overlay.Lists -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); KbPurpose.GameName -> o.game?.title.orEmpty(); KbPurpose.ListRename -> o.list.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
@@ -1577,7 +1583,7 @@ class Nav(private val fx: Effects) {
                 }
             }
             // Reading panels: up and down scroll a long text, any other button closes it.
-            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing, is Overlay.EmuButtons -> when (p) {
+            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing, is Overlay.EmuButtons, is Overlay.Space -> when (p) {
                 Pad.Up -> if (panelLine > 0) { panelLine--; fx.sound(Sfx.Move) }
                 Pad.Down -> if (panelLine < panelLines) { panelLine++; fx.sound(Sfx.Move) }
                 else -> { overlay = null; fx.sound(Sfx.Back) }

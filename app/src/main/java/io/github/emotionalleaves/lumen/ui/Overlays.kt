@@ -182,6 +182,25 @@ fun LumenApp(nav: Nav) {
                 Spacer(Modifier.height(dims.gap * 0.5f))
                 Text("Ranked by how many Wikipedia languages have an article on the game  ·  ${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
             }
+            is Overlay.Space -> CenterPanel(dims) {
+                Text("Space used by games", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
+                Text("${bytes(o.rows.sumOf { it.bytes })} in ${o.rows.sumOf { it.games }} games, biggest systems first", color = InkSoft, fontSize = dims.sp(0.03f))
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                val biggest = o.rows.maxOfOrNull { it.bytes }?.coerceAtLeast(1L) ?: 1L
+                Column(Modifier.heightIn(max = dims.h * 0.55f).verticalScroll(panelScroll(nav, dims))) {
+                    o.rows.forEach { r ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                            Text(r.system, color = Ink, fontSize = dims.sp(0.03f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(dims.w * 0.13f))
+                            Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(50)).background(Glass)) {
+                                Box(Modifier.fillMaxWidth(r.bytes.toFloat() / biggest).fillMaxHeight().clip(RoundedCornerShape(50)).background(Ink.copy(alpha = 0.8f)))
+                            }
+                            Text("${bytes(r.bytes)}  ·  ${r.games}", color = InkSoft, fontSize = dims.sp(0.028f), textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(dims.w * 0.14f))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Text("${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
+            }
             is Overlay.EmuButtons -> CenterPanel(dims) {
                 Text("Buttons in each emulator", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
                 Text("Lumen sets these to match the Retroid's Retro or Xbox mode, so A is A in every game.", color = InkSoft, fontSize = dims.sp(0.03f))
@@ -313,7 +332,7 @@ fun LumenApp(nav: Nav) {
                         when (o.purpose) { KbPurpose.WifiPassword -> "Password for ${o.wifi?.ssid}"; KbPurpose.GameNote -> "Note for ${o.game?.title}"; KbPurpose.GameName -> "New name for ${o.game?.fileTitle ?: o.game?.title}"; KbPurpose.ListName -> "Name a new list for ${o.game?.title}"; KbPurpose.ListRename -> "Rename ${o.list} (clear it to delete the list)"; else -> "Your name" },
                         color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold,
                     )
-                    Text("${xGlyph()} deletes  ·  Start or Done finishes  ·  ${backGlyph(nav.settings.nintendoLayout)} cancels", color = InkSoft, fontSize = dims.sp(0.032f))
+                    Text("${xGlyph()} deletes  ·  Start or Done " + (if (nav.noteThenResume) "saves and goes back to the game" else "finishes") + "  ·  ${backGlyph(nav.settings.nintendoLayout)} " + (if (nav.noteThenResume) "goes back without saving" else "cancels"), color = InkSoft, fontSize = dims.sp(0.032f))
                     Spacer(Modifier.height(dims.gap))
                     KeyboardView(nav, nav.keyboard, true, dims, secret = false)
                 }

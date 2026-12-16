@@ -217,6 +217,7 @@ fun describe(nav: Nav, row: SettingRow): Triple<String, String, String> {
         SettingRow.Wifi -> Triple("Wi-Fi", if (nav.wifiOn) "On" else "Off", if (nav.rootAvailable) "Networks, passwords and connecting" else "Opens Android's Wi-Fi settings without root")
         SettingRow.Bluetooth -> Triple("Bluetooth", if (nav.btOn) "On" else "Off", "Headphones and controllers")
         SettingRow.Battery -> nav.battery.let { b -> Triple("Battery", b?.percent?.let { "$it%" } ?: "", listOfNotNull(if (b?.charging == true) "Charging" else "On battery", b?.tempC?.let { "%.0f°C".format(it) }, b?.health?.let { "Health: $it" }).joinToString("  ·  ")) }
+        SettingRow.GameSpace -> Triple("Space used by games", if (nav.gameSpace.isEmpty()) "" else bytes(nav.gameSpace.sumOf { it.bytes }), nav.gameSpace.take(2).joinToString("  ·  ") { "${it.system} ${bytes(it.bytes)}" }.ifEmpty { "By system, biggest first" } + if (nav.gameSpace.size > 2) "  ·  press for all" else "")
         SettingRow.LumenData -> Triple("Your Lumen data", if (nav.dataSavedAt > 0) "Saved ${ago(nav.dataSavedAt)}" else "Not saved yet", "Play time, notes, lists and settings in Lumen/lumen-data.json · press to save now")
         SettingRow.StorageInfo -> nav.storage.let { st -> Triple("Space", st?.let { "${bytes(it.free)} free" } ?: "", st?.let { "of ${bytes(it.total)}" } ?: "") }
         SettingRow.AndroidSettings -> Triple("Android settings", "Open", "For anything Lumen doesn't cover")

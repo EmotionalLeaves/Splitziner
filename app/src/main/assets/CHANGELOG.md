@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.6
+- Settings → Storage → Space used by games: how much room each system's games take, biggest first, with a bar for each (all discs and versions counted).
+- Writing a note from inside a game: the keyboard now says Done goes back to the game.
+
 ## v3.99.5
 - Game menu → Take off Recent: removes a game from your recently played (the Recent tab and Home's first spots). Its play time and notes stay.
 - In-game Write a note also works for games started outside the Library (from ES-DE, for example).

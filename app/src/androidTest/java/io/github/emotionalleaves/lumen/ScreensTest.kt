@@ -316,6 +316,13 @@ class ScreensTest {
         shot("11c-settings-middle")
         key(KeyEvent.KEYCODE_DPAD_DOWN)
         shot("11e-settings-storage")
+        var spaceRows = 0
+        inst.runOnMainSync { spaceRows = act.nav.gameSpace.size; if (spaceRows > 0) act.nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.Space(act.nav.gameSpace) }
+        Thread.sleep(600)
+        log("space by system: $spaceRows systems")
+        if (spaceRows > 0) shot("11f-space-by-system")
+        inst.runOnMainSync { act.nav.overlay = null }
+        Thread.sleep(300)
         key(KeyEvent.KEYCODE_DPAD_DOWN, 7)
         shot("12-settings-end")
         key(KeyEvent.KEYCODE_BUTTON_B)
