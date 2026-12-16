@@ -941,7 +941,9 @@ class Nav(private val fx: Effects) {
     fun gameInfo(game: Game, now: Long = System.currentTimeMillis()): List<Pair<String, String>> = buildList {
         val pc = io.github.emotionalleaves.lumen.games.PcGames.isPc(game)
         add("System" to systemName(game))
+        game.fileTitle?.let { add("Renamed from" to it) }
         notes[game.key]?.let { add("Your note" to it) }
+        listsOf(game).takeIf { it.isNotEmpty() }?.let { add("Your lists" to it.joinToString(", ")) }
         if (game.key in finished) add("Finished" to (finishedAt[game.key]?.takeIf { it > 0 }?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) } ?: "Yes"))
         seriesOf(game)?.let { s -> add("Series" to "$s  ·  ${seriesGames(s).size} in your library") }
         if (pc) add("Runs in" to "GameNative" + if (game.region != null) "  ·  not downloaded yet" else "")
@@ -952,7 +954,9 @@ class Nav(private val fx: Effects) {
             add("Folder" to game.path.substringBeforeLast('/', "").ifEmpty { "?" })
             add("Emulator" to (chosenPlayer(game)?.second ?: "None installed"))
         }
-        add("Play time" to (playTime[game.key]?.takeIf { it > 0 }?.let { hours(it) } ?: "Not played yet"))
+        // How many different days you've played it, from the daily log ("12 h  ·  on 9 days").
+        val days = playLog.keys.count { it.endsWith("|${game.key}") }
+        add("Play time" to (playTime[game.key]?.takeIf { it > 0 }?.let { hours(it) + if (days >= 2) "  ·  on $days days" else "" } ?: "Not played yet"))
         lastUsed[game.key]?.let { add("Last played" to ago(it, now)) }
         io.github.emotionalleaves.lumen.games.Popularity.score(game)?.takeIf { it > 0 }?.let { add("Popularity" to "Wikipedia articles in $it language" + if (it == 1) "" else "s") }
         if (game.key in saveStates) add("Save state" to ago(saveStates.getValue(game.key), now))

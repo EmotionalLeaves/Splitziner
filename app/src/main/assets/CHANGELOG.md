@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.2
+- Game info now shows the lists a game is in, its old name if you renamed it, and on how many days you've played it ("3 h · on 9 days").
+
 ## v3.99.1
 - The in-game menu shows how long you've been playing this time, and the game's total once it passes an hour ("Playing for 42 min · 13 h in all").
 - Fix: the Lumen data copy no longer carries over which game was running, so a restore can't show a stale "Return to game".

@@ -492,6 +492,20 @@ class NavTest {
         assertEquals(nav.systemName(c), st[1].first)
     }
 
+    @Test fun gameInfoShowsListsOldNameAndDaysPlayed() {
+        val a = g("unbound v211", "gba")
+        nav.games = listOf(a)
+        nav.names = mapOf(a.key to "Pokemon Unbound")
+        val r = nav.games.single()
+        nav.lists = mapOf("Hacks" to setOf(a.key))
+        nav.playTime = mapOf(a.key to 3 * 3600_000L)
+        nav.playLog = mapOf("2026-12-01|${a.key}" to 3600_000L, "2026-12-03|${a.key}" to 7200_000L, "2026-12-03|game:/other" to 60_000L)
+        val info = nav.gameInfo(r).toMap()
+        assertEquals("unbound v211", info["Renamed from"])
+        assertEquals("Hacks", info["Your lists"])
+        assertEquals("3 h  ·  on 2 days", info["Play time"])
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)
