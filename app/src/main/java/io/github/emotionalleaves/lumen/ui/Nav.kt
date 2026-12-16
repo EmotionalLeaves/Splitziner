@@ -252,7 +252,7 @@ enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, Emulato
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), SaveAndClose("Save and close"), CloseGame("Close game"), SleepTimer("Sleep timer"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
-    Volume("Volume"), Brightness("Brightness"), LumenApps("Lumen apps"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"),
+    Volume("Volume"), Brightness("Brightness"), LumenApps("Lumen apps"), Power("Power"), Performance("Performance"), Wifi("Wi-Fi"), Airplane("Airplane mode"),
     LumenSettings("Settings"), AndroidSettings("Android settings"), ControllerTest("Controller test"),
 }
 
@@ -348,6 +348,10 @@ interface Effects {
     fun saveLumenData() {}
     /** Takes a game or app off the recently played list. */
     fun forgetRecent(key: String) {}
+    /** Turns airplane mode on or off (root). */
+    fun setAirplane(on: Boolean) {}
+    /** Android's own airplane-mode screen (without root). */
+    fun openAirplaneSettings() {}
     fun finishedChanged(keys: Set<String>) {}
     fun finishedAtChanged(at: Map<String, Long>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
@@ -444,6 +448,8 @@ class Nav(private val fx: Effects) {
     var androidTheme by mutableStateOf(false)
     var battery by mutableStateOf<io.github.emotionalleaves.lumen.data.BatteryInfo?>(null)
     var wifiOn by mutableStateOf(false)
+    /** Airplane mode: every radio off, for longer battery on a device that's mostly played offline. */
+    var airplaneOn by mutableStateOf(false)
     var wifiNetworks by mutableStateOf<List<io.github.emotionalleaves.lumen.data.WifiNetwork>>(emptyList())
     var wifiLoading by mutableStateOf(false)
     var btOn by mutableStateOf(false)
@@ -796,7 +802,7 @@ class Nav(private val fx: Effects) {
     private val actionWords = mapOf(
         QuickCard.Power to "restart reboot shut down turn off sleep", QuickCard.Performance to "speed fast battery saver cpu gpu",
         QuickCard.Captures to "screenshots videos gallery", QuickCard.ControllerTest to "buttons gamepad check",
-        QuickCard.AndroidSettings to "system phone", QuickCard.Wifi to "internet network wireless", QuickCard.Volume to "sound mute",
+        QuickCard.AndroidSettings to "system phone", QuickCard.Wifi to "internet network wireless", QuickCard.Airplane to "flight offline radios battery saver", QuickCard.Volume to "sound mute",
     )
 
     /**
@@ -1829,6 +1835,10 @@ class Nav(private val fx: Effects) {
             QuickCard.Power -> openOverlay(Overlay.Power)
             QuickCard.Performance -> openOverlay(Overlay.Perf)
             QuickCard.Wifi -> if (rootAvailable) openScreen(Screen.Wifi) else { overlay = null; fx.openWifi() }
+            QuickCard.Airplane -> if (rootAvailable) {
+                airplaneOn = !airplaneOn; fx.setAirplane(airplaneOn); fx.sound(Sfx.Select)
+                toast = if (airplaneOn) "Airplane mode on: Wi-Fi and Bluetooth off, longer battery" else "Airplane mode off"
+            } else { overlay = null; fx.openAirplaneSettings() }
             QuickCard.LumenSettings -> openScreen(Screen.Settings)
             QuickCard.AndroidSettings -> { overlay = null; fx.openAndroidSettings() }
             QuickCard.ControllerTest -> openScreen(Screen.ControllerTest)

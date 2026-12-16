@@ -1030,6 +1030,7 @@ class MainActivity : ComponentActivity(), Effects {
             nav.battery = st[2] as io.github.emotionalleaves.lumen.data.BatteryInfo
             nav.storage = st[3] as io.github.emotionalleaves.lumen.data.Storage
             nav.btOn = st[4] as Boolean; nav.wifiOn = st[5] as Boolean
+            nav.airplaneOn = runCatching { AndroidSettings.Global.getInt(contentResolver, AndroidSettings.Global.AIRPLANE_MODE_ON, 0) == 1 }.getOrDefault(false)
         }
     }
 
@@ -1690,6 +1691,16 @@ class MainActivity : ComponentActivity(), Effects {
     override fun openAppInfo(app: AppEntry) = open(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.pkg, null)))
     override fun openAndroidSettings() = open(Intent(AndroidSettings.ACTION_SETTINGS))
     override fun openWifi() = open(Intent(AndroidSettings.ACTION_WIFI_SETTINGS))
+    override fun openAirplaneSettings() = open(Intent(AndroidSettings.ACTION_AIRPLANE_MODE_SETTINGS))
+    override fun setAirplane(on: Boolean) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            // Android 13's own switch; the older broadcast way as a fallback.
+            val r = Root.run("cmd connectivity airplane-mode ${if (on) "enable" else "disable"}", 15)
+            if (!r.ok) Root.run("settings put global airplane_mode_on ${if (on) 1 else 0} && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $on", 15)
+            delay(800)
+            refreshSystemState()
+        }
+    }
     override fun openHomeSettings() {
         if (!nav.rootAvailable) { open(Intent(AndroidSettings.ACTION_HOME_SETTINGS)); return }
         lifecycleScope.launch {

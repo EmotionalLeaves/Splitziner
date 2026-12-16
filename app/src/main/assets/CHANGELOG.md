@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v4.1.0
+- Quick menu → Airplane: one press turns every radio off (Wi-Fi, Bluetooth, mobile) for longer battery while you play offline, and back on again. With root it switches right there; without, it opens Android's airplane-mode screen.
+
 ## v4.0.1
 - Your 2026: the "added" tile no longer cuts off, and the note under it fits on one line.
 

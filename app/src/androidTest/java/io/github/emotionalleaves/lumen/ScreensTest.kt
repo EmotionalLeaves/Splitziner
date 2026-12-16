@@ -316,7 +316,7 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_B)
 
         key(KeyEvent.KEYCODE_BUTTON_START)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, 5)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 6)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.Settings, act.nav.screen)
         shot("11-settings")
@@ -339,7 +339,7 @@ class ScreensTest {
         key(KeyEvent.KEYCODE_BUTTON_B)
 
         key(KeyEvent.KEYCODE_BUTTON_START)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, 12)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 13)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.ControllerTest, act.nav.screen)
         key(KeyEvent.KEYCODE_BUTTON_Y)
@@ -352,7 +352,7 @@ class ScreensTest {
         // Lumen's own apps: Quick menu → Lumen apps → Device monitor.
         inst.runOnMainSync { act.nav.goHome() }
         key(KeyEvent.KEYCODE_BUTTON_START)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, 6)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, 7)
         key(KeyEvent.KEYCODE_BUTTON_A)
         assertEquals(Screen.Library, act.nav.screen)
         shot("18-lumen-apps")

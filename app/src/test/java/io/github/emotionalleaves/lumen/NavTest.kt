@@ -103,6 +103,8 @@ class FakeFx : Effects {
     var savedFinished: Set<String>? = null
     override fun finishedChanged(keys: Set<String>) { savedFinished = keys }
     override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
+    var airplane: Boolean? = null
+    override fun setAirplane(on: Boolean) { airplane = on }
     var forgotten = mutableListOf<String>()
     override fun forgetRecent(key: String) { forgotten += key }
     var dataSaves = 0
@@ -587,6 +589,18 @@ class NavTest {
         nav.overlay = Overlay.GameMenu(b); nav.menuIndex = nav.gameActions(b).indexOf(GameAction.Finished)
         keys(Pad.Confirm)
         assertTrue(nav.toast!!.contains("Finisher"))
+    }
+
+    @Test fun airplaneCardTogglesWithRoot() {
+        nav.rootAvailable = true
+        nav.overlay = Overlay.Quick
+        nav.quickIndex = nav.quickCards().indexOf(QuickCard.Airplane)
+        assertTrue(nav.quickIndex >= 0)
+        keys(Pad.Confirm)
+        assertEquals(true, fx.airplane)
+        assertTrue(nav.airplaneOn)
+        keys(Pad.Confirm)
+        assertEquals(false, fx.airplane)
     }
 
     @Test fun anEmptiedListGoesAway() {

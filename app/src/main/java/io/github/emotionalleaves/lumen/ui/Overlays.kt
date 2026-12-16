@@ -46,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.AirplanemodeActive
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckBox
@@ -446,6 +447,7 @@ private fun quickIcon(c: QuickCard): ImageVector = when (c) {
     QuickCard.Power -> Icons.Rounded.PowerSettingsNew
     QuickCard.Performance -> Icons.Rounded.Speed
     QuickCard.Wifi -> Icons.Rounded.Wifi
+    QuickCard.Airplane -> Icons.Rounded.AirplanemodeActive
     QuickCard.LumenSettings -> Icons.Rounded.Settings
     QuickCard.AndroidSettings -> Icons.Rounded.Android
     QuickCard.ControllerTest -> Icons.Rounded.SportsEsports
@@ -505,7 +507,7 @@ private fun QuickMenu(nav: Nav, dims: Dims) {
                             )
                         }
                     } else Text(
-                        when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; QuickCard.SleepTimer -> "Sleep in ${nav.sleepAt?.let { ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) } ?: 0}m"; else -> c.label },
+                        when (c) { QuickCard.Update -> "Update to v${nav.update?.version}"; QuickCard.Resume -> "Back to ${nav.nowPlaying}"; QuickCard.Airplane -> if (nav.airplaneOn) "Airplane: on" else "Airplane: off"; QuickCard.SleepTimer -> "Sleep in ${nav.sleepAt?.let { ((it - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) } ?: 0}m"; else -> c.label },
                         color = if (f) Night else Ink, fontSize = dims.sp(0.034f), fontWeight = FontWeight.Medium, maxLines = 2,
                     )
                 }
