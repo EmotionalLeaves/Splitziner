@@ -18,7 +18,7 @@ object LumenData {
      * Left out: what only makes sense on this install right now (the running game, a sleep timer) and the
      * one-time "done" flags (cores installed, emulators set up), which should run again on a fresh install.
      */
-    fun keep(key: String) = key != "np_file" && key != "sleep_at" && key != "dismissedUpdate" && !key.startsWith("flag_")
+    fun keep(key: String) = !key.startsWith("np_") && key != "sleep_at" && key != "dismissedUpdate" && !key.startsWith("flag_")
 
     /** Turns the preferences into the file's text. Only the kinds SharedPreferences can hold are written. */
     fun export(all: Map<String, *>, now: Long): String {

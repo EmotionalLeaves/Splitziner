@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.1
+- The in-game menu shows how long you've been playing this time, and the game's total once it passes an hour ("Playing for 42 min · 13 h in all").
+- Fix: the Lumen data copy no longer carries over which game was running, so a restore can't show a stale "Return to game".
+
 ## v3.99.0
 - Profile shows where your time goes, system by system ("GBA 12 h · SNES 3 h"), once you've played on more than one.
 - Settings → Storage → Your Lumen data: shorter description.

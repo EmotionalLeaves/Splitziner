@@ -71,7 +71,7 @@ object NowPlaying {
     fun set(context: Context, title: String, pkg: String, retroArch: Boolean, gameKey: String? = null, platform: String? = null) {
         context.getSharedPreferences("lumen", Context.MODE_PRIVATE).edit()
             .putString("np_title", title).putString("np_pkg", pkg).putBoolean("np_ra", retroArch)
-            .putString("np_key", gameKey).putString("np_platform", platform)
+            .putString("np_key", gameKey).putString("np_platform", platform).putLong("np_since", System.currentTimeMillis())
             // The title as it goes into capture file names, for the root button watcher to read (see Root.comboScript).
             .putString("np_file", Root.captureTitle(title)).apply()
     }
@@ -81,6 +81,20 @@ object NowPlaying {
     fun title(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_title", null)
     fun pkg(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getString("np_pkg", null)
     fun retroArch(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getBoolean("np_ra", false)
+    /** When the game was started from Lumen (0 if unknown, as for a game ES-DE opened). */
+    fun since(context: Context) = context.getSharedPreferences("lumen", Context.MODE_PRIVATE).getLong("np_since", 0L)
+}
+
+/**
+ * The in-game menu's line about this sitting: "Playing for 42 min · 12 h in all". Null when the start time is
+ * unknown or doesn't make sense (in the future, or more than a day ago: a stale record, not a real session).
+ */
+fun sessionLine(since: Long, now: Long, before: Long): String? {
+    val ms = now - since
+    if (since <= 0L || ms < 0L || ms > 24 * 3600_000L) return null
+    val mins = ms / 60_000L
+    val here = if (mins < 1) "Started just now" else "Playing for ${io.github.emotionalleaves.lumen.ui.hours(ms)}"
+    return if (before >= 3600_000L) "$here  ·  ${io.github.emotionalleaves.lumen.ui.hours(before + ms)} in all" else here
 }
 
 /**
@@ -211,6 +225,7 @@ class GameMenuActivity : ComponentActivity() {
             "Battery $p%" + when { charging -> "  ·  charging"; hours != null -> "  ·  " + io.github.emotionalleaves.lumen.data.BatteryEstimate.label(hours).replaceFirstChar { it.lowercase() }; else -> "" }
         }
         val batteryLow = pct != null && !charging && (pct <= 15 || (hours != null && hours < 0.5))
+        val session = sessionLine(NowPlaying.since(this), System.currentTimeMillis(), gameKey?.let { Prefs(this).playTime()[it] } ?: 0L)
         val sleepMins = getSharedPreferences("lumen", MODE_PRIVATE).getLong("sleep_at", 0L).let { at -> if (at > System.currentTimeMillis()) ((at - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1) else null }
         setContent {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -229,6 +244,7 @@ class GameMenuActivity : ComponentActivity() {
                     ) {
                         Text(title, color = Ink, fontSize = dims.sp(0.048f), fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(note ?: "Game paused. ${if (root) "L3 + R3" else "Home"} brings this back.", color = InkFaint, fontSize = dims.sp(0.03f))
+                        if (session != null) Text(session, color = InkFaint, fontSize = dims.sp(0.028f))
                         if (batteryLine != null) Text(batteryLine + if (batteryLow) "  ·  save soon" else "", color = if (batteryLow) Color(0xFFFFB347) else InkFaint, fontSize = dims.sp(0.028f))
                         if (sleepMins != null) Text("Sleep timer: the device sleeps in $sleepMins min", color = if (sleepMins <= 5) Color(0xFFFFB347) else InkFaint, fontSize = dims.sp(0.028f))
                         if (gameNote != null) {

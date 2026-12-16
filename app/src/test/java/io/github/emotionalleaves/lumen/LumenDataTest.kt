@@ -18,6 +18,7 @@ class LumenDataTest {
         "stick" to 0.75f,
         // Left out: this install's running game, sleep timer and one-time flags.
         "np_file" to "Pokemon Emerald",
+        "np_pkg" to "com.retroarch",
         "sleep_at" to 1_780_000_100_000L,
         "flag_cores_com.retroarch_412" to true,
     )
@@ -26,7 +27,7 @@ class LumenDataTest {
         val text = LumenData.export(prefs, 1_780_000_000_000L)
         val back = LumenData.import(text)!!
         assertEquals(prefs.filterKeys { LumenData.keep(it) }, back)
-        assertFalse("np_file" in back); assertFalse("sleep_at" in back); assertFalse(back.keys.any { it.startsWith("flag_") })
+        assertFalse("np_file" in back); assertFalse("np_pkg" in back); assertFalse("sleep_at" in back); assertFalse(back.keys.any { it.startsWith("flag_") })
         assertEquals(1_780_000_000_000L, LumenData.savedAt(text))
         // A list's stored text (a JSON map with escaped newlines inside) comes back exactly.
         assertEquals(prefs["lists"], back["lists"])
