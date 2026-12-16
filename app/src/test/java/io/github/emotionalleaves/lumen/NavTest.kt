@@ -572,6 +572,23 @@ class NavTest {
         assertTrue(nav.overlay is Overlay.Keys)
     }
 
+    @Test fun newMilestonesAreAnnouncedOnce() {
+        val a = g("Golden Sun", "gba"); val b = g("Metroid Fusion", "gba")
+        nav.games = listOf(a, b)
+        nav.playTime = mapOf(a.key to 5 * 60_000L)
+        nav.checkMilestones() // seeds: First steps was already reached
+        assertNull(nav.toast)
+        nav.playTime = mapOf(a.key to 65 * 60_000L)
+        nav.checkMilestones()
+        assertEquals("★ Milestone reached: One-hour wonder", nav.toast)
+        nav.toast = null; nav.checkMilestones()
+        assertNull(nav.toast)
+        // Finishing from the game menu counts at once.
+        nav.overlay = Overlay.GameMenu(b); nav.menuIndex = nav.gameActions(b).indexOf(GameAction.Finished)
+        keys(Pad.Confirm)
+        assertTrue(nav.toast!!.contains("Finisher"))
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)

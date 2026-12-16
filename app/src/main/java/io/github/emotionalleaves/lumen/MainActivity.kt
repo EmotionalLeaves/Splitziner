@@ -348,7 +348,7 @@ class MainActivity : ComponentActivity(), Effects {
         super.onResume()
         // Coming back (from a game, or the screen turning on) counts as activity: never wake up dimmed.
         nav.lastInput = System.currentTimeMillis(); nav.dimmed = false
-        prefs.finished().let { if (it != nav.finished) { nav.finished = it; nav.finishedAt = prefs.finishedAt() } } // the in-game menu can mark games finished
+        prefs.finished().let { if (it != nav.finished) { nav.finished = it; nav.finishedAt = prefs.finishedAt(); nav.checkMilestones() } } // the in-game menu can mark games finished
         loadCaptures() // new screenshots from the game you just left, for its menu's "Screenshots and clips"
         detectControllerStyle()
         watchJob?.cancel()
@@ -457,6 +457,9 @@ class MainActivity : ComponentActivity(), Effects {
     private fun afterPlay(key: String, ms: Long) {
         if (ms !in 60_000..12 * 3600_000L) return
         prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
+        val before = nav.toast
+        nav.checkMilestones()
+        if (nav.toast != before) return // a milestone just reached says more than the note tip
         val game = nav.games.firstOrNull { it.key == key } ?: return
         val shown = prefs.noteTipsShown()
         if (io.github.emotionalleaves.lumen.ui.noteTip(ms, game.key in nav.notes, shown)) {
@@ -1136,6 +1139,7 @@ class MainActivity : ComponentActivity(), Effects {
             if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games" + if (fresh.isNotEmpty()) ", ${fresh.size} new" else ""
             else io.github.emotionalleaves.lumen.ui.newGamesText(fresh)?.let { nav.toast = it }
             prefetchArt(found)
+            nav.checkMilestones() // takes note of what's already reached, so only new ones are announced
             launch {
                 val local = found.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }
                 val (space, sizes) = withContext(Dispatchers.IO) {

@@ -1687,6 +1687,7 @@ class Nav(private val fx: Effects) {
                             if (name.isNotEmpty()) {
                                 val existing = lists.keys.firstOrNull { it.equals(name, ignoreCase = true) }
                                 if (existing == null || g.key !in lists[existing].orEmpty()) { lists = toggleInList(lists, name, g.key); fx.listsChanged(lists) }
+                                checkMilestones()
                                 toast = "Added to ${existing ?: name}. It's a tab in the Library now."
                             }
                         }
@@ -1777,6 +1778,7 @@ class Nav(private val fx: Effects) {
                             toast = if (!on) "Marked as not finished"
                                 else "Finished! ${finished.count { k -> visibleGames().any { it.key == k } }} games finished so far" + (next?.let { "  ·  Up next on Home: ${it.title}" } ?: "")
                             if (!on && libTab == LibTab.Finished) { overlay = null; clampFocus() }
+                            if (on) checkMilestones()
                         }
                         GameAction.Missing -> { fx.sound(Sfx.Select); overlay = null; fx.findMissing(o.game.platform, systemName(o.game)) }
                         GameAction.Series -> seriesOf(o.game)?.let { s -> openLibrary(LibTab.Series(s)); libIndex = libraryItems().indexOfFirst { it is LibItem.G && it.game.key == o.game.key }.coerceAtLeast(0) }
@@ -1963,6 +1965,22 @@ class Nav(private val fx: Effects) {
         if (shownCaptures().isEmpty()) captureOpen = false
         toast = "Capture deleted"
         fx.sound(Sfx.Back)
+    }
+
+    /** Milestones already reached this run (null until the library is known, so start-up never "reaches" old ones). */
+    private var reachedMilestones: Set<String>? = null
+
+    /**
+     * Notices milestones reached just now (after playing, finishing a game, making a list) and says so once.
+     * The first call with games present only takes note of where things stand.
+     */
+    fun checkMilestones() {
+        if (visibleGames().isEmpty()) return
+        val now = milestones().filter { it.earned }.map { it.title }.toSet()
+        val before = reachedMilestones
+        reachedMilestones = now
+        val fresh = if (before == null) emptyList() else (now - before).toList()
+        if (fresh.isNotEmpty()) { toast = "★ Milestone reached: ${fresh.joinToString(", ")}"; fx.sound(Sfx.Select) }
     }
 
     /** On Profile: 0 = Change name, 1 = Milestones. */

@@ -2,6 +2,9 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.9
+- When you reach a milestone (after playing, finishing a game or making a list), Lumen says so once: "★ Milestone reached: Ten-hour journey".
+
 ## v3.99.8
 - Profile → Milestones: 16 small goals Lumen notices by itself (an hour in one game, five games finished, a week-long streak, games on five systems…), with how close you are to each. All offline.
 - Sorting by Biggest first shows each game's size under it in the Library.
