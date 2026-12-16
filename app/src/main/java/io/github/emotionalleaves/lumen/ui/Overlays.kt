@@ -182,9 +182,28 @@ fun LumenApp(nav: Nav) {
                 Spacer(Modifier.height(dims.gap * 0.5f))
                 Text("Ranked by how many Wikipedia languages have an article on the game  ·  ${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
             }
+            is Overlay.Milestones -> CenterPanel(dims) {
+                Text("Milestones", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
+                Text("${o.rows.count { it.earned }} of ${o.rows.size} reached. Lumen notices these by itself.", color = InkSoft, fontSize = dims.sp(0.03f))
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Column(Modifier.heightIn(max = dims.h * 0.58f).verticalScroll(panelScroll(nav, dims))) {
+                    o.rows.forEach { m ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                            Text(if (m.earned) "★" else "☆", color = if (m.earned) Color(0xFFFFC94D) else InkFaint, fontSize = dims.sp(0.036f), modifier = Modifier.width(dims.gap * 2.2f))
+                            Column(Modifier.weight(1f)) {
+                                Text(m.title, color = if (m.earned) Ink else InkSoft, fontSize = dims.sp(0.031f), fontWeight = FontWeight.Medium)
+                                Text(m.goal, color = InkFaint, fontSize = dims.sp(0.026f))
+                            }
+                            m.progress?.let { Text(it, color = InkFaint, fontSize = dims.sp(0.026f)) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Text("${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
+            }
             is Overlay.Space -> CenterPanel(dims) {
                 Text("Space used by games", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
-                Text("${bytes(o.rows.sumOf { it.bytes })} in ${o.rows.sumOf { it.games }} games, biggest systems first", color = InkSoft, fontSize = dims.sp(0.03f))
+                Text("${bytes(o.rows.sumOf { it.bytes })} in ${o.rows.sumOf { it.games }.let { if (it == 1) "1 game" else "$it games" }}, biggest systems first", color = InkSoft, fontSize = dims.sp(0.03f))
                 Spacer(Modifier.height(dims.gap * 0.5f))
                 val biggest = o.rows.maxOfOrNull { it.bytes }?.coerceAtLeast(1L) ?: 1L
                 Column(Modifier.heightIn(max = dims.h * 0.55f).verticalScroll(panelScroll(nav, dims))) {

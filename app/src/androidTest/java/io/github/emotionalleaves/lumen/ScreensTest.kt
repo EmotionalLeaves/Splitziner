@@ -203,6 +203,10 @@ class ScreensTest {
         }
         Thread.sleep(800)
         shot("01a3-profile-streak")
+        inst.runOnMainSync { act.nav.profileIndex = 1; act.nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.Milestones(act.nav.milestones()) }
+        Thread.sleep(600)
+        shot("01a3b-milestones")
+        inst.runOnMainSync { act.nav.overlay = null; act.nav.profileIndex = 0 }
         inst.runOnMainSync { act.nav.finished = emptySet(); act.nav.playDays = emptySet(); act.nav.playLog = emptyMap(); act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Home }
         Thread.sleep(500)
         key(KeyEvent.KEYCODE_BUTTON_X)

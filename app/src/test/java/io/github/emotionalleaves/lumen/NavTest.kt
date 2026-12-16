@@ -559,6 +559,19 @@ class NavTest {
         assertEquals("1 KB", io.github.emotionalleaves.lumen.ui.bytes(16L))
     }
 
+    @Test fun profileOpensMilestones() {
+        val a = g("Golden Sun", "gba")
+        nav.games = listOf(a)
+        nav.playTime = mapOf(a.key to 2 * 3_600_000L)
+        nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Profile
+        keys(Pad.Down, Pad.Confirm)
+        val o = nav.overlay as io.github.emotionalleaves.lumen.ui.Overlay.Milestones
+        assertEquals(listOf("First steps", "One-hour wonder"), o.rows.filter { it.earned }.map { it.title })
+        assertTrue(o.rows.first().earned)
+        keys(Pad.Back); keys(Pad.Up, Pad.Confirm)
+        assertTrue(nav.overlay is Overlay.Keys)
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)

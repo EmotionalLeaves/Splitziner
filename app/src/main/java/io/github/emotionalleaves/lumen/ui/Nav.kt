@@ -274,6 +274,8 @@ sealed interface Overlay {
     data class Missing(val system: String, val games: List<Pair<String, Int>>) : Overlay
     /** Each installed emulator and whether Lumen sets its buttons for the Retro and Xbox layouts. */
     data class EmuButtons(val rows: List<Pair<String, Boolean>>) : Overlay
+    /** Every milestone, earned ones first. */
+    data class Milestones(val rows: List<io.github.emotionalleaves.lumen.data.Milestones.Milestone>) : Overlay
     /** Space used by each system's games, biggest first. */
     data class Space(val rows: List<io.github.emotionalleaves.lumen.games.GameSpace.Row>) : Overlay
     /** Your lists, with a tick on the ones this game is in, and "New list". */
@@ -1514,7 +1516,7 @@ class Nav(private val fx: Effects) {
             is Overlay.Report -> panelLine = 0
             is Overlay.Missing -> panelLine = 0
             is Overlay.EmuButtons -> panelLine = 0
-            is Overlay.Space -> panelLine = 0
+            is Overlay.Space, is Overlay.Milestones -> panelLine = 0
             is Overlay.LaunchFailed, is Overlay.Lists -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); KbPurpose.GameName -> o.game?.title.orEmpty(); KbPurpose.ListRename -> o.list.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
@@ -1588,7 +1590,7 @@ class Nav(private val fx: Effects) {
                 }
             }
             // Reading panels: up and down scroll a long text, any other button closes it.
-            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing, is Overlay.EmuButtons, is Overlay.Space -> when (p) {
+            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing, is Overlay.EmuButtons, is Overlay.Space, is Overlay.Milestones -> when (p) {
                 Pad.Up -> if (panelLine > 0) { panelLine--; fx.sound(Sfx.Move) }
                 Pad.Down -> if (panelLine < panelLines) { panelLine++; fx.sound(Sfx.Move) }
                 else -> { overlay = null; fx.sound(Sfx.Back) }
@@ -1963,9 +1965,27 @@ class Nav(private val fx: Effects) {
         fx.sound(Sfx.Back)
     }
 
+    /** On Profile: 0 = Change name, 1 = Milestones. */
+    var profileIndex by mutableStateOf(0)
+
+    /** What Lumen knows that milestones are made of (only games still here count). */
+    fun milestones(): List<io.github.emotionalleaves.lumen.data.Milestones.Milestone> {
+        val vg = visibleGames(); val keys = vg.map { it.key }.toSet()
+        val played = vg.filter { (playTime[it.key] ?: 0L) > 0 }
+        val f = io.github.emotionalleaves.lumen.data.Milestones.Facts(
+            totalMs = totalPlayTime(), longestGameMs = played.maxOfOrNull { playTime[it.key] ?: 0L } ?: 0L, games = vg.size,
+            systemsPlayed = played.map { it.platform }.distinct().size, finished = vg.count { it.key in finished },
+            bestStreak = io.github.emotionalleaves.lumen.data.PlayLog.bestStreak(playDays), lists = lists.size,
+            notes = notes.keys.count { it in keys }, daysPlayed = playLog.keys.map { it.substringBefore('|') }.toSet().size.coerceAtLeast(playDays.size),
+        )
+        return io.github.emotionalleaves.lumen.data.Milestones.of(f).sortedBy { !it.earned }
+    }
+
     private fun handleProfile(p: Pad) = when (p) {
         Pad.Back -> back()
-        Pad.Confirm -> openOverlay(Overlay.Keys(KbPurpose.ProfileName))
+        Pad.Up -> if (profileIndex > 0) { profileIndex = 0; fx.sound(Sfx.Move) } else {}
+        Pad.Down -> if (profileIndex < 1) { profileIndex = 1; fx.sound(Sfx.Move) } else {}
+        Pad.Confirm -> if (profileIndex == 1) openOverlay(Overlay.Milestones(milestones())) else openOverlay(Overlay.Keys(KbPurpose.ProfileName))
         Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
         else -> {}
     }

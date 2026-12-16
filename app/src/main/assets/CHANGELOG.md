@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.8
+- Profile → Milestones: 16 small goals Lumen notices by itself (an hour in one game, five games finished, a week-long streak, games on five systems…), with how close you are to each. All offline.
+- Sorting by Biggest first shows each game's size under it in the Library.
+
 ## v3.99.7
 - New Library sort, Biggest first (Select cycles sorts): the games taking the most space on top, for when you need room. Game info shows each game's size too.
 - Small files no longer read as "0 KB"; the Lumen data row's text fits on one line.

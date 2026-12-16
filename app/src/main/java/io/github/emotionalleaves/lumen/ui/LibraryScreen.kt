@@ -148,7 +148,7 @@ fun LibraryScreen(nav: Nav, dims: Dims) {
                             // Under the focused game: how much you've played it, so you can tell what's in progress at a glance.
                             // (Kept in every game cell but only shown on the focused one, so rows never change height.)
                             if (item is LibItem.G) Text(
-                                if (!f) "" else nav.playTime[item.game.key]?.takeIf { it > 0 }?.let { "Played " + hours(it) } ?: if (item.game.key in nav.lastUsed) "Played" else "Not played yet",
+                                if (!f) "" else if (nav.sortMode == SortMode.Biggest && nav.sortableTab()) nav.gameSizes[item.game.key]?.takeIf { it > 0 }?.let { bytes(it) } ?: "" else nav.playTime[item.game.key]?.takeIf { it > 0 }?.let { "Played " + hours(it) } ?: if (item.game.key in nav.lastUsed) "Played" else "Not played yet",
                                 color = InkFaint, fontSize = dims.sp(0.026f), maxLines = 1, textAlign = TextAlign.Center,
                             )
                         }
