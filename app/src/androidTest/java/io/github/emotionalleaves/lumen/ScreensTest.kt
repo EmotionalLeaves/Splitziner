@@ -168,6 +168,27 @@ class ScreensTest {
         assertTrue(renamed.startsWith("My Sonic Run / "))
         shot("01a2c-game-menu-rename")
         inst.runOnMainSync { act.nav.overlay = null; act.nav.names = emptyMap() }
+        // Lists: the panel with a tick on the list the game is in, then a list as a Library tab.
+        var listTab = false
+        inst.runOnMainSync {
+            (act.nav.focusedHome() as? io.github.emotionalleaves.lumen.ui.HomeItem.GameTile)?.game?.let { g ->
+                act.nav.lists = mapOf("Couch co-op" to setOf(g.key), "Comfort games" to setOf("game:/nowhere"))
+                act.nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.Lists(g); act.nav.menuIndex = 1
+            }
+        }
+        Thread.sleep(700)
+        shot("01a2d-lists-panel")
+        inst.runOnMainSync {
+            act.nav.overlay = null
+            listTab = io.github.emotionalleaves.lumen.ui.LibTab.MyList("Couch co-op") in act.nav.libTabs()
+            act.nav.openLibrary(io.github.emotionalleaves.lumen.ui.LibTab.MyList("Couch co-op"))
+        }
+        Thread.sleep(800)
+        log("list tab: $listTab")
+        assertTrue(listTab)
+        shot("01a2e-list-tab")
+        inst.runOnMainSync { act.nav.lists = emptyMap(); act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Home }
+        Thread.sleep(400)
         Thread.sleep(300)
         // Profile with a finished game and a three-day streak: the stat row must fit five tiles.
         inst.runOnMainSync {

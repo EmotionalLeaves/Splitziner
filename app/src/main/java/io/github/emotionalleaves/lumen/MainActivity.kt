@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.favorites = prefs.favorites()
         nav.notes = prefs.notes()
         nav.names = prefs.names()
+        nav.lists = prefs.lists()
         nav.sleepAt = getSharedPreferences("lumen", MODE_PRIVATE).getLong("sleep_at", 0L).takeIf { it > System.currentTimeMillis() }
         nav.finished = prefs.finished()
         nav.finishedAt = prefs.finishedAt()
@@ -479,6 +480,7 @@ class MainActivity : ComponentActivity(), Effects {
     override fun favoritesChanged(keys: Set<String>) = prefs.setFavorites(keys)
     override fun notesChanged(notes: Map<String, String>) = prefs.setNotes(notes)
     override fun namesChanged(names: Map<String, String>) = prefs.setNames(names)
+    override fun listsChanged(lists: Map<String, Set<String>>) = prefs.setLists(lists)
     override fun finishedChanged(keys: Set<String>) = prefs.setFinished(keys)
     override fun finishedAtChanged(at: Map<String, Long>) = prefs.setFinishedAt(at)
     override fun discChoiceChanged(choice: Map<String, Int>) = prefs.setDiscChoice(choice)

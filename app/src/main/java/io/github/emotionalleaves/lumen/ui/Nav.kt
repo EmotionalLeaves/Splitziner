@@ -53,7 +53,7 @@ sealed interface SettingItem {
     data class Emu(val platform: String) : SettingItem
 }
 
-enum class KbPurpose { WifiPassword, ProfileName, GameNote, GameName }
+enum class KbPurpose { WifiPassword, ProfileName, GameNote, GameName, ListName }
 
 /** Whether Lumen sets this emulator's face buttons to match the Retroid's Retro or Xbox style (see StandaloneControls). */
 fun lumenSetsButtons(pkg: String): Boolean = pkg.startsWith("com.retroarch") ||
@@ -89,6 +89,8 @@ fun sleepTimerStep(sleepAt: Long?, now: Long, dir: Int, wrap: Boolean): Int {
 const val NOTE_MAX = 120
 /** Longest name you can give a game: enough for "Pokémon Unbound (v2.1.1 hack)", short enough for a tile. */
 const val NAME_MAX = 60
+/** Longest list name: it has to fit as a Library tab ("Couch co-op", "Comfort games"). */
+const val LIST_NAME_MAX = 24
 enum class Sfx { Move, Select, Back, Open }
 enum class PowerAction(val label: String, val question: String) {
     Sleep("Sleep", "Put the device to sleep?"),
@@ -120,6 +122,8 @@ sealed interface LibTab {
     data object Finished : LibTab { override val label = "Finished" }
     /** Every game of one series ("Pokémon", "Mario"…) across all systems. */
     data class Series(val name: String) : LibTab { override val label get() = name }
+    /** One of your own lists ("Couch co-op", "Comfort games"): any games, from any systems. */
+    data class MyList(val name: String) : LibTab { override val label get() = name }
     /** Games you've played, most recent first: the quickest way back to something. */
     data object Recent : LibTab { override val label = "Recent" }
     data object Tools : LibTab { override val label = "Lumen apps" }
@@ -175,6 +179,17 @@ fun applyNames(games: List<Game>, names: Map<String, String>): List<Game> {
     }
 }
 
+/**
+ * Puts a game in a list or takes it out. A list left with no games is gone; a new name makes a new list.
+ * Names are matched ignoring case, so "couch co-op" adds to "Couch co-op" instead of making a twin.
+ */
+fun toggleInList(lists: Map<String, Set<String>>, name: String, key: String): Map<String, Set<String>> {
+    val n = lists.keys.firstOrNull { it.equals(name.trim(), ignoreCase = true) } ?: name.trim()
+    if (n.isEmpty()) return lists
+    val now = lists[n].orEmpty().let { if (key in it) it - key else it + key }
+    return if (now.isEmpty()) lists - n else lists + (n to now)
+}
+
 /** What to say when a scan turns up games that weren't there before ("New: Golden Sun"), or null for none. */
 fun newGamesText(fresh: List<Game>): String? = when (fresh.size) {
     0 -> null
@@ -217,7 +232,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Rename, Finished, Captures, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Lists, Info, Missing, Note, Rename, Finished, Captures, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), SaveAndClose("Save and close"), CloseGame("Close game"), SleepTimer("Sleep timer"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -243,6 +258,8 @@ sealed interface Overlay {
     data class Missing(val system: String, val games: List<Pair<String, Int>>) : Overlay
     /** Each installed emulator and whether Lumen sets its buttons for the Retro and Xbox layouts. */
     data class EmuButtons(val rows: List<Pair<String, Boolean>>) : Overlay
+    /** Your lists, with a tick on the ones this game is in, and "New list". */
+    data class Lists(val game: Game) : Overlay
     data object ReinstallConfirm : Overlay
     data class RestoreConfirm(val backup: io.github.emotionalleaves.lumen.data.Backup) : Overlay
     data class WhatsNew(val items: List<Pair<String, String>>) : Overlay
@@ -303,6 +320,8 @@ interface Effects {
     fun notesChanged(notes: Map<String, String>) {}
     /** Saves the names you've given games. */
     fun namesChanged(names: Map<String, String>) {}
+    /** Saves your lists of games. */
+    fun listsChanged(lists: Map<String, Set<String>>) {}
     fun finishedChanged(keys: Set<String>) {}
     fun finishedAtChanged(at: Map<String, Long>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
@@ -424,6 +443,8 @@ class Nav(private val fx: Effects) {
     var favorites by mutableStateOf<Set<String>>(emptySet())
     /** Your own note on a game, by game key: where you left off, a code, what to do next. */
     var notes by mutableStateOf<Map<String, String>>(emptyMap())
+    /** Your own lists of games, by name. */
+    var lists by mutableStateOf<Map<String, Set<String>>>(emptyMap())
     /** Games you've beaten or are done with (you mark them in the game menu). */
     var finished by mutableStateOf<Set<String>>(emptySet())
     var finishedAt by mutableStateOf<Map<String, Long>>(emptyMap())
@@ -569,7 +590,7 @@ class Nav(private val fx: Effects) {
     fun seriesGames(name: String): List<Game> = visibleGames().filter { seriesOf(it) == name }
 
     /** Library tabs that sort like a game list (by name, recent, popular…). */
-    fun sortableTab(t: LibTab = libTab) = t is LibTab.Games || t == LibTab.Favorites || t is LibTab.Series
+    fun sortableTab(t: LibTab = libTab) = t is LibTab.Games || t == LibTab.Favorites || t is LibTab.Series || t is LibTab.MyList
 
     /** Loaded art by key ("B:" box, "S:" screenshot). A state map, so only the tile whose art arrived redraws. */
     val artMap = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
@@ -647,7 +668,7 @@ class Nav(private val fx: Effects) {
 
     /** The Library's tabs; asked for on every frame, so rebuilt only when what they depend on changes. */
     fun libTabs(): List<LibTab> {
-        val key = listOf(visibleGames(), favorites, finished, lastUsed, apps, libTab as? LibTab.Series, platformNames)
+        val key = listOf(visibleGames(), favorites, finished, lastUsed, apps, libTab as? LibTab.Series, platformNames, lists)
         libTabsCache?.let { (k, v) -> if (k.indices.all { k[it] === key[it] || (it == 5 && k[it] == key[it]) }) return v }
         return computeLibTabs().also { libTabsCache = key to it }
     }
@@ -658,7 +679,8 @@ class Nav(private val fx: Effects) {
         val systems = vg.groupBy { it.platform }.keys.sortedBy { systemLabel(it).lowercase() }
             .map { LibTab.Games(it, systemLabel(it)) }
         val fav = (if (vg.any { it.key in favorites }) listOf(LibTab.Favorites) else emptyList()) +
-            (if (vg.any { it.key in finished }) listOf(LibTab.Finished) else emptyList())
+            (if (vg.any { it.key in finished }) listOf(LibTab.Finished) else emptyList()) +
+            lists.keys.sortedBy { it.lowercase() }.filter { n -> vg.any { it.key in lists[n].orEmpty() } }.map { LibTab.MyList(it) }
         val recent = if (vg.any { it.key in lastUsed }) listOf(LibTab.Recent) else emptyList()
         val series = (seriesTabsCache?.takeIf { it.first === vg }?.second
             ?: io.github.emotionalleaves.lumen.games.Series.tabs(vg.map { seriesOf(it) }).map { LibTab.Series(it.first) }.also { seriesTabsCache = vg to it })
@@ -688,7 +710,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, finishedAt, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, finishedAt, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null, lists)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
@@ -700,6 +722,7 @@ class Nav(private val fx: Effects) {
         // Newest first: the trophy shelf reads like a diary (games finished before dates were kept go last).
         LibTab.Finished -> visibleGames().filter { it.key in finished }.sortedByDescending { finishedAt[it.key] ?: 0L }.map { LibItem.G(it) }
         is LibTab.Series -> sortGames(seriesGames(t.name)).map { LibItem.G(it) }
+        is LibTab.MyList -> lists[t.name].orEmpty().let { keys -> sortGames(visibleGames().filter { it.key in keys }).map { LibItem.G(it) } }
         LibTab.Recent -> visibleGames().filter { it.key in lastUsed }.sortedByDescending { lastUsed[it.key] }.map { LibItem.G(it) }
         LibTab.Tools -> Tool.entries.map { LibItem.T(it) }
     }
@@ -1099,6 +1122,12 @@ class Nav(private val fx: Effects) {
         apps.filter { it.kind == Kind.Emulator }.distinctBy { it.label }.sortedBy { it.label.lowercase() }.map { it.label to lumenSetsButtons(it.pkg) }
 
     /** The hub card for the focused game's series ("All Pokémon games"), when you have more than one of them. */
+    /** Your list names, A to Z (the Lists panel shows them, then "New list"). */
+    fun listNames(): List<String> = lists.keys.sortedBy { it.lowercase() }
+
+    /** The lists a game is in, A to Z. */
+    fun listsOf(g: Game): List<String> = listNames().filter { g.key in lists[it].orEmpty() }
+
     fun seriesCard(g: Game): String? = seriesOf(g)?.takeIf { s -> seriesGames(s).size > 1 }?.let { "All $it games" }
 
     private fun activateHub(item: HomeItem?, i: Int) {
@@ -1411,7 +1440,7 @@ class Nav(private val fx: Effects) {
             is Overlay.Report -> panelLine = 0
             is Overlay.Missing -> panelLine = 0
             is Overlay.EmuButtons -> panelLine = 0
-            is Overlay.LaunchFailed -> menuIndex = 0
+            is Overlay.LaunchFailed, is Overlay.Lists -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); KbPurpose.GameName -> o.game?.title.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
         }
@@ -1425,8 +1454,10 @@ class Nav(private val fx: Effects) {
                 Overlay.Power, Overlay.Perf -> Overlay.Quick
                 is Overlay.Confirm -> Overlay.Power
                 is Overlay.GameInfo -> Overlay.GameMenu(o.game)
+                is Overlay.Lists -> Overlay.GameMenu(o.game)
                 else -> null
             }
+            if (o is Overlay.Lists) menuIndex = gameActions(o.game).indexOf(GameAction.Lists).coerceAtLeast(0)
             if (o is Overlay.GameInfo) menuIndex = gameActions(o.game).indexOf(GameAction.Info).coerceAtLeast(0)
             return
         }
@@ -1527,6 +1558,21 @@ class Nav(private val fx: Effects) {
                 Pad.Confirm -> { overlay = null; if (confirmIndex == 0) { fx.sound(Sfx.Select); fx.setUpEmulators(o.game) } else fx.sound(Sfx.Back) }
                 else -> {}
             }
+            is Overlay.Lists -> {
+                val names = listNames()
+                when (p) {
+                    Pad.Up, Pad.Left -> if (menuIndex > 0) { menuIndex--; fx.sound(Sfx.Move) }
+                    Pad.Down, Pad.Right -> if (menuIndex < names.size) { menuIndex++; fx.sound(Sfx.Move) }
+                    Pad.Confirm -> names.getOrNull(menuIndex)?.let { n ->
+                        val on = o.game.key !in lists[n].orEmpty()
+                        lists = toggleInList(lists, n, o.game.key); fx.listsChanged(lists); fx.sound(Sfx.Select)
+                        toast = if (on) "Added to $n" else if (n in lists) "Taken out of $n" else "Taken out of $n (the list was empty, so it's gone)"
+                        menuIndex = menuIndex.coerceAtMost(listNames().size)
+                        if (!on && libTab == LibTab.MyList(n) && screen == Screen.Library) clampFocus()
+                    } ?: openOverlay(Overlay.Keys(KbPurpose.ListName, game = o.game))
+                    else -> {}
+                }
+            }
             is Overlay.LaunchFailed -> {
                 val opts = launchFailedOptions(o)
                 when (p) {
@@ -1555,6 +1601,14 @@ class Nav(private val fx: Effects) {
                             notes = if (text.isEmpty()) notes - g.key else notes + (g.key to text)
                             fx.notesChanged(notes)
                             toast = if (text.isEmpty()) "Note removed" else "Note saved. It shows on Home when you pick this game."
+                        }
+                        KbPurpose.ListName -> o.game?.let { g ->
+                            val name = keyboard.text.trim().take(LIST_NAME_MAX)
+                            if (name.isNotEmpty()) {
+                                val existing = lists.keys.firstOrNull { it.equals(name, ignoreCase = true) }
+                                if (existing == null || g.key !in lists[existing].orEmpty()) { lists = toggleInList(lists, name, g.key); fx.listsChanged(lists) }
+                                toast = "Added to ${existing ?: name}. It's a tab in the Library now."
+                            }
                         }
                         KbPurpose.GameName -> o.game?.let { g ->
                             val text = keyboard.text.trim().take(NAME_MAX)
@@ -1612,6 +1666,7 @@ class Nav(private val fx: Effects) {
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
                         GameAction.Note -> openOverlay(Overlay.Keys(KbPurpose.GameNote, game = o.game))
                         GameAction.Rename -> openOverlay(Overlay.Keys(KbPurpose.GameName, game = o.game))
+                        GameAction.Lists -> openOverlay(if (lists.isEmpty()) Overlay.Keys(KbPurpose.ListName, game = o.game) else Overlay.Lists(o.game))
                         GameAction.Captures -> {
                             val name = io.github.emotionalleaves.lumen.root.Root.captureTitle(o.game.title).replace('-', ' ')
                             overlay = null; fx.sound(Sfx.Select); openScreen(Screen.Captures); captureGame = name

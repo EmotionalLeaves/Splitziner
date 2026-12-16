@@ -46,6 +46,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.CollectionsBookmark
@@ -285,6 +289,18 @@ fun LumenApp(nav: Nav) {
                     Pill("Not now", nav.confirmIndex == 1, dims, Modifier.clickable { nav.confirmIndex = 1; nav.tap(Pad.Confirm) })
                 }
             }
+            is Overlay.Lists -> CenterPanel(dims) {
+                Text("Lists for ${o.game.title}", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Column(Modifier.heightIn(max = dims.h * 0.6f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    nav.listNames().forEachIndexed { i, n ->
+                        val inIt = o.game.key in nav.lists[n].orEmpty()
+                        MenuRow(if (inIt) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, n, nav.menuIndex == i, dims, value = "${nav.lists[n].orEmpty().size}") { nav.menuIndex = i; nav.tap(Pad.Confirm) }
+                    }
+                    MenuRow(Icons.Rounded.Add, "New list", nav.menuIndex == nav.listNames().size, dims) { nav.menuIndex = nav.listNames().size; nav.tap(Pad.Confirm) }
+                }
+                Text("${confirmGlyph(nav.settings.nintendoLayout)} puts it in or takes it out  ·  each list is a Library tab", color = InkFaint, fontSize = dims.sp(0.026f))
+            }
             is Overlay.LaunchFailed -> CenterPanel(dims) {
                 Text("${o.game.title} didn't start", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
                 Text("${o.player} closed right away. ${o.hint}", color = InkSoft, fontSize = dims.sp(0.034f))
@@ -294,7 +310,7 @@ fun LumenApp(nav: Nav) {
             is Overlay.Keys -> Box(Modifier.fillMaxSize().background(Night.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        when (o.purpose) { KbPurpose.WifiPassword -> "Password for ${o.wifi?.ssid}"; KbPurpose.GameNote -> "Note for ${o.game?.title}"; KbPurpose.GameName -> "New name for ${o.game?.fileTitle ?: o.game?.title}"; else -> "Your name" },
+                        when (o.purpose) { KbPurpose.WifiPassword -> "Password for ${o.wifi?.ssid}"; KbPurpose.GameNote -> "Note for ${o.game?.title}"; KbPurpose.GameName -> "New name for ${o.game?.fileTitle ?: o.game?.title}"; KbPurpose.ListName -> "Name a new list for ${o.game?.title}"; else -> "Your name" },
                         color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold,
                     )
                     Text("${xGlyph()} deletes  ·  Start or Done finishes  ·  ${backGlyph(nav.settings.nintendoLayout)} cancels", color = InkSoft, fontSize = dims.sp(0.032f))
@@ -626,6 +642,7 @@ private fun GameMenu(nav: Nav, game: io.github.emotionalleaves.lumen.games.Game,
                 GameAction.Series -> MenuRow(Icons.Rounded.CollectionsBookmark, "More from this series", f, dims, sub = nav.seriesOf(game)?.let { s -> "${nav.seriesGames(s).size} ${s} games on all your systems" }, onClick = click)
                 GameAction.Missing -> MenuRow(Icons.Rounded.Search, "Missing ${nav.systemName(game)} games", f, dims, sub = "The best-known ones you don't have yet", onClick = click)
                 GameAction.Note -> MenuRow(Icons.Rounded.EditNote, if (game.key in nav.notes) "Edit your note" else "Write a note", f, dims, sub = nav.notes[game.key] ?: "Where you left off, a password, what to do next", onClick = click)
+                GameAction.Lists -> MenuRow(Icons.Rounded.PlaylistAdd, "Add to a list", f, dims, sub = nav.listsOf(game).takeIf { it.isNotEmpty() }?.let { "In ${it.joinToString(", ")}" } ?: "Your own shelves, like \"Couch co-op\"", onClick = click)
                 GameAction.Rename -> MenuRow(Icons.Rounded.DriveFileRenameOutline, "Rename", f, dims, sub = game.fileTitle?.let { "Was $it · clear the name to put it back" } ?: "Give it a clearer name everywhere in Lumen", onClick = click)
                 GameAction.Finished -> MenuRow(Icons.Rounded.EmojiEvents, if (game.key in nav.finished) "Not finished yet" else "Mark as finished", f, dims, sub = if (game.key in nav.finished) "Takes it off your Finished shelf" else "Beat it? Put it on your Finished shelf", onClick = click)
                 GameAction.Captures -> nav.capturesOf(game).size.let { n -> MenuRow(Icons.Rounded.PhotoLibrary, "Screenshots and clips", f, dims, sub = "$n from this game", onClick = click) }

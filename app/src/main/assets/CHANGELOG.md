@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.96.0
+- Make your own lists of games, like "Couch co-op" or "Comfort games": game menu → Add to a list. Each list becomes a Library tab, mixing any systems, and can be sorted like the rest.
+- Put a game in or take it out of a list from the same panel; a list with no games left goes away by itself.
+
 ## v3.95.0
 - Rename any game from its menu (Rename): fixes hacks and odd files like "unbound_v211" for good. The new name is used everywhere in Lumen and survives rescans.
 - Clear the name (or type the original) to put it back; the menu shows what it was.

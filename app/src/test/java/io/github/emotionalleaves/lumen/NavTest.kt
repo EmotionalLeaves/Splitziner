@@ -103,6 +103,8 @@ class FakeFx : Effects {
     var savedFinished: Set<String>? = null
     override fun finishedChanged(keys: Set<String>) { savedFinished = keys }
     override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
+    var savedLists: Map<String, Set<String>>? = null
+    override fun listsChanged(lists: Map<String, Set<String>>) { savedLists = lists }
     var savedNames: Map<String, String>? = null
     override fun namesChanged(names: Map<String, String>) { savedNames = names }
     override fun lastLaunchReport() = ""
@@ -388,6 +390,41 @@ class NavTest {
         nav.names = mapOf(hack.key to "Pokemon Unbound")
         assertEquals("Pokemon Unbound", nav.games.single().title)
         assertTrue(io.github.emotionalleaves.lumen.ui.applyNames(nav.games, emptyMap()).single().let { it.title == "unbound v211" && it.fileTitle == null })
+    }
+
+    @Test fun listsAreMadeFilledAndBecomeTabs() {
+        val a = g("Mario Kart", "n64"); val b = g("Bomberman", "snes"); val c = g("Golden Sun", "gba")
+        nav.games = listOf(a, b, c)
+        // No lists yet: the action goes straight to naming one.
+        nav.overlay = Overlay.GameMenu(a); nav.menuIndex = nav.gameActions(a).indexOf(GameAction.Lists)
+        keys(Pad.Confirm)
+        assertEquals(io.github.emotionalleaves.lumen.ui.KbPurpose.ListName, (nav.overlay as Overlay.Keys).purpose)
+        nav.keyboard.reset(" Couch co-op ")
+        keys(Pad.Menu)
+        assertEquals(mapOf("Couch co-op" to setOf(a.key)), fx.savedLists)
+        assertTrue(LibTab.MyList("Couch co-op") in nav.libTabs())
+        // With a list, the panel shows it then "New list"; Confirm puts the game in.
+        nav.overlay = Overlay.GameMenu(b); nav.menuIndex = nav.gameActions(b).indexOf(GameAction.Lists)
+        keys(Pad.Confirm)
+        assertTrue(nav.overlay is Overlay.Lists)
+        assertEquals(0, nav.menuIndex)
+        keys(Pad.Confirm)
+        assertEquals(setOf(a.key, b.key), nav.lists["Couch co-op"])
+        assertEquals(listOf("Couch co-op"), nav.listsOf(b))
+        nav.openLibrary(LibTab.MyList("Couch co-op"))
+        assertEquals(setOf("Bomberman", "Mario Kart"), nav.libraryItems().map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game.title }.toSet())
+        // Back from the panel returns to the game menu on the same row.
+        nav.overlay = Overlay.Lists(b); keys(Pad.Back)
+        assertTrue(nav.overlay is Overlay.GameMenu)
+        assertEquals(nav.gameActions(b).indexOf(GameAction.Lists), nav.menuIndex)
+    }
+
+    @Test fun anEmptiedListGoesAway() {
+        val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
+        assertEquals(mapOf("Comfort" to setOf("k1")), l)
+        assertEquals(mapOf("Comfort" to setOf("k1", "k2")), io.github.emotionalleaves.lumen.ui.toggleInList(l, "comfort ", "k2"))
+        assertTrue(io.github.emotionalleaves.lumen.ui.toggleInList(l, "Comfort", "k1").isEmpty())
+        assertEquals(l, io.github.emotionalleaves.lumen.ui.toggleInList(l, "  ", "k9"))
     }
 
     @Test fun finishedGamesGetABadgeAndAShelf() {
