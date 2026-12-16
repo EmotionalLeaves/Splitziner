@@ -213,6 +213,23 @@ class Prefs(context: Context) {
     fun setNoteTipsShown(n: Int) = sp.edit().putInt("noteTips", n).apply()
     fun noteTipShown() = sp.edit().putInt("tipsShown", tipsShown() + 1).apply()
 
+    /** Everything stored, for the copy on shared storage (see LumenData). */
+    fun all(): Map<String, *> = sp.all
+
+    /** Replaces what LumenData keeps with [values] (from the copy on shared storage); flags are left alone. */
+    fun replaceAll(values: Map<String, Any>) {
+        val e = sp.edit()
+        sp.all.keys.filter { LumenData.keep(it) }.forEach { e.remove(it) }
+        values.forEach { (k, v) ->
+            when (v) {
+                is String -> e.putString(k, v); is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v); is Float -> e.putFloat(k, v)
+                is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+            }
+        }
+        e.commit()
+    }
+
     fun flag(name: String) = sp.getBoolean("flag_$name", false)
     fun setFlag(name: String) = sp.edit().putBoolean("flag_$name", true).apply()
     fun clearFlag(name: String) = sp.edit().remove("flag_$name").apply()

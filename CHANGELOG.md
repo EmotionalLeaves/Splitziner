@@ -2,6 +2,11 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.98.0
+- Lumen now keeps a copy of its own data (play time, favorites, notes, lists, renamed games, finished games and settings) in Lumen/lumen-data.json on your storage, updated whenever you leave Lumen.
+- If Lumen is ever reinstalled or wiped, it finds that file on first start and puts everything back ("Welcome back").
+- Saves backups now include it too; restoring a backup onto a fresh install brings your play time and lists back with the saves.
+
 ## v3.97.1
 - In the Lists panel, press X on a list to rename it. Clear the name to delete the list (its games stay in your Library); type another list's name to merge the two.
 

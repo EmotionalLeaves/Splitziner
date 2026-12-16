@@ -79,7 +79,7 @@ class ScreensTest {
     @Test
     fun walkThroughEveryScreen() {
         makeRoms()
-        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("flag_data_checked", true).putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
         act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         Thread.sleep(4000)
         val real = act.nav.apps

@@ -76,7 +76,7 @@ class RetroArchLaunchTest {
         log("rom in place: $listing")
         assertTrue("the test game wasn't copied: $listing", listing.contains("32768"))
 
-        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("flag_data_checked", true).putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
         val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         Thread.sleep(4000)
         val game = Game(path, "gb", "Lumen Test", "World", "Lumen Test (World).gb", 0L)
@@ -168,7 +168,7 @@ class RetroArchLaunchTest {
             script.append("mkdir -p /sdcard/ROMs/$sys\ncp '${f.absolutePath}' '/sdcard/ROMs/$sys/$name'\n")
         }
         sh("sh " + File(dir, "put-all.sh").apply { writeText(script.toString()) }.absolutePath)
-        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("flag_data_checked", true).putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
         val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         Thread.sleep(3000)
         val failures = mutableListOf<String>()
@@ -206,7 +206,7 @@ class RetroArchLaunchTest {
         val staged = File(dir, "Lumen Test (World).gb").apply { writeBytes(tinyRom()) }
         val path = "/sdcard/ROMs/gb/Lumen Test (World).gb"
         sh("sh " + File(dir, "put-gb.sh").apply { writeText("mkdir -p /sdcard/ROMs/gb\ncp '${staged.absolutePath}' '$path'\n") }.absolutePath)
-        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+        ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("flag_data_checked", true).putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
         val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         Thread.sleep(3000)
         sh("am force-stop $pkg")

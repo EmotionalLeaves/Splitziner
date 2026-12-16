@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.emotionalleaves.lumen.games.Game
 import io.github.emotionalleaves.lumen.root.Root
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -56,7 +57,7 @@ class RootedLaunchTest {
             val path = "/sdcard/ROMs/gba/$name"
             sh("sh " + File(dir, "put.sh").apply { writeText("mkdir -p /sdcard/ROMs/gba\ncp '${staged.absolutePath}' '$path'\n") }.absolutePath)
 
-            ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+            ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("flag_data_checked", true).putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
             val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             var tries = 0
             while (!act.nav.rootAvailable && tries++ < 40) Thread.sleep(250)
@@ -251,6 +252,44 @@ class RootedLaunchTest {
         }
     }
 
+    /** Lumen keeps a copy of its data on shared storage; wiping Lumen (as a reinstall does) brings it back. */
+    @Test
+    fun lumenDataComesBackAfterAReinstall() {
+        assumeTrue("no stand-in su on this emulator", File(su).exists())
+        Root.su = su
+        val file = "/sdcard/Lumen/lumen-data.json"
+        val key = "game:/sdcard/ROMs/gba/Keep Me.gba"
+        try {
+            sh("rm -f $file")
+            val sp = ctx.getSharedPreferences("lumen", 0)
+            sp.edit().clear().putBoolean("flag_data_checked", true).putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true)
+                .putStringSet("favorites", setOf(key)).putString("lists", "{\"Couch co-op\":\"$key\"}").commit()
+            val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            Thread.sleep(2500)
+            // Leaving Lumen writes the copy.
+            sh("am start -a android.settings.SETTINGS")
+            var written = ""
+            var w = 0
+            while (!written.contains("Couch co-op") && w++ < 20) { Thread.sleep(500); written = sh("cat $file") }
+            log("data file: ${written.length} chars, has the list: ${written.contains("Couch co-op")}")
+            assertTrue("Lumen didn't write its data file", written.contains("Couch co-op"))
+            // A reinstall: Lumen's own data is gone.
+            inst.runOnMainSync { act.finish() }
+            Thread.sleep(1500)
+            sp.edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true).commit()
+            val again = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            var waited = 0
+            while (again.nav.lists.isEmpty() && waited++ < 60) Thread.sleep(250)
+            log("restored: lists=${again.nav.lists.keys} favorites=${again.nav.favorites} toast=${again.nav.toast}")
+            shot("45-rooted-welcome-back")
+            assertEquals(setOf("Couch co-op"), again.nav.lists.keys)
+            assertEquals(setOf(key), again.nav.favorites)
+        } finally {
+            sh("rm -f $file")
+            Root.su = "su"
+        }
+    }
+
     /** A core that won't load (mGBA replaced with junk): Lumen must try safe settings, then switch cores by itself. */
     @Test
     fun brokenCoreMakesLumenFindAnother() {
@@ -267,7 +306,7 @@ class RootedLaunchTest {
             val staged = File(dir, name).apply { writeBytes(gbaRom()) }
             val path = "/sdcard/ROMs/gba/$name"
             sh("sh " + File(dir, "put2.sh").apply { writeText("mkdir -p /sdcard/ROMs/gba\ncp '${staged.absolutePath}' '$path'\n") }.absolutePath)
-            ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true)
+            ctx.getSharedPreferences("lumen", 0).edit().clear().putBoolean("flag_data_checked", true).putBoolean("intro", false).putBoolean("sounds", false).putBoolean("welcomed", true)
                 .putBoolean("flag_backupcores_${java.time.LocalDate.now()}", true).commit()
             val act = inst.startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             var tries = 0

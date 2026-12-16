@@ -30,6 +30,8 @@ object Backups {
         "Android/data/org.azahar_emu.azahar/files/sdmc", "Android/data/org.azahar_emu.azahar/files/states",
         "Android/data/io.github.lime3ds.android/files/sdmc", "Android/data/io.github.lime3ds.android/files/states",
         "Android/data/dev.eden.eden_emulator/files/nand/user/save", "Android/data/me.magnum.melonds/files",
+        // Lumen's own play time, notes, lists and settings (written just before each backup).
+        LumenData.BACKUP_PATH,
     )
 
     /** Save files RetroArch and others keep next to the ROMs themselves. */

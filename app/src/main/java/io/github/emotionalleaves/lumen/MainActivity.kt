@@ -137,23 +137,8 @@ class MainActivity : ComponentActivity(), Effects {
             localFiles = { library.storageRoots().flatMap { r -> listOf(java.io.File(r, "Download"), java.io.File(r, "Downloads"), r) }.flatMap { it.listFiles()?.toList() ?: emptyList() } }
         }
 
-        nav.settings = prefs.settings()
-        nav.lastUsed = prefs.lastUsed()
-        nav.pinned = prefs.pinned()
-        nav.unpinned = prefs.unpinned()
-        nav.hidden = prefs.hidden()
-        nav.perfModes = prefs.perfModes()
-        nav.playTime = prefs.playTime()
-        nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
-        nav.favorites = prefs.favorites()
-        nav.notes = prefs.notes()
-        nav.names = prefs.names()
-        nav.lists = prefs.lists()
-        nav.sleepAt = getSharedPreferences("lumen", MODE_PRIVATE).getLong("sleep_at", 0L).takeIf { it > System.currentTimeMillis() }
-        nav.finished = prefs.finished()
-        nav.finishedAt = prefs.finishedAt()
-        nav.discChoice = prefs.discChoice()
-        nav.versionChoice = prefs.versionChoice()
+        loadSaved()
+        restoreDataIfFresh()
         // The popularity table for the "Most popular" sort ships in the app (works offline).
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { assets.open("popularity.dat").use { io.github.emotionalleaves.lumen.games.Popularity.load(it) } }
@@ -162,8 +147,6 @@ class MainActivity : ComponentActivity(), Effects {
                 if (nav.popularityReady && nav.games.isNotEmpty()) lifecycleScope.launch { refreshCoverage(nav.games.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }) }
             }
         }
-        nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.entries.firstOrNull { it.name == prefs.sortMode } ?: io.github.emotionalleaves.lumen.ui.SortMode.Name
-        nav.androidTheme = prefs.androidTheme
         nav.platformNames = library.platforms.all.associate { it.id to it.shortName } + io.github.emotionalleaves.lumen.games.PcGames.PLATFORMS
         library.art.downloads = nav.settings.boxArt
         library.extraRoots = prefs.romFolders()
@@ -239,10 +222,80 @@ class MainActivity : ComponentActivity(), Effects {
         }
     }
 
+    /** Puts what Lumen keeps (settings, play time, favorites, notes, lists…) into the screens' state. */
+    private fun loadSaved() {
+        nav.settings = prefs.settings()
+        io.github.emotionalleaves.lumen.input.ControllerStyle.entries.firstOrNull { it.name == prefs.controllerStyle }?.let { io.github.emotionalleaves.lumen.input.ButtonLabels.style = it }
+        nav.lastUsed = prefs.lastUsed()
+        nav.pinned = prefs.pinned()
+        nav.unpinned = prefs.unpinned()
+        nav.hidden = prefs.hidden()
+        nav.perfModes = prefs.perfModes()
+        nav.playTime = prefs.playTime()
+        nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
+        nav.favorites = prefs.favorites()
+        nav.notes = prefs.notes()
+        nav.names = prefs.names()
+        nav.lists = prefs.lists()
+        nav.sleepAt = getSharedPreferences("lumen", MODE_PRIVATE).getLong("sleep_at", 0L).takeIf { it > System.currentTimeMillis() }
+        nav.finished = prefs.finished()
+        nav.finishedAt = prefs.finishedAt()
+        nav.discChoice = prefs.discChoice()
+        nav.versionChoice = prefs.versionChoice()
+        nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.entries.firstOrNull { it.name == prefs.sortMode } ?: io.github.emotionalleaves.lumen.ui.SortMode.Name
+        nav.androidTheme = prefs.androidTheme
+    }
+
+    /**
+     * On a fresh install (nothing played, no favorites), brings back the copy of Lumen's data on shared storage
+     * (see LumenData), so a reinstall loses nothing. Root reads it when Lumen can't yet see shared storage.
+     */
+    private fun restoreDataIfFresh() {
+        if (prefs.flag("data_checked") || io.github.emotionalleaves.lumen.data.LumenData.hasHistory(prefs.all())) { prefs.setFlag("data_checked"); return }
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) { readDataFile() }
+            prefs.setFlag("data_checked")
+            if (text != null && importData(text)) nav.toast = "Welcome back: your play time, favorites, notes and lists are restored"
+        }
+    }
+
+    private fun readDataFile(): String? {
+        val path = io.github.emotionalleaves.lumen.data.LumenData.PATH
+        return runCatching { java.io.File(path).takeIf { it.isFile }?.readText() }.getOrNull()
+            ?: if (Root.available()) Root.run("cat '$path' 2>/dev/null", 20).out.takeIf { it.trimStart().startsWith("{") } else null
+    }
+
+    /** Replaces Lumen's data with the file's and reloads it. False if the file isn't usable. */
+    private fun importData(text: String): Boolean {
+        val values = io.github.emotionalleaves.lumen.data.LumenData.import(text) ?: return false
+        if (!io.github.emotionalleaves.lumen.data.LumenData.hasHistory(values)) return false
+        prefs.replaceAll(values)
+        loadSaved()
+        nav.clampFocus()
+        return true
+    }
+
+    /**
+     * Writes the copy of Lumen's data to shared storage. Never on a fresh install (it would overwrite
+     * the very file a reinstall restores from).
+     */
+    private fun writeDataFile() {
+        val all = prefs.all()
+        if (!io.github.emotionalleaves.lumen.data.LumenData.hasHistory(all)) return
+        val text = io.github.emotionalleaves.lumen.data.LumenData.export(all, System.currentTimeMillis())
+        val f = java.io.File(io.github.emotionalleaves.lumen.data.LumenData.PATH)
+        val ok = runCatching { f.parentFile?.mkdirs(); java.io.File(f.path + ".tmp").apply { writeText(text) }.renameTo(f) }.getOrDefault(false)
+        if (!ok && Root.available()) {
+            val tmp = java.io.File(cacheDir, "lumen-data.json").apply { writeText(text) }
+            Root.run("mkdir -p '${f.parent}' && cp '${tmp.path}' '${f.path}' && chmod 666 '${f.path}'", 20)
+        }
+    }
+
     private fun updateMusic() = fadeMusic(if (musicWanted()) musicMax else 0f, if (musicWanted()) 2500 else 400)
 
     override fun onPause() {
         super.onPause()
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { writeDataFile() } }
         fadeMusic(0f, 250)
         watchForeground()
     }
@@ -655,7 +708,7 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun backupNow() {
         lifecycleScope.launch {
-            val (b, msg) = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.backUp(romDirs()) }
+            val (b, msg) = withContext(Dispatchers.IO) { runCatching { writeDataFile() }; io.github.emotionalleaves.lumen.data.Backups.backUp(romDirs()) }
             nav.backupBusy = false
             nav.toast = if (b != null) "Backed up (${io.github.emotionalleaves.lumen.ui.bytes(b.bytes)})" else msg
             if (b != null) prefs.lastBackup = System.currentTimeMillis()
@@ -665,9 +718,12 @@ class MainActivity : ComponentActivity(), Effects {
 
     override fun restoreBackup(path: String) {
         lifecycleScope.launch {
+            val fresh = !io.github.emotionalleaves.lumen.data.LumenData.hasHistory(prefs.all())
             val ok = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.data.Backups.restore(path) }
             nav.backupBusy = false
-            nav.toast = if (ok) "Saves restored" else "Couldn't restore that backup"
+            // Lumen's own data comes back too, but only onto a fresh install: an old backup shouldn't undo today's play time.
+            val data = ok && fresh && withContext(Dispatchers.IO) { readDataFile() }?.let { importData(it) } == true
+            nav.toast = if (!ok) "Couldn't restore that backup" else if (data) "Saves, play time, notes and lists restored" else "Saves restored"
         }
     }
 
@@ -700,6 +756,7 @@ class MainActivity : ComponentActivity(), Effects {
         lifecycleScope.launch(Dispatchers.IO) {
             delay(20_000) // after start-up has settled
             if (!Root.available()) return@launch
+            runCatching { writeDataFile() }
             val (b, _) = io.github.emotionalleaves.lumen.data.Backups.backUp(romDirs())
             if (b != null) prefs.lastBackup = System.currentTimeMillis()
         }
