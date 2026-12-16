@@ -185,6 +185,10 @@ class Prefs(context: Context) {
     fun notes(): Map<String, String> = readMap("notes") { it.toString() }
     fun setNotes(notes: Map<String, String>) = writeMap("notes", notes)
 
+    /** Names you've given games, by game key. */
+    fun names(): Map<String, String> = readMap("names") { it.toString() }
+    fun setNames(names: Map<String, String>) = writeMap("names", names)
+
     fun finished(): Set<String> = sp.getStringSet("finished", emptySet())!!.toSet()
     /** When each game was marked finished (games finished before this was kept have no date). */
     fun finishedAt(): Map<String, Long> = readMap("finishedAt") { it.toString().toLongOrNull() ?: 0L }

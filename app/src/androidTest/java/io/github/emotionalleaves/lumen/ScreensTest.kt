@@ -152,6 +152,23 @@ class ScreensTest {
         shot("01a2b-home-sleep-timer")
         inst.runOnMainSync { act.nav.sleepAt = null }
         inst.runOnMainSync { act.nav.notes = emptyMap() }
+        // A renamed game: its new name everywhere, and the menu row says what it was.
+        var renamed = ""
+        inst.runOnMainSync {
+            (act.nav.focusedHome() as? io.github.emotionalleaves.lumen.ui.HomeItem.GameTile)?.game?.let { g ->
+                act.nav.names = mapOf(g.key to "My Sonic Run")
+                val r = act.nav.games.first { it.key == g.key }
+                renamed = r.title + " / " + r.fileTitle
+                act.nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.GameMenu(r)
+                act.nav.menuIndex = act.nav.gameActions(r).indexOf(io.github.emotionalleaves.lumen.ui.GameAction.Rename)
+            }
+        }
+        Thread.sleep(700)
+        log("renamed: $renamed")
+        assertTrue(renamed.startsWith("My Sonic Run / "))
+        shot("01a2c-game-menu-rename")
+        inst.runOnMainSync { act.nav.overlay = null; act.nav.names = emptyMap() }
+        Thread.sleep(300)
         // Profile with a finished game and a three-day streak: the stat row must fit five tiles.
         inst.runOnMainSync {
             act.nav.finished = setOf(act.nav.games.first().key); act.nav.finishedAt = mapOf(act.nav.games.first().key to System.currentTimeMillis())

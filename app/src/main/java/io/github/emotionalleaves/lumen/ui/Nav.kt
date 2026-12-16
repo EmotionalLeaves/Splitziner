@@ -53,7 +53,7 @@ sealed interface SettingItem {
     data class Emu(val platform: String) : SettingItem
 }
 
-enum class KbPurpose { WifiPassword, ProfileName, GameNote }
+enum class KbPurpose { WifiPassword, ProfileName, GameNote, GameName }
 
 /** Whether Lumen sets this emulator's face buttons to match the Retroid's Retro or Xbox style (see StandaloneControls). */
 fun lumenSetsButtons(pkg: String): Boolean = pkg.startsWith("com.retroarch") ||
@@ -87,6 +87,8 @@ fun sleepTimerStep(sleepAt: Long?, now: Long, dir: Int, wrap: Boolean): Int {
 
 /** Longest game note: a line or two, enough for "where I left off" without becoming a diary. */
 const val NOTE_MAX = 120
+/** Longest name you can give a game: enough for "Pokémon Unbound (v2.1.1 hack)", short enough for a tile. */
+const val NAME_MAX = 60
 enum class Sfx { Move, Select, Back, Open }
 enum class PowerAction(val label: String, val question: String) {
     Sleep("Sleep", "Put the device to sleep?"),
@@ -160,6 +162,19 @@ fun launchTip(rootAvailable: Boolean, gameMenu: Boolean, isRetroArch: Boolean, s
     else -> null
 }
 
+/**
+ * Gives renamed games the name you chose (by game key), and puts back the file's own name for games you've
+ * un-renamed. Hacks and odd dumps often have file names like "unbound_v211"; this is how you fix them for good.
+ */
+fun applyNames(games: List<Game>, names: Map<String, String>): List<Game> {
+    if (names.isEmpty() && games.none { it.fileTitle != null }) return games
+    return games.map { g ->
+        val base = g.fileTitle ?: g.title
+        val name = names[g.key]
+        if (name != null) g.copy(title = name, fileTitle = base) else if (g.fileTitle != null) g.copy(title = base, fileTitle = null) else g
+    }
+}
+
 /** What to say when a scan turns up games that weren't there before ("New: Golden Sun"), or null for none. */
 fun newGamesText(fresh: List<Game>): String? = when (fresh.size) {
     0 -> null
@@ -202,7 +217,7 @@ sealed interface LibItem {
     data class T(val tool: Tool) : LibItem
 }
 
-enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Finished, Captures, Hide, Delete }
+enum class GameAction { Play, Continue, Version, Disc, Series, Emulator, EmulatorForAll, Favorite, Info, Missing, Note, Rename, Finished, Captures, Hide, Delete }
 
 enum class QuickCard(val label: String) {
     Resume("Return to game"), GameSettings("Game settings"), SaveAndClose("Save and close"), CloseGame("Close game"), SleepTimer("Sleep timer"), Update("Install update"), SetHome("Make Lumen your home screen"), FindGames("Find my games"), Handheld("Handheld settings"), Cleanup("Clean up"), Captures("Captures"),
@@ -286,6 +301,8 @@ interface Effects {
     fun saveAndCloseLast() {}
     /** Saves your notes on games ("stuck at the third gym"). */
     fun notesChanged(notes: Map<String, String>) {}
+    /** Saves the names you've given games. */
+    fun namesChanged(names: Map<String, String>) {}
     fun finishedChanged(keys: Set<String>) {}
     fun finishedAtChanged(at: Map<String, Long>) {}
     /** Works out the well-known games of a system you don't have, then opens [Overlay.Missing]. */
@@ -347,7 +364,14 @@ class Nav(private val fx: Effects) {
     var isDefaultHome by mutableStateOf(true)
 
     // Games found in ROM folders, and what is known about running them.
-    var games by mutableStateOf<List<Game>>(emptyList())
+    private var gameList by mutableStateOf<List<Game>>(emptyList())
+    /** Every game, with your own names applied (see [names]). */
+    var games: List<Game>
+        get() = gameList
+        set(v) { gameList = applyNames(v, names) }
+    /** Names you've given games, by game key. */
+    var names: Map<String, String> = emptyMap()
+        set(v) { field = v; gameList = applyNames(gameList, v) }
     var platformNames by mutableStateOf<Map<String, String>>(emptyMap())
     var gamesScanning by mutableStateOf(false)
     var fileAccess by mutableStateOf(true)
@@ -1388,7 +1412,7 @@ class Nav(private val fx: Effects) {
             is Overlay.Missing -> panelLine = 0
             is Overlay.EmuButtons -> panelLine = 0
             is Overlay.LaunchFailed -> menuIndex = 0
-            is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); else -> "" })
+            is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); KbPurpose.GameName -> o.game?.title.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
         }
         overlay = o
@@ -1532,6 +1556,17 @@ class Nav(private val fx: Effects) {
                             fx.notesChanged(notes)
                             toast = if (text.isEmpty()) "Note removed" else "Note saved. It shows on Home when you pick this game."
                         }
+                        KbPurpose.GameName -> o.game?.let { g ->
+                            val text = keyboard.text.trim().take(NAME_MAX)
+                            val original = g.fileTitle ?: g.title
+                            // Empty, or the file's own name again, means "back to the original".
+                            val reset = text.isEmpty() || text == original
+                            if (reset || text != g.title) {
+                                names = if (reset) names - g.key else names + (g.key to text)
+                                fx.namesChanged(names)
+                                toast = if (reset) "Back to $original" else "Renamed to $text"
+                            }
+                        }
                     }
                 }
                 Keyboard.Result.Cancel -> { overlay = null; fx.sound(Sfx.Back) }
@@ -1576,6 +1611,7 @@ class Nav(private val fx: Effects) {
                         GameAction.Delete -> openOverlay(Overlay.DeleteGame(o.game))
                         GameAction.Info -> openOverlay(Overlay.GameInfo(o.game))
                         GameAction.Note -> openOverlay(Overlay.Keys(KbPurpose.GameNote, game = o.game))
+                        GameAction.Rename -> openOverlay(Overlay.Keys(KbPurpose.GameName, game = o.game))
                         GameAction.Captures -> {
                             val name = io.github.emotionalleaves.lumen.root.Root.captureTitle(o.game.title).replace('-', ' ')
                             overlay = null; fx.sound(Sfx.Select); openScreen(Screen.Captures); captureGame = name

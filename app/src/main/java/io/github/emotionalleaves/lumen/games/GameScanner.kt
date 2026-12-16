@@ -13,6 +13,8 @@ data class Game(
     val discs: List<String> = emptyList(),
     /** The same game in other files (other regions, revisions or copies): every version's file, this one first. */
     val versions: List<String> = emptyList(),
+    /** The name worked out from the file, kept when you've renamed the game (see ui.applyNames); null when not renamed. */
+    val fileTitle: String? = null,
 ) {
     val key get() = "game:$path"
     /** The name as ROM sets spell it, without the extension: what box art sites look it up by. */

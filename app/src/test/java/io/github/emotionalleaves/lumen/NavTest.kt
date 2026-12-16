@@ -103,6 +103,8 @@ class FakeFx : Effects {
     var savedFinished: Set<String>? = null
     override fun finishedChanged(keys: Set<String>) { savedFinished = keys }
     override fun notesChanged(notes: Map<String, String>) { savedNotes = notes }
+    var savedNames: Map<String, String>? = null
+    override fun namesChanged(names: Map<String, String>) { savedNames = names }
     override fun lastLaunchReport() = ""
     var backedUp = 0
     val restored = mutableListOf<String>()
@@ -351,6 +353,41 @@ class NavTest {
         nav.keyboard.reset("")
         keys(Pad.Menu)
         assertTrue(nav.notes.isEmpty())
+    }
+
+    @Test fun gamesCanBeRenamedAndPutBack() {
+        val hack = g("unbound v211", "gba"); val other = g("Golden Sun", "gba")
+        nav.games = listOf(hack, other)
+        nav.overlay = Overlay.GameMenu(hack); nav.menuIndex = nav.gameActions(hack).indexOf(GameAction.Rename)
+        keys(Pad.Confirm)
+        assertEquals(io.github.emotionalleaves.lumen.ui.KbPurpose.GameName, (nav.overlay as Overlay.Keys).purpose)
+        assertEquals("unbound v211", nav.keyboard.text)
+        nav.keyboard.reset("  Pokemon Unbound  ")
+        keys(Pad.Menu)
+        assertEquals(mapOf(hack.key to "Pokemon Unbound"), fx.savedNames)
+        val renamed = nav.games.first { it.key == hack.key }
+        assertEquals("Pokemon Unbound", renamed.title)
+        assertEquals("unbound v211", renamed.fileTitle)
+        assertEquals("Golden Sun", nav.games.first { it.key == other.key }.title)
+        // A rescan brings the file's name back; the saved name is put on again.
+        nav.games = listOf(hack, other)
+        assertEquals("Pokemon Unbound", nav.games.first { it.key == hack.key }.title)
+        // Clearing the name puts the original back.
+        nav.overlay = Overlay.GameMenu(renamed); nav.menuIndex = nav.gameActions(renamed).indexOf(GameAction.Rename)
+        keys(Pad.Confirm)
+        nav.keyboard.reset("")
+        keys(Pad.Menu)
+        assertTrue(nav.names.isEmpty())
+        assertEquals("unbound v211", nav.games.first { it.key == hack.key }.title)
+        assertNull(nav.games.first { it.key == hack.key }.fileTitle)
+    }
+
+    @Test fun namesLoadedAfterTheScanStillApply() {
+        val hack = g("unbound v211", "gba")
+        nav.games = listOf(hack)
+        nav.names = mapOf(hack.key to "Pokemon Unbound")
+        assertEquals("Pokemon Unbound", nav.games.single().title)
+        assertTrue(io.github.emotionalleaves.lumen.ui.applyNames(nav.games, emptyMap()).single().let { it.title == "unbound v211" && it.fileTitle == null })
     }
 
     @Test fun finishedGamesGetABadgeAndAShelf() {

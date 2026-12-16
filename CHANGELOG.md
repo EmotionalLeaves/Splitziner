@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.95.0
+- Rename any game from its menu (Rename): fixes hacks and odd files like "unbound_v211" for good. The new name is used everywhere in Lumen and survives rescans.
+- Clear the name (or type the original) to put it back; the menu shows what it was.
+
 ## v3.94.4
 - The Quick menu's sleep-timer card now fits on one line ("Sleep in 42m").
 
