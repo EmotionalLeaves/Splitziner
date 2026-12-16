@@ -1136,7 +1136,16 @@ class MainActivity : ComponentActivity(), Effects {
             if (!quiet) nav.toast = if (found.isEmpty()) "No games found yet" else "Found ${found.size} games" + if (fresh.isNotEmpty()) ", ${fresh.size} new" else ""
             else io.github.emotionalleaves.lumen.ui.newGamesText(fresh)?.let { nav.toast = it }
             prefetchArt(found)
-            launch { nav.gameSpace = withContext(Dispatchers.IO) { io.github.emotionalleaves.lumen.games.GameSpace.bySystem(found.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }, { java.io.File(it).length() }, { nav.systemName(it) }) } }
+            launch {
+                val local = found.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }
+                val (space, sizes) = withContext(Dispatchers.IO) {
+                    // Each file is measured once and both answers come from the same numbers.
+                    val cache = HashMap<String, Long>()
+                    val size = { p: String -> cache.getOrPut(p) { java.io.File(p).length() } }
+                    io.github.emotionalleaves.lumen.games.GameSpace.bySystem(local, size, { nav.systemName(it) }) to io.github.emotionalleaves.lumen.games.GameSpace.sizes(local, size)
+                }
+                nav.gameSpace = space; nav.gameSizes = sizes
+            }
             launch { if (nav.popularityReady) refreshCoverage(found.filter { !io.github.emotionalleaves.lumen.games.PcGames.isPc(it) }) }
             maybeAutoSetup(found)
             maybeAutoBackup()

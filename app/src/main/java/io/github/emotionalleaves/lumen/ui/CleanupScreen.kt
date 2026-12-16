@@ -41,7 +41,8 @@ import io.github.emotionalleaves.lumen.data.CleanupItem
 fun bytes(b: Long): String = when {
     b >= 1L shl 30 -> "%.1f GB".format(b / (1L shl 30).toDouble())
     b >= 1L shl 20 -> "${b / (1L shl 20)} MB"
-    else -> "${b / 1024} KB"
+    // Rounded up, so a small file never reads as "0 KB".
+    else -> "${(b + 1023) / 1024} KB"
 }
 
 @Composable

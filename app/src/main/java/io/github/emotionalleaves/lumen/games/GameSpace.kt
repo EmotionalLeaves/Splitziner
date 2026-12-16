@@ -8,6 +8,10 @@ object GameSpace {
      * Adds up every file of every game (all discs and all versions, each file once), by system, biggest first.
      * Systems with nothing measurable (PC games kept by GameNative, files that vanished) are left out.
      */
+    /** Each game's size: all its files (discs, versions), each counted once. */
+    fun sizes(games: List<Game>, sizeOf: (String) -> Long): Map<String, Long> =
+        games.associate { g -> g.key to (listOf(g.path) + g.discs + g.versions).toSet().sumOf { runCatching { sizeOf(it) }.getOrDefault(0L).coerceAtLeast(0L) } }
+
     fun bySystem(games: List<Game>, sizeOf: (String) -> Long, name: (Game) -> String): List<Row> =
         games.groupBy(name).map { (sys, gs) ->
             val files = gs.flatMap { g -> listOf(g.path) + g.discs + g.versions }.toSet()

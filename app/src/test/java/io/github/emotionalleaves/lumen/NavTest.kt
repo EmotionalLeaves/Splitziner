@@ -548,6 +548,17 @@ class NavTest {
         assertNull(nav.overlay)
     }
 
+    @Test fun biggestFirstSortsBySizeOnDisk() {
+        val a = g("Small", "gba"); val b = g("Huge", "ps2"); val c = g("Medium", "psx")
+        nav.games = listOf(a, b, c)
+        nav.gameSizes = mapOf(a.key to 16L, b.key to 4_000_000_000L, c.key to 700_000_000L)
+        nav.sortMode = io.github.emotionalleaves.lumen.ui.SortMode.Biggest
+        nav.openLibrary(LibTab.Games(null, "All games"))
+        assertEquals(listOf("Huge", "Medium", "Small"), nav.libraryItems().map { (it as io.github.emotionalleaves.lumen.ui.LibItem.G).game.title })
+        assertEquals("3.7 GB", nav.gameInfo(b).toMap()["Size"])
+        assertEquals("1 KB", io.github.emotionalleaves.lumen.ui.bytes(16L))
+    }
+
     @Test fun anEmptiedListGoesAway() {
         val l = io.github.emotionalleaves.lumen.ui.toggleInList(emptyMap(), "Comfort", "k1")
         assertEquals(mapOf("Comfort" to setOf("k1")), l)

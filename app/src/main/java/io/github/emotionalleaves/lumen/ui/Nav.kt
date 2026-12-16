@@ -32,7 +32,7 @@ enum class Tool(val label: String, val blurb: String) {
 enum class Screen { Monitor, Bios, Backup, Files, Captures, Home, Library, Settings, ControllerTest, Cleanup, Search, Profile, Wifi, Bluetooth }
 enum class Zone { Top, Row, Actions, Hub }
 enum class TopItem(val label: String) { Search("Search"), Settings("Settings"), Profile("Profile") }
-enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played"), Unplayed("Not played yet"), Popular("Most popular") }
+enum class SortMode(val label: String) { Name("Name"), Recent("Recently played"), Added("Recently added"), MostPlayed("Most played"), Unplayed("Not played yet"), Popular("Most popular"), Biggest("Biggest first") }
 
 /** Settings sections, in the order shown down the left side. */
 enum class SettingsCat(val label: String, val rows: List<SettingRow>) {
@@ -469,6 +469,8 @@ class Nav(private val fx: Effects) {
     var notes by mutableStateOf<Map<String, String>>(emptyMap())
     /** Space used by each system's games, measured after each scan. */
     var gameSpace by mutableStateOf<List<io.github.emotionalleaves.lumen.games.GameSpace.Row>>(emptyList())
+    /** Each game's size on disk, by game key (all its files). */
+    var gameSizes by mutableStateOf<Map<String, Long>>(emptyMap())
     /** When the copy of Lumen's data on shared storage was last written (0 = not yet). */
     var dataSavedAt by mutableStateOf(0L)
     /** Your own lists of games, by name. */
@@ -739,7 +741,7 @@ class Nav(private val fx: Effects) {
 
     private var libCache: Pair<List<Any?>, List<LibItem>>? = null
     fun libraryItems(t: LibTab = libTab): List<LibItem> {
-        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, finishedAt, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null, lists, firstSeen)
+        val key = listOf(t, apps, games, hidden, sortMode, favorites, finished, finishedAt, if (t != LibTab.Recent && (sortMode == SortMode.Name || sortMode == SortMode.Added)) null else lastUsed, if (sortMode == SortMode.MostPlayed) playTime else null, if (sortMode == SortMode.Popular) popularityReady else null, lists, firstSeen, if (sortMode == SortMode.Biggest) gameSizes else null)
         libCache?.let { (k, v) -> if (k.indices.all { i -> if (i == 0 || i == 4 || i == 5) k[i] == key[i] else k[i] === key[i] }) return v }
         return computeLib(t).also { libCache = key to it }
     }
@@ -769,6 +771,8 @@ class Nav(private val fx: Effects) {
             list.sortedWith(compareByDescending<Game> { score[it.key] }.thenBy { it.title.lowercase() })
         }
         SortMode.Unplayed -> list.sortedWith(compareBy<Game> { it.key in lastUsed }.thenBy { lastUsed[it.key] ?: -it.added })
+        // For making room: the games taking the most space first (all discs and versions counted).
+        SortMode.Biggest -> list.sortedWith(compareByDescending<Game> { gameSizes[it.key] ?: 0L }.thenBy { it.title.lowercase() })
     }
 
     // ---- Search ----
@@ -969,6 +973,7 @@ class Nav(private val fx: Effects) {
             if (game.discs.size > 1) add("Discs" to "${game.discs.size}")
             if (game.versions.size > 1) add("Versions" to "${game.versions.size}  ·  playing ${versionName(game, versionIndex(game))}")
             add("Folder" to game.path.substringBeforeLast('/', "").ifEmpty { "?" })
+            gameSizes[game.key]?.takeIf { it > 0 }?.let { add("Size" to bytes(it)) }
             add("Emulator" to (chosenPlayer(game)?.second ?: "None installed"))
         }
         // How many different days you've played it, from the daily log ("12 h  ·  on 9 days").

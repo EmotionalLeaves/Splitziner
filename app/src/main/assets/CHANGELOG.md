@@ -2,6 +2,10 @@
 
 The top heading is the version CI builds and releases.
 
+## v3.99.7
+- New Library sort, Biggest first (Select cycles sorts): the games taking the most space on top, for when you need room. Game info shows each game's size too.
+- Small files no longer read as "0 KB"; the Lumen data row's text fits on one line.
+
 ## v3.99.6
 - Settings → Storage → Space used by games: how much room each system's games take, biggest first, with a bar for each (all discs and versions counted).
 - Writing a note from inside a game: the keyboard now says Done goes back to the game.

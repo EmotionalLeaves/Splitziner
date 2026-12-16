@@ -19,5 +19,7 @@ class GameSpaceTest {
         assertEquals(listOf("ps2", "psx", "gba"), rows.map { it.system })
         assertEquals(listOf(7_000L, 1_000L, 32L), rows.map { it.bytes })
         assertEquals(listOf(2, 1, 1), rows.map { it.games })
+        val each = GameSpace.sizes(games, { sizes[it] ?: 0L })
+        assertEquals(1_000L, each[games[2].key]); assertEquals(32L, each[games[3].key]); assertEquals(0L, each[games[4].key])
     }
 }
