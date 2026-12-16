@@ -206,6 +206,13 @@ class ScreensTest {
         inst.runOnMainSync { act.nav.profileIndex = 1; act.nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.Milestones(act.nav.milestones()) }
         Thread.sleep(600)
         shot("01a3b-milestones")
+        inst.runOnMainSync {
+            val month = java.time.YearMonth.now()
+            act.nav.playMonths = act.nav.games.take(3).mapIndexed { i, g -> "$month|${g.key}" to (6 - i * 2) * 3600_000L }.toMap()
+            act.nav.profileIndex = 2; act.nav.overlay = io.github.emotionalleaves.lumen.ui.Overlay.Year(act.nav.yearRecap())
+        }
+        Thread.sleep(600)
+        shot("01a3c-your-year")
         inst.runOnMainSync { act.nav.overlay = null; act.nav.profileIndex = 0 }
         inst.runOnMainSync { act.nav.finished = emptySet(); act.nav.playDays = emptySet(); act.nav.playLog = emptyMap(); act.nav.screen = io.github.emotionalleaves.lumen.ui.Screen.Home }
         Thread.sleep(500)

@@ -136,6 +136,7 @@ class Prefs(context: Context) {
     fun addPlayTime(key: String, ms: Long) {
         writeMap("playTime", playTime().let { it + (key to (it[key] ?: 0L) + ms) })
         writeMap("playLog", PlayLog.add(playLog(), key, ms, java.time.LocalDate.now()))
+        writeMap("playMonths", YearRecap.addMonth(playMonths(), key, ms, java.time.LocalDate.now()))
         sp.edit().putStringSet("playDays", (playDays() + java.time.LocalDate.now()).map { it.toString() }.sorted().takeLast(800).toSet()).apply()
     }
 
@@ -145,6 +146,9 @@ class Prefs(context: Context) {
 
     /** Play time per day and game for the last two weeks (see [PlayLog]). */
     fun playLog(): Map<String, Long> = readMap("playLog") { it.toString().toLongOrNull() ?: 0L }
+
+    /** Play time per month and game for about two years (see [YearRecap]). */
+    fun playMonths(): Map<String, Long> = readMap("playMonths") { it.toString().toLongOrNull() ?: 0L }
 
     var androidTheme: Boolean
         get() = sp.getBoolean("androidTheme", false)

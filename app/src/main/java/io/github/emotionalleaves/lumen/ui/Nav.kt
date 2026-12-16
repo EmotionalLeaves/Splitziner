@@ -274,6 +274,8 @@ sealed interface Overlay {
     data class Missing(val system: String, val games: List<Pair<String, Int>>) : Overlay
     /** Each installed emulator and whether Lumen sets its buttons for the Retro and Xbox layouts. */
     data class EmuButtons(val rows: List<Pair<String, Boolean>>) : Overlay
+    /** "Your year in Lumen". */
+    data class Year(val recap: io.github.emotionalleaves.lumen.data.YearRecap.Recap) : Overlay
     /** Every milestone, earned ones first. */
     data class Milestones(val rows: List<io.github.emotionalleaves.lumen.data.Milestones.Milestone>) : Overlay
     /** Space used by each system's games, biggest first. */
@@ -978,9 +980,9 @@ class Nav(private val fx: Effects) {
             gameSizes[game.key]?.takeIf { it > 0 }?.let { add("Size" to bytes(it)) }
             add("Emulator" to (chosenPlayer(game)?.second ?: "None installed"))
         }
-        // How many different days you've played it, from the daily log ("12 h  ·  on 9 days").
+        // How many different days you've played it lately, from the two-week daily log ("12 h  ·  9 days in the last 2 weeks").
         val days = playLog.keys.count { it.endsWith("|${game.key}") }
-        add("Play time" to (playTime[game.key]?.takeIf { it > 0 }?.let { hours(it) + if (days >= 2) "  ·  on $days days" else "" } ?: "Not played yet"))
+        add("Play time" to (playTime[game.key]?.takeIf { it > 0 }?.let { hours(it) + if (days >= 2) "  ·  $days days in the last 2 weeks" else "" } ?: "Not played yet"))
         lastUsed[game.key]?.let { add("Last played" to ago(it, now)) }
         io.github.emotionalleaves.lumen.games.Popularity.score(game)?.takeIf { it > 0 }?.let { add("Popularity" to "Wikipedia articles in $it language" + if (it == 1) "" else "s") }
         if (game.key in saveStates) add("Save state" to ago(saveStates.getValue(game.key), now))
@@ -1516,7 +1518,7 @@ class Nav(private val fx: Effects) {
             is Overlay.Report -> panelLine = 0
             is Overlay.Missing -> panelLine = 0
             is Overlay.EmuButtons -> panelLine = 0
-            is Overlay.Space, is Overlay.Milestones -> panelLine = 0
+            is Overlay.Space, is Overlay.Milestones, is Overlay.Year -> panelLine = 0
             is Overlay.LaunchFailed, is Overlay.Lists -> menuIndex = 0
             is Overlay.Keys -> keyboard.reset(when (o.purpose) { KbPurpose.ProfileName -> settings.profileName; KbPurpose.GameNote -> o.game?.let { notes[it.key] }.orEmpty(); KbPurpose.GameName -> o.game?.title.orEmpty(); KbPurpose.ListRename -> o.list.orEmpty(); else -> "" })
             is Overlay.Confirm -> confirmIndex = 1
@@ -1590,7 +1592,7 @@ class Nav(private val fx: Effects) {
                 }
             }
             // Reading panels: up and down scroll a long text, any other button closes it.
-            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing, is Overlay.EmuButtons, is Overlay.Space, is Overlay.Milestones -> when (p) {
+            is Overlay.WhatsNew, is Overlay.Report, is Overlay.Missing, is Overlay.EmuButtons, is Overlay.Space, is Overlay.Milestones, is Overlay.Year -> when (p) {
                 Pad.Up -> if (panelLine > 0) { panelLine--; fx.sound(Sfx.Move) }
                 Pad.Down -> if (panelLine < panelLines) { panelLine++; fx.sound(Sfx.Move) }
                 else -> { overlay = null; fx.sound(Sfx.Back) }
@@ -1983,7 +1985,15 @@ class Nav(private val fx: Effects) {
         if (fresh.isNotEmpty()) { toast = "★ Milestone reached: ${fresh.joinToString(", ")}"; fx.sound(Sfx.Select) }
     }
 
-    /** On Profile: 0 = Change name, 1 = Milestones. */
+    /** Play time per month and game (see YearRecap). */
+    var playMonths by mutableStateOf<Map<String, Long>>(emptyMap())
+
+    /** This year so far, from what Lumen keeps. */
+    fun yearRecap(today: java.time.LocalDate = java.time.LocalDate.now()) = io.github.emotionalleaves.lumen.data.YearRecap.of(
+        today.year, playMonths, playDays, finishedAt.filterKeys { it in finished }, firstSeen, visibleGames().map { it.key }.toSet(),
+    )
+
+    /** On Profile: 0 = Change name, 1 = Milestones, 2 = Your year. */
     var profileIndex by mutableStateOf(0)
 
     /** What Lumen knows that milestones are made of (only games still here count). */
@@ -2001,9 +2011,9 @@ class Nav(private val fx: Effects) {
 
     private fun handleProfile(p: Pad) = when (p) {
         Pad.Back -> back()
-        Pad.Up -> if (profileIndex > 0) { profileIndex = 0; fx.sound(Sfx.Move) } else {}
-        Pad.Down -> if (profileIndex < 1) { profileIndex = 1; fx.sound(Sfx.Move) } else {}
-        Pad.Confirm -> if (profileIndex == 1) openOverlay(Overlay.Milestones(milestones())) else openOverlay(Overlay.Keys(KbPurpose.ProfileName))
+        Pad.Up -> if (profileIndex > 0) { profileIndex--; fx.sound(Sfx.Move) } else {}
+        Pad.Down -> if (profileIndex < 2) { profileIndex++; fx.sound(Sfx.Move) } else {}
+        Pad.Confirm -> when (profileIndex) { 1 -> openOverlay(Overlay.Milestones(milestones())); 2 -> openOverlay(Overlay.Year(yearRecap())); else -> openOverlay(Overlay.Keys(KbPurpose.ProfileName)) }
         Pad.Menu, Pad.Home -> openOverlay(Overlay.Quick)
         else -> {}
     }

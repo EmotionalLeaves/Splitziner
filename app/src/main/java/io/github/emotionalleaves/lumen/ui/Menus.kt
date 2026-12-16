@@ -280,6 +280,8 @@ fun ProfileScreen(nav: Nav, dims: Dims) {
                 Spacer(Modifier.height(dims.gap * 0.6f))
                 val ms = androidx.compose.runtime.remember(nav.playTime, nav.finished, nav.games, nav.lists, nav.notes, nav.playDays) { nav.milestones() }
                 Pill("Milestones  ${ms.count { it.earned }} of ${ms.size}", nav.overlay == null && nav.profileIndex == 1, dims, Modifier.clickable { nav.profileIndex = 1; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) })
+                Spacer(Modifier.height(dims.gap * 0.6f))
+                Pill("Your ${java.time.LocalDate.now().year}", nav.overlay == null && nav.profileIndex == 2, dims, Modifier.clickable { nav.profileIndex = 2; nav.tap(io.github.emotionalleaves.lumen.input.Pad.Confirm) })
             }
             Spacer(Modifier.width(dims.gap * 2))
             Column(Modifier.weight(1f)) {

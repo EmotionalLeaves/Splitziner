@@ -182,6 +182,32 @@ fun LumenApp(nav: Nav) {
                 Spacer(Modifier.height(dims.gap * 0.5f))
                 Text("Ranked by how many Wikipedia languages have an article on the game  ·  ${scrollHint(nav)}any button closes", color = InkFaint, fontSize = dims.sp(0.026f))
             }
+            is Overlay.Year -> CenterPanel(dims) {
+                val r = o.recap
+                Text("Your ${r.year} in Lumen", color = Ink, fontSize = dims.sp(0.05f), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Column(Modifier.heightIn(max = dims.h * 0.6f).verticalScroll(panelScroll(nav, dims))) {
+                    if (r.daysPlayed == 0 && r.ms == 0L && r.finished == 0) Text("Nothing yet this year. Play something and it starts here.", color = InkSoft, fontSize = dims.sp(0.032f))
+                    else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(dims.gap)) {
+                            listOf("${r.daysPlayed}" to "days played", "${r.bestStreak}" to "best streak", "${r.finished}" to "finished", "${r.added}" to "games added").forEach { (v, l) ->
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(dims.corner)).background(Glass).padding(dims.gap * 0.7f)) {
+                                    Text(v, color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
+                                    Text(l, color = InkSoft, fontSize = dims.sp(0.026f), maxLines = 1)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(dims.gap * 0.6f))
+                        if (r.ms > 0) Text("${hours(r.ms)} played" + (r.busiestMonth?.let { (m, ms) -> "  ·  busiest month: ${m.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} (${hours(ms)})" } ?: ""), color = InkSoft, fontSize = dims.sp(0.03f))
+                        r.topGames.forEachIndexed { i, (key, ms) ->
+                            val title = nav.games.firstOrNull { it.key == key }?.title ?: key.substringAfterLast('/')
+                            Text("${i + 1}.  $title  ·  ${hours(ms)}", color = Ink, fontSize = dims.sp(0.031f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(dims.gap * 0.5f))
+                Text("Hours count from mid-December 2026, when Lumen started keeping them by month  ·  any button closes", color = InkFaint, fontSize = dims.sp(0.024f))
+            }
             is Overlay.Milestones -> CenterPanel(dims) {
                 Text("Milestones", color = Ink, fontSize = dims.sp(0.045f), fontWeight = FontWeight.SemiBold)
                 Text("${o.rows.count { it.earned }} of ${o.rows.size} reached. Lumen notices these by itself.", color = InkSoft, fontSize = dims.sp(0.03f))

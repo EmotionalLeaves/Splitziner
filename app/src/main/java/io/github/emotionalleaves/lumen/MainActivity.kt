@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity(), Effects {
         nav.hidden = prefs.hidden()
         nav.perfModes = prefs.perfModes()
         nav.playTime = prefs.playTime()
-        nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
+        nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays(); nav.playMonths = prefs.playMonths()
         nav.favorites = prefs.favorites()
         nav.notes = prefs.notes()
         nav.names = prefs.names()
@@ -456,7 +456,7 @@ class MainActivity : ComponentActivity(), Effects {
     /** Records a finished session's play time; after a good long one, sometimes suggests leaving a note. */
     private fun afterPlay(key: String, ms: Long) {
         if (ms !in 60_000..12 * 3600_000L) return
-        prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays()
+        prefs.addPlayTime(key, ms); nav.playTime = prefs.playTime(); nav.playLog = prefs.playLog(); nav.playDays = prefs.playDays(); nav.playMonths = prefs.playMonths()
         val before = nav.toast
         nav.checkMilestones()
         if (nav.toast != before) return // a milestone just reached says more than the note tip

@@ -505,7 +505,7 @@ class NavTest {
         val info = nav.gameInfo(r).toMap()
         assertEquals("unbound v211", info["Renamed from"])
         assertEquals("Hacks", info["Your lists"])
-        assertEquals("3 h  ·  on 2 days", info["Play time"])
+        assertEquals("3 h  ·  2 days in the last 2 weeks", info["Play time"])
     }
 
     @Test fun justAddedShelfHoldsNewGamesOnly() {

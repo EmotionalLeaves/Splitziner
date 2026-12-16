@@ -2,6 +2,16 @@
 
 The top heading is the version CI builds and releases.
 
+## v4.0.0
+- Lumen 4 is about making it yours. The highlights since 3.94:
+- Your own lists (game menu → Add to a list): each is a Library tab, in Search and on Home; X in the panel renames, merges or deletes.
+- Rename any game; Search still finds its old name.
+- Profile: Milestones (16 goals Lumen notices by itself, announced when you reach them), time by system, and new: Your 2026, a year recap (days played, best streak, finished, added, top games).
+- In-game menu: how long you've been playing, and Write a note without leaving the game for long.
+- Your play time, notes, lists and settings survive a reinstall (Lumen/lumen-data.json, also in saves backups).
+- Library: Just added tab, Biggest first sort, Take off Recent; Settings → Storage shows space used by each system.
+- Game info: lists, old name, size, and how many days you've played lately.
+
 ## v3.99.9
 - When you reach a milestone (after playing, finishing a game or making a list), Lumen says so once: "★ Milestone reached: Ten-hour journey".
 
